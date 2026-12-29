@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>(() => {
+  const root = document.documentElement;
+  let stored = null;
+
+  try {
+    stored = localStorage.getItem("theme");
+  } catch {
+    // Storage may be unavailable in privacy modes. The system scheme remains usable.
+  }
+
+  if (stored === "light" || stored === "dark") {
+    root.setAttribute("data-theme", stored);
+  } else {
+    root.removeAttribute("data-theme");
+  }
+})();
+</script>
+  <title>04. 元素記号 - 言語処理100本ノック 2025 in Lyren</title>
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="04. 元素記号 - 言語処理100本ノック 2025 in Lyren">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="04. 元素記号 - 言語処理100本ノック 2025 in Lyren">
+  <link rel="stylesheet" href="/lyren-nlp100/assets/ox-content-core-6f11c0b92f.css">
+  <style>@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  /* The page background is propagated to the canvas, so it is painted outside
+     the root element and never lands in the `root` snapshot. Anything the
+     snapshots leave transparent therefore falls through the pseudo tree to
+     whatever the compositor has behind it, which is not the page. The UA
+     cross-fade hides that — `plus-lighter` is chosen precisely so the outgoing
+     and incoming alphas sum back to one — but only while it is running.
+     Painting the page color on the overlay itself removes the dependency, so a
+     browser whose blend arrives late, or a transition that is skipped partway,
+     still has the page color behind it rather than a black or white gap. */
+  ::view-transition {
+    background-color: var(--ox-content-mpa-navigation-bg, var(--octc-color-bg, Canvas));
+  }
+}</style>
+  <style>:root {
+  --octc-color-primary: #4f6fae;
+  --octc-color-primary-hover: #425f96;
+  --octc-color-bg: #ffffff;
+  --octc-color-bg-alt: #f5f7fb;
+  --octc-color-text: #131a30;
+  --octc-color-text-muted: #4f607b;
+  --octc-color-border: #d2dbea;
+  --octc-color-code-bg: #101a31;
+  --octc-color-code-bg-top: #18264a;
+  --octc-color-code-text: #edf3ff;
+}
+[data-theme="dark"] {
+  --octc-color-primary: #86a4da;
+  --octc-color-primary-hover: #a3bbe8;
+  --octc-color-bg: #060816;
+  --octc-color-bg-alt: #0d1528;
+  --octc-color-text: #ebf2ff;
+  --octc-color-text-muted: #8ea0bf;
+  --octc-color-border: #223252;
+  --octc-color-code-bg: #0a1020;
+  --octc-color-code-bg-top: #0a1020;
+  --octc-color-code-text: #e7f0ff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --octc-color-primary: #86a4da;
+    --octc-color-primary-hover: #a3bbe8;
+    --octc-color-bg: #060816;
+    --octc-color-bg-alt: #0d1528;
+    --octc-color-text: #ebf2ff;
+    --octc-color-text-muted: #8ea0bf;
+    --octc-color-border: #223252;
+    --octc-color-code-bg: #0a1020;
+    --octc-color-code-bg-top: #0a1020;
+    --octc-color-code-text: #e7f0ff;
+  }
+}
+:root {
+  --octc-sidebar-width: 260px;
+  --octc-header-height: 60px;
+  --octc-max-content-width: 960px;
+}
+:root {
+  --octc-font-sans: "IBM Plex Sans", "Avenir Next", "Segoe UI Variable", "Segoe UI", sans-serif;
+  --octc-font-mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+}
+.content pre.lyren { background: #14172b; color: #edf2fe; }
+.content pre.lyren code { display: block; background: transparent; }
+pre.lyren .t1 { color: #bbaaef; }
+pre.lyren .t2 { color: #82ddd5; }
+pre.lyren .t3 { color: #ffd397; }
+pre.lyren .t4 { color: #b4e5af; }
+pre.lyren .t5 { color: #a19fae; }
+.content details.lib { margin: 0.5rem 0; }
+.content details.lib > summary { cursor: pointer; font-family: monospace; padding: 0.25rem 0; }
+.content details.lib > pre { margin-top: 0.25rem; }</style>
+  
+</head>
+<body>
+
+  <header class="header">
+    <button class="menu-toggle" aria-label="Toggle menu" aria-controls="ox-sidebar-panel" popovertarget="ox-sidebar-panel">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round">
+        <path d="M3 12h18M3 6h18M3 18h18"/>
+      </svg>
+    </button>
+    <a href="/lyren-nlp100/index.html" class="header-title" aria-label="言語処理100本ノック 2025 in Lyren">
+
+
+
+
+      言語処理100本ノック 2025 in Lyren
+
+    </a>
+    <div class="header-actions">
+      <button class="search-button" aria-label="Search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <span>Search</span>
+        <kbd>&#8984;K</kbd>
+      </button>
+      <button class="theme-toggle" aria-label="Toggle theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="search-modal-overlay" role="dialog" aria-modal="true" aria-label="Search documentation">
+    <div class="search-modal">
+      <div class="search-header">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <input type="text" class="search-input" placeholder="Search documentation..." />
+        <button type="button" class="search-close">Esc</button>
+      </div>
+      <div class="search-results"></div>
+      <div class="search-footer">
+        <span><kbd>&#8593;</kbd><kbd>&#8595;</kbd> to navigate</span>
+        <span><kbd>Enter</kbd> to select</span>
+        <span><kbd>Esc</kbd> to close</span>
+      </div>
+    </div>
+  </div>
+  <div class="overlay"></div>
+  <div class="layout">
+
+    <div id="ox-sidebar-panel" class="sidebar-panel" popover="auto">
+    <aside id="ox-sidebar" class="sidebar">
+
+      <nav>
+<div class="nav-section">
+  <div class="nav-title">第1章: 準備運動</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/00/index.html" class="nav-link">00. パタトクカシーー</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/01/index.html" class="nav-link">01. タクシー</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/02/index.html" class="nav-link">02. 文字列の逆順</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/03/index.html" class="nav-link">03. 円周率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/04/index.html" class="nav-link active">04. 元素記号</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/05/index.html" class="nav-link">05. n-gram</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/06/index.html" class="nav-link">06. 集合</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/07/index.html" class="nav-link">07. テンプレートによる文生成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/08/index.html" class="nav-link">08. 暗号文</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/09/index.html" class="nav-link">09. Typoglycemia</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第2章: UNIXコマンド</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/10/index.html" class="nav-link">10. 行数のカウント</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/11/index.html" class="nav-link">11. 先頭からN行を出力</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/12/index.html" class="nav-link">12. 末尾のN行を出力</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/13/index.html" class="nav-link">13. タブをスペースに置換</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/14/index.html" class="nav-link">14. 1列目を出力</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/15/index.html" class="nav-link">15. ファイルをN分割する</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/16/index.html" class="nav-link">16. ランダムに各行を並び替える</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/17/index.html" class="nav-link">17. １列目の文字列の異なり</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/18/index.html" class="nav-link">18. 各行の1列目の文字列の出現頻度を求め、出現頻度の高い順に並べる</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/19/index.html" class="nav-link">19. 3列目の数値の降順に各行を並び替える</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第3章: 正規表現</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/20/index.html" class="nav-link">20. JSONデータの読み込み</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/21/index.html" class="nav-link">21. カテゴリ名を含む行を抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/22/index.html" class="nav-link">22. カテゴリ名の抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/23/index.html" class="nav-link">23. セクション構造</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/24/index.html" class="nav-link">24. ファイル参照の抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/25/index.html" class="nav-link">25. テンプレートの抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/26/index.html" class="nav-link">26. 強調マークアップの除去</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/27/index.html" class="nav-link">27. 内部リンクの除去</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/28/index.html" class="nav-link">28. MediaWikiマークアップの除去</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/29/index.html" class="nav-link">29. 国旗画像のURLを取得する</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第4章: 言語解析</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/30/index.html" class="nav-link">30. 動詞</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/31/index.html" class="nav-link">31. 動詞の原型</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/32/index.html" class="nav-link">32. 「AのB」</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/33/index.html" class="nav-link">33. 係り受け解析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/34/index.html" class="nav-link">34. 主述の関係</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/35/index.html" class="nav-link">35. 係り受け木</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/36/index.html" class="nav-link">36. 単語の出現頻度</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/37/index.html" class="nav-link">37. 名詞の出現頻度</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/38/index.html" class="nav-link">38. TF・IDF</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/39/index.html" class="nav-link">39. Zipfの法則</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第5章: 大規模言語モデル</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/40/index.html" class="nav-link">40. Zero-Shot推論</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/41/index.html" class="nav-link">41. Few-Shot推論</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/42/index.html" class="nav-link">42. 多肢選択問題の正解率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/43/index.html" class="nav-link">43. 応答のバイアス</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/44/index.html" class="nav-link">44. 対話</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/45/index.html" class="nav-link">45. マルチターン対話</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/46/index.html" class="nav-link">46. 川柳の生成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/47/index.html" class="nav-link">47. LLMによる評価</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/48/index.html" class="nav-link">48. LLMによる評価の頑健性</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/49/index.html" class="nav-link">49. トークン化</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第6章: 単語ベクトル</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/50/index.html" class="nav-link">50. 単語ベクトルの読み込みと表示</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/51/index.html" class="nav-link">51. 単語の類似度</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/52/index.html" class="nav-link">52. 類似度の高い単語10件</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/53/index.html" class="nav-link">53. 加法構成性によるアナロジー</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/54/index.html" class="nav-link">54. アナロジーデータでの実験</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/55/index.html" class="nav-link">55. アナロジータスクでの正解率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/56/index.html" class="nav-link">56. WordSimilarity-353での評価</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/57/index.html" class="nav-link">57. k-meansクラスタリング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/58/index.html" class="nav-link">58. Ward法によるクラスタリング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/59/index.html" class="nav-link">59. t-SNEによる可視化</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第7章: 機械学習</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/60/index.html" class="nav-link">60. データの入手・整形</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/61/index.html" class="nav-link">61. 特徴ベクトル</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/62/index.html" class="nav-link">62. 学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/63/index.html" class="nav-link">63. 予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/64/index.html" class="nav-link">64. 条件付き確率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/65/index.html" class="nav-link">65. テキストのポジネガの予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/66/index.html" class="nav-link">66. 混同行列の作成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/67/index.html" class="nav-link">67. 精度の計測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/68/index.html" class="nav-link">68. 特徴量の重みの確認</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/69/index.html" class="nav-link">69. 正則化パラメータの変更</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第8章: ニューラルネット</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/70/index.html" class="nav-link">70. 単語埋め込みの読み込み</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/71/index.html" class="nav-link">71. データセットの読み込み</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/72/index.html" class="nav-link">72. Bag of wordsモデルの構築</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/73/index.html" class="nav-link">73. モデルの学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/74/index.html" class="nav-link">74. モデルの評価</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/75/index.html" class="nav-link">75. パディング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/76/index.html" class="nav-link">76. ミニバッチ学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/77/index.html" class="nav-link">77. GPU上での学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/78/index.html" class="nav-link">78. 単語埋め込みのファインチューニング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/79/index.html" class="nav-link">79. アーキテクチャの変更</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第9章: 事前学習済み言語モデル（BERT型）</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/80/index.html" class="nav-link">80. トークン化</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/81/index.html" class="nav-link">81. マスクの予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/82/index.html" class="nav-link">82. マスクのtop-k予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/83/index.html" class="nav-link">83. CLSトークンによる文ベクトル</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/84/index.html" class="nav-link">84. 平均による文ベクトル</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/85/index.html" class="nav-link">85. データセットの準備</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/86/index.html" class="nav-link">86. ミニバッチの作成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/87/index.html" class="nav-link">87. ファインチューニング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/88/index.html" class="nav-link">88. 極性分析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/89/index.html" class="nav-link">89. アーキテクチャの変更</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第10章: 事前学習済み言語モデル（GPT型）</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/90/index.html" class="nav-link">90. 次単語予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/91/index.html" class="nav-link">91. 続きのテキストの予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/92/index.html" class="nav-link">92. 予測されたテキストの確率を計算</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/93/index.html" class="nav-link">93. パープレキシティ</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/94/index.html" class="nav-link">94. チャットテンプレート</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/95/index.html" class="nav-link">95. マルチターンのチャット</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/96/index.html" class="nav-link">96. プロンプトによる感情分析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/97/index.html" class="nav-link">97. 埋め込みに基づく感情分析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/98/index.html" class="nav-link">98. ファインチューニング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/99/index.html" class="nav-link">99. 選好チューニング</a></li>
+  </ul>
+</div>
+
+      </nav>
+
+    </aside>
+    </div>
+    <script>(() => {
+  const sidebar = document.getElementById("ox-sidebar");
+  if (!sidebar) return;
+
+  const read = (storage, key) => {
+    try {
+      return window[storage].getItem(key);
+    } catch {
+      return null;
+    }
+  };
+
+  sidebar.querySelectorAll("details[data-ox-nav-state-key]").forEach((details) => {
+    const key = details.getAttribute("data-ox-nav-state-key");
+    const state = read("localStorage", "ox-content:nav:/lyren-nlp100/:" + key);
+    if (state === "open") {
+      details.open = true;
+    } else if (state === "closed") {
+      details.open = false;
+    }
+  });
+
+  const saved = parseInt(read("sessionStorage", "sidebarScroll") ?? "", 10);
+  if (saved > 0) sidebar.scrollTop = saved;
+
+  const active = sidebar.querySelector(".nav-link.active");
+  const view = sidebar.clientHeight;
+  if (!active || !view || !active.getClientRects().length) return;
+  const top =
+    active.getBoundingClientRect().top - sidebar.getBoundingClientRect().top + sidebar.scrollTop;
+  if (top < sidebar.scrollTop || top + active.offsetHeight > sidebar.scrollTop + view) {
+    sidebar.scrollTop = Math.max(0, top - view / 3);
+  }
+})();
+</script>
+
+    <main class="main main--with-toc">
+
+
+      <nav class="ox-breadcrumbs" aria-label="Breadcrumb">
+        <ol class="ox-breadcrumbs-list">
+
+          <li class="ox-breadcrumbs-item">
+
+
+            <a class="ox-breadcrumbs-link" href="/lyren-nlp100/index.html">言語処理100本ノック 2025 in Lyren</a>
+
+
+          </li>
+
+          <li class="ox-breadcrumbs-item">
+
+
+            <span class="ox-breadcrumbs-text">第1章: 準備運動</span>
+
+
+          </li>
+
+          <li class="ox-breadcrumbs-item">
+
+            <span class="ox-breadcrumbs-current" aria-current="page">04. 元素記号</span>
+
+          </li>
+
+        </ol>
+      </nav>
+
+<article class="content">
+<h1 id="04-元素記号">04. 元素記号</h1>
+<h2 id="問題">問題</h2>
+<blockquote>
+<p>“Hi He Lied Because Boron Could Not Oxidize Fluorine. New Nations Might Also Sign Peace Security Clause. Arthur King Can.”という文を単語に分解し、1, 5, 6, 7, 8, 9, 15, 16, 19番目の単語は先頭の1文字、それ以外の単語は先頭の2文字を取り出し、取り出した文字列から単語の位置（先頭から何番目の単語か）への連想配列（辞書型もしくはマップ型）を作成せよ。</p>
+</blockquote>
+<p>出典: <a href="https://nlp100.github.io/2025/ja/ch01.html" target="_blank" rel="noopener noreferrer">言語処理100本ノック 2025</a>（岡崎直観）より引用、<a href="https://creativecommons.org/licenses/by/4.0/deed.ja" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p>
+<h2 id="方針">方針</h2>
+<p><code>text.parts</code> で空白ごとに単語に分け、<code>list.zip</code> で 1 始まりの番号と組にする。
+<code>list.fold</code> で各単語の先頭 1 文字か 2 文字を <code>utf8.cut</code> で切り出し、<code>hash_map</code> に位置を登録する。
+<code>env.std.hash_map</code> はハッシュ関数と等値関数を呼び出し側が渡す。出力は挿入順。</p>
+<h2 id="コード">コード</h2>
+<!-- code: src/ch01/p04.lyr -->
+<pre class="lyren"><code class="language-lyren"><span class="t1">let</span> env.core.(
+  bool.(<span class="t2">bool</span>, decide_bool, <span class="t3">false</span>, <span class="t3">true</span>),
+  effect.(diverge, fail, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, <span class="t2">ref</span>),
+  num.(<span class="t2">u32</span>, <span class="t2">u64</span>),
+  option.(none, some),
+  text.(<span class="t2">str</span>, <span class="t2">string</span>),
+)
+<span class="t1">let</span> env.std.(hash, hash_map, hash_map.(hash_map), host.(success), io.(print), <span class="t2">list</span>, list.(cons, <span class="t2">list</span>, nil), text, text.utf8)
+
+<span class="t1">let</span> r := arena <span class="t3">100000</span>
+
+<span class="t5">// 先頭の 1 文字だけを取り出す単語の位置 (1 始まり)。</span>
+<span class="t1">let</span> single : <span class="t2">u32</span> -&gt; <span class="t2">bool</span> :=
+  | <span class="t3">1</span> -&gt; <span class="t3">true</span>
+  | <span class="t3">5</span> -&gt; <span class="t3">true</span>
+  | <span class="t3">6</span> -&gt; <span class="t3">true</span>
+  | <span class="t3">7</span> -&gt; <span class="t3">true</span>
+  | <span class="t3">8</span> -&gt; <span class="t3">true</span>
+  | <span class="t3">9</span> -&gt; <span class="t3">true</span>
+  | <span class="t3">15</span> -&gt; <span class="t3">true</span>
+  | <span class="t3">16</span> -&gt; <span class="t3">true</span>
+  | <span class="t3">19</span> -&gt; <span class="t3">true</span>
+  | _ -&gt; <span class="t3">false</span>
+
+<span class="t1">let</span> width : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | n <span class="t1">when</span> single n -&gt; <span class="t3">1</span>
+  | _               -&gt; <span class="t3">2</span>
+
+<span class="t1">let</span> hash_of : <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">u64</span> :=
+  | word -&gt; hash.text (string.view word) hash.start
+
+<span class="t1">let</span> same : <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">bool</span> :=
+  | x y -&gt; decide_bool (string.view x = string.view y)
+
+<span class="t5">// 単語の位置に応じた先頭の文字を、位置に対応づける。</span>
+<span class="t1">let</span> add : mut (hash_map <span class="t2">string</span> <span class="t2">u32</span>) -&gt; () -&gt; (<span class="t2">string</span>, <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | m () (word, n) -&gt; <span class="t1">match</span> utf8.cut (width n) (string.view word) <span class="t1">with</span>
+    | (key, _) -&gt; (
+      <span class="t1">let</span> _ := hash_map.insert hash_of same <span class="t4">"</span>${key}<span class="t4">"</span> n m;
+      ()
+    )
+
+<span class="t1">let</span> told : <span class="t2">string</span> -&gt; <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">ref</span> <span class="t2">u32</span> -&gt; <span class="t2">string</span> :=
+  | line k v -&gt; <span class="t4">"</span>${line}${k}<span class="t4">: </span>${v}<span class="t4">\n"</span>
+
+<span class="t1">let</span> sentence : <span class="t2">str</span> :=
+  <span class="t4">"Hi He Lied Because Boron Could Not Oxidize Fluorine. New Nations Might Also Sign Peace Security Clause. Arthur King Can."</span>
+
+<span class="t1">let</span> main :=
+  | () -&gt; (
+    <span class="t1">let</span> words := text.parts <span class="t4">" "</span> sentence;
+    <span class="t1">let</span> numbers := list.build (list.size (<span class="t2">ref</span> words)) (| (i : <span class="t2">u32</span>) -&gt; i + <span class="t3">1</span>);
+    <span class="t1">let</span> m : hash_map <span class="t2">string</span> <span class="t2">u32</span> := mut (hash_map.empty_in r);
+    words |&gt; list.zip numbers |&gt; list.fold (add m) ();
+    print (hash_map.look told <span class="t4">""</span> m);
+    success
+  )
+</code></pre>
+<!-- /code -->
+<h2 id="実行結果">実行結果</h2>
+<!-- output -->
+<pre class="ox-highlight css-variables" style="background-color:var(--octc-syntax-background, #0d1117);color:var(--octc-syntax-foreground, #e6edf3)" tabindex="0" data-language="text"><code class="language-text" data-language="text"><span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">$ lyr run src/ch01/p04.lyr</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">H: 1</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">He: 2</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Li: 3</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Be: 4</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">B: 5</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">C: 6</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">N: 7</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">O: 8</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">F: 9</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ne: 10</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Na: 11</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Mi: 12</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Al: 13</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Si: 14</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">P: 15</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">S: 16</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cl: 17</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ar: 18</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">K: 19</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ca: 20</span></span>
+<span class="line"></span></code></pre>
+<!-- /output -->
+
+      </article>
+
+      <nav class="pager" aria-label="Pagination">
+
+        <a class="pager-link pager-link--prev" rel="prev" href="/lyren-nlp100/ch01/03/index.html">
+          <span class="pager-label">Previous</span>
+          <span class="pager-title">03. 円周率</span>
+        </a>
+
+
+        <a class="pager-link pager-link--next" rel="next" href="/lyren-nlp100/ch01/05/index.html">
+          <span class="pager-label">Next</span>
+          <span class="pager-title">05. n-gram</span>
+        </a>
+
+      </nav>
+
+
+
+
+
+
+<footer class="site-footer">
+  
+  <p class="footer-message">問題文は <a href="https://nlp100.github.io/2025/ja/">言語処理100本ノック 2025</a> (岡崎直観) より引用。<a href="https://creativecommons.org/licenses/by/4.0/deed.ja">CC BY 4.0</a>。</p>
+   
+  <p class="footer-copyright">解答: Lyren による実装</p>
+  
+</footer>
+
+
+    </main>
+
+    <aside class="toc" aria-label="On this page">
+      <div class="toc-title">On this page</div>
+      <ul class="toc-list">
+        <li class="toc-item"><a href="#04-元素記号" class="toc-link toc-link--depth-1">04. 元素記号</a></li>
+        <li class="toc-item"><a href="#問題" class="toc-link toc-link--depth-2">問題</a></li>
+        <li class="toc-item"><a href="#方針" class="toc-link toc-link--depth-2">方針</a></li>
+        <li class="toc-item"><a href="#コード" class="toc-link toc-link--depth-2">コード</a></li>
+        <li class="toc-item"><a href="#実行結果" class="toc-link toc-link--depth-2">実行結果</a></li>
+
+      </ul>
+    </aside>
+
+  </div>
+  <footer class="mobile-footer">
+    <button class="mobile-footer-btn" aria-label="Menu" aria-controls="ox-sidebar" aria-expanded="false" data-mobile-menu>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M3 12h18M3 6h18M3 18h18"/>
+      </svg>
+      <span class="mobile-footer-label">Menu</span>
+    </button>
+    <button class="mobile-footer-btn" aria-label="Search" data-mobile-search>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+      </svg>
+      <span class="mobile-footer-label">Search</span>
+    </button>
+    <button class="mobile-footer-btn" aria-label="Theme" data-mobile-theme>
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+      </svg>
+      <span class="mobile-footer-label">Theme</span>
+    </button>
+
+  </footer>
+  <script defer src="/lyren-nlp100/assets/ox-content-core-1f2aad8635.js"></script>
+</body>
+</html>

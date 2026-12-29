@@ -1,0 +1,2118 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>(() => {
+  const root = document.documentElement;
+  let stored = null;
+
+  try {
+    stored = localStorage.getItem("theme");
+  } catch {
+    // Storage may be unavailable in privacy modes. The system scheme remains usable.
+  }
+
+  if (stored === "light" || stored === "dark") {
+    root.setAttribute("data-theme", stored);
+  } else {
+    root.removeAttribute("data-theme");
+  }
+})();
+</script>
+  <title>54. アナロジーデータでの実験 - 言語処理100本ノック 2025 in Lyren</title>
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="54. アナロジーデータでの実験 - 言語処理100本ノック 2025 in Lyren">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="54. アナロジーデータでの実験 - 言語処理100本ノック 2025 in Lyren">
+  <link rel="stylesheet" href="/lyren-nlp100/assets/ox-content-core-6f11c0b92f.css">
+  <style>@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  /* The page background is propagated to the canvas, so it is painted outside
+     the root element and never lands in the `root` snapshot. Anything the
+     snapshots leave transparent therefore falls through the pseudo tree to
+     whatever the compositor has behind it, which is not the page. The UA
+     cross-fade hides that — `plus-lighter` is chosen precisely so the outgoing
+     and incoming alphas sum back to one — but only while it is running.
+     Painting the page color on the overlay itself removes the dependency, so a
+     browser whose blend arrives late, or a transition that is skipped partway,
+     still has the page color behind it rather than a black or white gap. */
+  ::view-transition {
+    background-color: var(--ox-content-mpa-navigation-bg, var(--octc-color-bg, Canvas));
+  }
+}</style>
+  <style>:root {
+  --octc-color-primary: #4f6fae;
+  --octc-color-primary-hover: #425f96;
+  --octc-color-bg: #ffffff;
+  --octc-color-bg-alt: #f5f7fb;
+  --octc-color-text: #131a30;
+  --octc-color-text-muted: #4f607b;
+  --octc-color-border: #d2dbea;
+  --octc-color-code-bg: #101a31;
+  --octc-color-code-bg-top: #18264a;
+  --octc-color-code-text: #edf3ff;
+}
+[data-theme="dark"] {
+  --octc-color-primary: #86a4da;
+  --octc-color-primary-hover: #a3bbe8;
+  --octc-color-bg: #060816;
+  --octc-color-bg-alt: #0d1528;
+  --octc-color-text: #ebf2ff;
+  --octc-color-text-muted: #8ea0bf;
+  --octc-color-border: #223252;
+  --octc-color-code-bg: #0a1020;
+  --octc-color-code-bg-top: #0a1020;
+  --octc-color-code-text: #e7f0ff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --octc-color-primary: #86a4da;
+    --octc-color-primary-hover: #a3bbe8;
+    --octc-color-bg: #060816;
+    --octc-color-bg-alt: #0d1528;
+    --octc-color-text: #ebf2ff;
+    --octc-color-text-muted: #8ea0bf;
+    --octc-color-border: #223252;
+    --octc-color-code-bg: #0a1020;
+    --octc-color-code-bg-top: #0a1020;
+    --octc-color-code-text: #e7f0ff;
+  }
+}
+:root {
+  --octc-sidebar-width: 260px;
+  --octc-header-height: 60px;
+  --octc-max-content-width: 960px;
+}
+:root {
+  --octc-font-sans: "IBM Plex Sans", "Avenir Next", "Segoe UI Variable", "Segoe UI", sans-serif;
+  --octc-font-mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+}
+.content pre.lyren { background: #14172b; color: #edf2fe; }
+.content pre.lyren code { display: block; background: transparent; }
+pre.lyren .t1 { color: #bbaaef; }
+pre.lyren .t2 { color: #82ddd5; }
+pre.lyren .t3 { color: #ffd397; }
+pre.lyren .t4 { color: #b4e5af; }
+pre.lyren .t5 { color: #a19fae; }
+.content details.lib { margin: 0.5rem 0; }
+.content details.lib > summary { cursor: pointer; font-family: monospace; padding: 0.25rem 0; }
+.content details.lib > pre { margin-top: 0.25rem; }</style>
+  <link rel="stylesheet" href="/lyren-nlp100/__ox_katex__/katex.min.css">
+</head>
+<body>
+
+  <header class="header">
+    <button class="menu-toggle" aria-label="Toggle menu" aria-controls="ox-sidebar-panel" popovertarget="ox-sidebar-panel">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round">
+        <path d="M3 12h18M3 6h18M3 18h18"/>
+      </svg>
+    </button>
+    <a href="/lyren-nlp100/index.html" class="header-title" aria-label="言語処理100本ノック 2025 in Lyren">
+
+
+
+
+      言語処理100本ノック 2025 in Lyren
+
+    </a>
+    <div class="header-actions">
+      <button class="search-button" aria-label="Search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <span>Search</span>
+        <kbd>&#8984;K</kbd>
+      </button>
+      <button class="theme-toggle" aria-label="Toggle theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="search-modal-overlay" role="dialog" aria-modal="true" aria-label="Search documentation">
+    <div class="search-modal">
+      <div class="search-header">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <input type="text" class="search-input" placeholder="Search documentation..." />
+        <button type="button" class="search-close">Esc</button>
+      </div>
+      <div class="search-results"></div>
+      <div class="search-footer">
+        <span><kbd>&#8593;</kbd><kbd>&#8595;</kbd> to navigate</span>
+        <span><kbd>Enter</kbd> to select</span>
+        <span><kbd>Esc</kbd> to close</span>
+      </div>
+    </div>
+  </div>
+  <div class="overlay"></div>
+  <div class="layout">
+
+    <div id="ox-sidebar-panel" class="sidebar-panel" popover="auto">
+    <aside id="ox-sidebar" class="sidebar">
+
+      <nav>
+<div class="nav-section">
+  <div class="nav-title">第1章: 準備運動</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/00/index.html" class="nav-link">00. パタトクカシーー</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/01/index.html" class="nav-link">01. タクシー</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/02/index.html" class="nav-link">02. 文字列の逆順</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/03/index.html" class="nav-link">03. 円周率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/04/index.html" class="nav-link">04. 元素記号</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/05/index.html" class="nav-link">05. n-gram</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/06/index.html" class="nav-link">06. 集合</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/07/index.html" class="nav-link">07. テンプレートによる文生成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/08/index.html" class="nav-link">08. 暗号文</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/09/index.html" class="nav-link">09. Typoglycemia</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第2章: UNIXコマンド</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/10/index.html" class="nav-link">10. 行数のカウント</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/11/index.html" class="nav-link">11. 先頭からN行を出力</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/12/index.html" class="nav-link">12. 末尾のN行を出力</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/13/index.html" class="nav-link">13. タブをスペースに置換</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/14/index.html" class="nav-link">14. 1列目を出力</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/15/index.html" class="nav-link">15. ファイルをN分割する</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/16/index.html" class="nav-link">16. ランダムに各行を並び替える</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/17/index.html" class="nav-link">17. １列目の文字列の異なり</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/18/index.html" class="nav-link">18. 各行の1列目の文字列の出現頻度を求め、出現頻度の高い順に並べる</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/19/index.html" class="nav-link">19. 3列目の数値の降順に各行を並び替える</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第3章: 正規表現</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/20/index.html" class="nav-link">20. JSONデータの読み込み</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/21/index.html" class="nav-link">21. カテゴリ名を含む行を抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/22/index.html" class="nav-link">22. カテゴリ名の抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/23/index.html" class="nav-link">23. セクション構造</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/24/index.html" class="nav-link">24. ファイル参照の抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/25/index.html" class="nav-link">25. テンプレートの抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/26/index.html" class="nav-link">26. 強調マークアップの除去</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/27/index.html" class="nav-link">27. 内部リンクの除去</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/28/index.html" class="nav-link">28. MediaWikiマークアップの除去</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/29/index.html" class="nav-link">29. 国旗画像のURLを取得する</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第4章: 言語解析</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/30/index.html" class="nav-link">30. 動詞</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/31/index.html" class="nav-link">31. 動詞の原型</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/32/index.html" class="nav-link">32. 「AのB」</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/33/index.html" class="nav-link">33. 係り受け解析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/34/index.html" class="nav-link">34. 主述の関係</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/35/index.html" class="nav-link">35. 係り受け木</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/36/index.html" class="nav-link">36. 単語の出現頻度</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/37/index.html" class="nav-link">37. 名詞の出現頻度</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/38/index.html" class="nav-link">38. TF・IDF</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/39/index.html" class="nav-link">39. Zipfの法則</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第5章: 大規模言語モデル</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/40/index.html" class="nav-link">40. Zero-Shot推論</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/41/index.html" class="nav-link">41. Few-Shot推論</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/42/index.html" class="nav-link">42. 多肢選択問題の正解率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/43/index.html" class="nav-link">43. 応答のバイアス</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/44/index.html" class="nav-link">44. 対話</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/45/index.html" class="nav-link">45. マルチターン対話</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/46/index.html" class="nav-link">46. 川柳の生成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/47/index.html" class="nav-link">47. LLMによる評価</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/48/index.html" class="nav-link">48. LLMによる評価の頑健性</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/49/index.html" class="nav-link">49. トークン化</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第6章: 単語ベクトル</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/50/index.html" class="nav-link">50. 単語ベクトルの読み込みと表示</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/51/index.html" class="nav-link">51. 単語の類似度</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/52/index.html" class="nav-link">52. 類似度の高い単語10件</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/53/index.html" class="nav-link">53. 加法構成性によるアナロジー</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/54/index.html" class="nav-link active">54. アナロジーデータでの実験</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/55/index.html" class="nav-link">55. アナロジータスクでの正解率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/56/index.html" class="nav-link">56. WordSimilarity-353での評価</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/57/index.html" class="nav-link">57. k-meansクラスタリング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/58/index.html" class="nav-link">58. Ward法によるクラスタリング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/59/index.html" class="nav-link">59. t-SNEによる可視化</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第7章: 機械学習</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/60/index.html" class="nav-link">60. データの入手・整形</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/61/index.html" class="nav-link">61. 特徴ベクトル</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/62/index.html" class="nav-link">62. 学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/63/index.html" class="nav-link">63. 予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/64/index.html" class="nav-link">64. 条件付き確率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/65/index.html" class="nav-link">65. テキストのポジネガの予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/66/index.html" class="nav-link">66. 混同行列の作成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/67/index.html" class="nav-link">67. 精度の計測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/68/index.html" class="nav-link">68. 特徴量の重みの確認</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/69/index.html" class="nav-link">69. 正則化パラメータの変更</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第8章: ニューラルネット</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/70/index.html" class="nav-link">70. 単語埋め込みの読み込み</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/71/index.html" class="nav-link">71. データセットの読み込み</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/72/index.html" class="nav-link">72. Bag of wordsモデルの構築</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/73/index.html" class="nav-link">73. モデルの学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/74/index.html" class="nav-link">74. モデルの評価</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/75/index.html" class="nav-link">75. パディング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/76/index.html" class="nav-link">76. ミニバッチ学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/77/index.html" class="nav-link">77. GPU上での学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/78/index.html" class="nav-link">78. 単語埋め込みのファインチューニング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/79/index.html" class="nav-link">79. アーキテクチャの変更</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第9章: 事前学習済み言語モデル（BERT型）</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/80/index.html" class="nav-link">80. トークン化</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/81/index.html" class="nav-link">81. マスクの予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/82/index.html" class="nav-link">82. マスクのtop-k予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/83/index.html" class="nav-link">83. CLSトークンによる文ベクトル</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/84/index.html" class="nav-link">84. 平均による文ベクトル</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/85/index.html" class="nav-link">85. データセットの準備</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/86/index.html" class="nav-link">86. ミニバッチの作成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/87/index.html" class="nav-link">87. ファインチューニング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/88/index.html" class="nav-link">88. 極性分析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/89/index.html" class="nav-link">89. アーキテクチャの変更</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第10章: 事前学習済み言語モデル（GPT型）</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/90/index.html" class="nav-link">90. 次単語予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/91/index.html" class="nav-link">91. 続きのテキストの予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/92/index.html" class="nav-link">92. 予測されたテキストの確率を計算</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/93/index.html" class="nav-link">93. パープレキシティ</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/94/index.html" class="nav-link">94. チャットテンプレート</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/95/index.html" class="nav-link">95. マルチターンのチャット</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/96/index.html" class="nav-link">96. プロンプトによる感情分析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/97/index.html" class="nav-link">97. 埋め込みに基づく感情分析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/98/index.html" class="nav-link">98. ファインチューニング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/99/index.html" class="nav-link">99. 選好チューニング</a></li>
+  </ul>
+</div>
+
+      </nav>
+
+    </aside>
+    </div>
+    <script>(() => {
+  const sidebar = document.getElementById("ox-sidebar");
+  if (!sidebar) return;
+
+  const read = (storage, key) => {
+    try {
+      return window[storage].getItem(key);
+    } catch {
+      return null;
+    }
+  };
+
+  sidebar.querySelectorAll("details[data-ox-nav-state-key]").forEach((details) => {
+    const key = details.getAttribute("data-ox-nav-state-key");
+    const state = read("localStorage", "ox-content:nav:/lyren-nlp100/:" + key);
+    if (state === "open") {
+      details.open = true;
+    } else if (state === "closed") {
+      details.open = false;
+    }
+  });
+
+  const saved = parseInt(read("sessionStorage", "sidebarScroll") ?? "", 10);
+  if (saved > 0) sidebar.scrollTop = saved;
+
+  const active = sidebar.querySelector(".nav-link.active");
+  const view = sidebar.clientHeight;
+  if (!active || !view || !active.getClientRects().length) return;
+  const top =
+    active.getBoundingClientRect().top - sidebar.getBoundingClientRect().top + sidebar.scrollTop;
+  if (top < sidebar.scrollTop || top + active.offsetHeight > sidebar.scrollTop + view) {
+    sidebar.scrollTop = Math.max(0, top - view / 3);
+  }
+})();
+</script>
+
+    <main class="main main--with-toc">
+
+
+      <nav class="ox-breadcrumbs" aria-label="Breadcrumb">
+        <ol class="ox-breadcrumbs-list">
+
+          <li class="ox-breadcrumbs-item">
+
+
+            <a class="ox-breadcrumbs-link" href="/lyren-nlp100/index.html">言語処理100本ノック 2025 in Lyren</a>
+
+
+          </li>
+
+          <li class="ox-breadcrumbs-item">
+
+
+            <span class="ox-breadcrumbs-text">第6章: 単語ベクトル</span>
+
+
+          </li>
+
+          <li class="ox-breadcrumbs-item">
+
+            <span class="ox-breadcrumbs-current" aria-current="page">54. アナロジーデータでの実験</span>
+
+          </li>
+
+        </ol>
+      </nav>
+
+<article class="content">
+<h1 id="54-アナロジーデータでの実験">54. アナロジーデータでの実験</h1>
+<h2 id="問題">問題</h2>
+<blockquote>
+<p><a href="http://download.tensorflow.org/data/questions-words.txt" target="_blank" rel="noopener noreferrer">単語アナロジーの評価データ</a>をダウンロードし、国と首都に関する事例（<code>: capital-common-countries</code>セクション）に対して、vec(2列目の単語) - vec(1列目の単語) + vec(3列目の単語)を計算し、そのベクトルと類似度が最も高い単語と、その類似度を求めよ。求めた単語と類似度は、各事例と一緒に記録せよ。</p>
+</blockquote>
+<p>出典: <a href="https://nlp100.github.io/2025/ja/ch06.html" target="_blank" rel="noopener noreferrer">言語処理100本ノック 2025</a>（岡崎直観）より引用、<a href="https://creativecommons.org/licenses/by/4.0/deed.ja" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p>
+<h2 id="方針">方針</h2>
+<p>評価データは問題文の URL から <code>data/ch06/questions-words.txt</code> に取得した。
+問 55 で意味的・文法的の両方の正解率が必要なので、<code>capital-common-countries</code> に限らず全 19,544 問を解き、
+<code>data/ch06/analogy.tsv</code> に「セクション・4 語・予測語・類似度」を記録する。下の出力は指定のセクションの 506 問。</p>
+<ul>
+<li>語彙は制限せず、<strong>全 300 万語</strong>から探す。問いの 3 語は候補から除く。ベクトルは正規化せず、問題文の式をそのまま使う。</li>
+<li>問いに現れる語は約 900 語だけで、<span class="ox-math ox-math-inline"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>v</mi><mo>⋅</mo><mo stretchy="false">(</mo><mi>b</mi><mo>−</mo><mi>a</mi><mo>+</mo><mi>c</mi><mo stretchy="false">)</mo><mo>=</mo><mi>v</mi><mo>⋅</mo><mi>b</mi><mo>−</mo><mi>v</mi><mo>⋅</mo><mi>a</mi><mo>+</mo><mi>v</mi><mo>⋅</mo><mi>c</mi></mrow><annotation encoding="application/x-tex">v \cdot (b - a + c) = v \cdot b - v \cdot a + v \cdot c</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4445em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord mathnormal">b</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">c</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.4445em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7778em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">b</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.4445em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.4445em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">c</span></span></span></span></span> が成り立つ。
+そこで語彙側の単語 <span class="ox-math ox-math-inline"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>v</mi></mrow><annotation encoding="application/x-tex">v</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span></span></span></span></span>（単位長にしたもの）と約 900 語との内積をブロックごとの行列積で一度だけ計算し、問いごとには 3 つの数を足し引きするだけにする。</li>
+<li>語彙を 12 等分して 12 プロセスで並列に処理し、最後に親プロセスが各問の最良の語をまとめる。
+実行時間はこの機械（22 コア、他の処理も動作中）で約 7 分、CPU 時間は約 80 分だった。</li>
+</ul>
+<pre class="ox-highlight css-variables" style="background-color:var(--octc-syntax-background, #0d1117);color:var(--octc-syntax-foreground, #e6edf3)" tabindex="0" data-language="sh"><code class="language-sh" data-language="sh"><span class="line"><span style="color:var(--octc-syntax-token-function, #d2a8ff)">lyr</span><span style="color:var(--octc-syntax-foreground, #e6edf3)"> build src/ch06/p54.lyr </span><span style="color:var(--octc-syntax-token-constant, #79c0ff)">--out</span><span style="color:var(--octc-syntax-foreground, #e6edf3)"> .work/bin/ch06_p54   </span><span style="color:var(--octc-syntax-token-comment, #8b949e)"># 自分自身を子プロセスとして起動する</span></span>
+<span class="line"><span style="color:var(--octc-syntax-token-function, #d2a8ff)">./.work/bin/ch06_p54</span></span>
+<span class="line"></span></code></pre>
+<h2 id="コード">コード</h2>
+<!-- code: src/ch06/p54.lyr -->
+<pre class="lyren"><code class="language-lyren"><span class="t5">// 54: questions-words.txt のすべてのアナロジーについて、</span>
+<span class="t5">// vec(単語 2) - vec(単語 1) + vec(単語 3) に最も (コサイン類似度が) 近い単語を、</span>
+<span class="t5">// 問題文の 3 語を除く 3,000,000 語全体から探す。55 のために全セクションを計算し、</span>
+<span class="t5">// capital-common-countries のセクションを出力する。</span>
+<span class="t5">//</span>
+<span class="t5">// 処理は 12 個のプロセスで分担し、各プロセスが語彙の 12 分の 1 を受け持つ。問題文に</span>
+<span class="t5">// 使われる単語は約 900 語の一覧に限られ、語彙の単語 v については</span>
+<span class="t5">//   v.(b - a + c) = v.b - v.a + v.c,</span>
+<span class="t5">// 各プロセスは受け持つ単語と一覧の単語との内積を一度だけ計算し (ブロックごとの</span>
+<span class="t5">// 行列積)、あとは問題ごとに 3 つの数を足すだけでよい。</span>
+<span class="t5">//</span>
+<span class="t5">// lyr build src/ch06/p54.lyr --out .work/bin/ch06_p54   (プログラムは自分自身を起動する)</span>
+<span class="t1">let</span> env.core.(
+  arith.(bits, div),
+  array.(<span class="t2">vec</span>),
+  bool.(<span class="t2">bool</span>, decide_bool, <span class="t3">false</span>, <span class="t3">true</span>),
+  effect.(attempt, diverge, fail, log, state),
+  failure.(bounds, oom),
+  io.(print),
+  mem.(alloc, arena, mut, <span class="t2">ref</span>),
+  num.(<span class="t2">f32</span>, <span class="t2">f64</span>, <span class="t2">u32</span>, <span class="t2">u64</span>),
+  option.(none, <span class="t2">option</span>, some),
+  result.(err, ok, <span class="t2">result</span>),
+  task.(async),
+  text.(<span class="t2">str</span>, <span class="t2">string</span>),
+)
+<span class="t1">let</span> env.deps.nlp.util.num
+<span class="t1">let</span> env.deps.nlp.ml.tensor
+<span class="t1">let</span> env.deps.nlp.embed.w2v
+<span class="t1">let</span> env.std.(
+  fs,
+  host,
+  host.(failure, io_error, program, success, with_argument),
+  io.(println),
+  math,
+  num.<span class="t2">f64</span>,
+  parse,
+  process,
+  text,
+  <span class="t2">vec</span>,
+)
+
+<span class="t1">let</span> r := arena <span class="t3">4000000000</span>
+
+<span class="t1">let</span> workers : <span class="t2">u32</span> := <span class="t3">12</span>
+<span class="t1">let</span> vocabulary : <span class="t2">u32</span> := <span class="t3">3000000</span>
+<span class="t1">let</span> share : <span class="t2">u32</span> := <span class="t3">250000</span>
+<span class="t1">let</span> block_words : <span class="t2">u32</span> := <span class="t3">1024</span>
+
+<span class="t5">// quads: 問題ごとに単語番号 4 つ。section: 各問題のセクション番号。</span>
+<span class="t1">let</span> questions := (
+  quads    : <span class="t2">vec</span> <span class="t2">u32</span>,
+  section  : <span class="t2">vec</span> <span class="t2">u32</span>,
+  sections : <span class="t2">vec</span> <span class="t2">string</span>,
+  words    : <span class="t2">vec</span> <span class="t2">string</span>,
+)
+
+<span class="t5">// ---- 問題の読み込み --------------------------------------------------------------</span>
+
+<span class="t1">let</span> place : <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">string</span>) -&gt; <span class="t2">u32</span> / diverge :=
+  | i w words <span class="t1">when</span> i &lt; vec.len words -&gt; (
+    <span class="t1">match</span> is_text w words[i] <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; i
+      | <span class="t3">false</span> -&gt; place (i + <span class="t3">1</span>) w words
+  )
+  | _ _ words -&gt; vec.len words
+
+<span class="t1">let</span> is_text : <span class="t2">str</span> -&gt; <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">bool</span> :=
+  | w s -&gt; decide_bool (string.view s = w)
+
+<span class="t5">// 単語の一覧内の番号。新しい単語は末尾に追加する。</span>
+<span class="t1">let</span> enter : <span class="t2">str</span> -&gt; mut questions -&gt; <span class="t2">u32</span> / alloc, fail oom, state, diverge :=
+  | w q -&gt; (
+    <span class="t1">let</span> at := place <span class="t3">0</span> w q.words;
+    <span class="t1">match</span> at &lt; vec.len q.words <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; ()
+      | <span class="t3">false</span> -&gt; (
+        <span class="t1">let</span> _ := vec.push <span class="t4">"</span>${w}<span class="t4">"</span> q.words;
+        ()
+      );
+    at
+  )
+
+<span class="t1">let</span> first_word : <span class="t2">str</span> -&gt; (<span class="t2">str</span>, <span class="t2">str</span>) :=
+  | line -&gt; <span class="t1">match</span> text.cut <span class="t4">" "</span> line <span class="t1">with</span>
+    | some (w, rest) -&gt; (w, rest)
+    | none -&gt; (line, <span class="t4">""</span>)
+
+<span class="t1">let</span> question : <span class="t2">str</span> -&gt; mut questions -&gt; () / alloc, fail oom, state, diverge :=
+  | line q -&gt; <span class="t1">match</span> first_word line <span class="t1">with</span>
+    | (a, rest) -&gt; <span class="t1">match</span> first_word rest <span class="t1">with</span>
+      | (b, more) -&gt; <span class="t1">match</span> first_word more <span class="t1">with</span>
+        | (c, d) -&gt; (
+          four a b c (text.trim d) q
+        )
+
+<span class="t1">let</span> four : <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; mut questions -&gt; () / alloc, fail oom, state, diverge :=
+  | a b c d q -&gt; (
+    <span class="t1">let</span> i := enter a q;
+    <span class="t1">let</span> j := enter b q;
+    <span class="t1">let</span> k := enter c q;
+    <span class="t1">let</span> l := enter d q;
+    <span class="t1">let</span> _ := vec.push i q.quads;
+    <span class="t1">let</span> _ := vec.push j q.quads;
+    <span class="t1">let</span> _ := vec.push k q.quads;
+    <span class="t1">let</span> _ := vec.push l q.quads;
+    <span class="t1">let</span> _ := vec.push (vec.len q.sections - <span class="t3">1</span>) q.section;
+    ()
+  )
+
+<span class="t1">let</span> line_of : <span class="t2">str</span> -&gt; mut questions -&gt; () / alloc, fail oom, state, diverge :=
+  | line q <span class="t1">when</span> str.len line = <span class="t3">0</span> -&gt; ()
+  | line q -&gt; <span class="t1">match</span> text.cut <span class="t4">": "</span> line <span class="t1">with</span>
+    | some (head, name) -&gt; (
+      <span class="t1">match</span> decide_bool (str.len head = <span class="t3">0</span>) <span class="t1">with</span>
+        | <span class="t3">true</span> -&gt; (
+          <span class="t1">let</span> _ := vec.push <span class="t4">"</span>${text.trim name}<span class="t4">"</span> q.sections;
+          ()
+        )
+        | <span class="t3">false</span> -&gt; question line q
+    )
+    | none -&gt; question line q
+
+<span class="t1">let</span> all_lines : <span class="t2">str</span> -&gt; mut questions -&gt; () / alloc, fail oom, state, diverge :=
+  | body q -&gt; <span class="t1">match</span> text.cut <span class="t4">"\n"</span> body <span class="t1">with</span>
+    | some (line, rest) -&gt; (
+      line_of (text.trim line) q;
+      all_lines rest q
+    )
+    | none -&gt; line_of (text.trim body) q
+
+<span class="t1">let</span> load : mut questions -&gt; <span class="t2">bool</span> / alloc, fail oom, fs.read, state, diverge :=
+  | q -&gt; (
+    <span class="t1">let</span> name := <span class="t4">"</span>${<span class="t4">"data/ch06/questions-words.txt"</span>}<span class="t4">"</span>;
+    <span class="t1">match</span> fs.read_to_string (<span class="t2">ref</span> name) <span class="t1">with</span>
+      | ok body -&gt; (
+        all_lines (string.view body) q;
+        <span class="t3">true</span>
+      )
+      | err _ -&gt; <span class="t3">false</span>
+  )
+
+<span class="t1">let</span> empty_questions : () -&gt; questions / alloc, fail oom :=
+  | () -&gt; questions (quads := vec.empty_in r (), section := vec.empty_in r (), sections := vec.empty_in r (), words := vec.empty_in r ())
+
+<span class="t5">// ---- b - a + c の長さ -----------------------------------------------------------</span>
+
+<span class="t1">let</span> squares : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">f64</span> -&gt; <span class="t2">f64</span> / diverge :=
+  | n x y z k v sum <span class="t1">when</span> <span class="t3">0</span> &lt; n &amp;&amp; x &lt; vec.len v &amp;&amp; y &lt; vec.len v &amp;&amp; z &lt; vec.len v -&gt; (
+    <span class="t1">let</span> t := f64.of_f32 (v[y] - v[x] + v[z]);
+    squares (n - <span class="t3">1</span>) (x + <span class="t3">1</span>) (y + <span class="t3">1</span>) (z + <span class="t3">1</span>) k v (sum + t * t)
+  )
+  | _ _ _ _ _ _ sum -&gt; sum
+
+<span class="t1">let</span> lengths : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | i quads vals out <span class="t1">when</span> i &lt; div (vec.len quads) <span class="t3">4</span> -&gt; (
+    <span class="t1">let</span> a := quads[<span class="t3">4</span> * i] * <span class="t3">300</span>;
+    <span class="t1">let</span> b := quads[<span class="t3">4</span> * i + <span class="t3">1</span>] * <span class="t3">300</span>;
+    <span class="t1">let</span> c := quads[<span class="t3">4</span> * i + <span class="t3">2</span>] * <span class="t3">300</span>;
+    <span class="t1">let</span> n := f64.to_f32 (math.sqrt (squares <span class="t3">300</span> a b c <span class="t3">0</span> vals <span class="t3">0</span>.<span class="t3">0</span>));
+    <span class="t1">let</span> _ := vec.push n out;
+    lengths (i + <span class="t3">1</span>) quads vals out
+  )
+  | _ _ _ _ -&gt; ()
+
+<span class="t5">// ---- 1 つのプロセス -------------------------------------------------------------</span>
+
+<span class="t5">// vt[k][j]: ブロックの単語 j の k 番目の数を、その単語の長さで割ったもの。</span>
+<span class="t1">let</span> transpose : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> w2v.block -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | j n b vt <span class="t1">when</span> j &lt; n -&gt; (
+    <span class="t1">let</span> length := f64.to_f32 (w2v.norm (j * <span class="t3">300</span>) b.vals);
+    <span class="t1">let</span> inverse := <span class="t1">match</span> <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> &lt; length <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> / length
+      | <span class="t3">false</span> -&gt; <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span>;
+    column <span class="t3">0</span> j n inverse b.vals vt;
+    transpose (j + <span class="t3">1</span>) n b vt
+  )
+  | _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> column : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | k j n inverse vals vt <span class="t1">when</span> k &lt; <span class="t3">300</span> -&gt; (
+    vt[k * n + j] := vals[j * <span class="t3">300</span> + k] * inverse;
+    column (k + <span class="t3">1</span>) j n inverse vals vt
+  )
+  | _ _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> clear : <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / state, diverge :=
+  | i xs <span class="t1">when</span> i &lt; vec.len xs -&gt; (
+    xs[i] := <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span>;
+    clear (i + <span class="t3">1</span>) xs
+  )
+  | _ _ -&gt; ()
+
+<span class="t5">// products[w][j] = (一覧の単語 w) . (ブロックの単語 j を長さ 1 にしたもの)。</span>
+<span class="t1">let</span> multiply : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | w listed n q vt products <span class="t1">when</span> w &lt; listed -&gt; (
+    inner <span class="t3">0</span> w n q vt products;
+    multiply (w + <span class="t3">1</span>) listed n q vt products
+  )
+  | _ _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> inner : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | k w n q vt products <span class="t1">when</span> k &lt; <span class="t3">300</span> -&gt; (
+    tensor.axpy n q[w * <span class="t3">300</span> + k] (k * n) (w * n) vt products;
+    inner (k + <span class="t3">1</span>) w n q vt products
+  )
+  | _ _ _ _ _ _ -&gt; ()
+
+<span class="t5">// ブロック内で 1 問に対する最良の単語 (`top` を超える場合)。a, b, c は内積表の</span>
+<span class="t5">// 行、xa, xb, xc は問題文の単語のファイル内の位置。</span>
+<span class="t1">let</span> scan : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">f32</span> -&gt; <span class="t2">u32</span> -&gt; (<span class="t2">f32</span>, <span class="t2">u32</span>) / diverge :=
+  | j n a b c xa xb xc s index top at <span class="t1">when</span> j &lt; n &amp;&amp; a &lt; vec.len s &amp;&amp; b &lt; vec.len s &amp;&amp; c &lt; vec.len s &amp;&amp; j &lt; vec.len index -&gt; (
+    <span class="t1">let</span> x := s[b] - s[a] + s[c];
+    <span class="t1">match</span> top &lt; x <span class="t1">with</span>
+      | <span class="t3">false</span> -&gt; scan (j + <span class="t3">1</span>) n (a + <span class="t3">1</span>) (b + <span class="t3">1</span>) (c + <span class="t3">1</span>) xa xb xc s index top at
+      | <span class="t3">true</span> -&gt; (
+        <span class="t1">let</span> p := index[j];
+        <span class="t1">match</span> decide_bool (p = xa) || decide_bool (p = xb) || decide_bool (p = xc) <span class="t1">with</span>
+          | <span class="t3">true</span> -&gt; scan (j + <span class="t3">1</span>) n (a + <span class="t3">1</span>) (b + <span class="t3">1</span>) (c + <span class="t3">1</span>) xa xb xc s index top at
+          | <span class="t3">false</span> -&gt; scan (j + <span class="t3">1</span>) n (a + <span class="t3">1</span>) (b + <span class="t3">1</span>) (c + <span class="t3">1</span>) xa xb xc s index x p
+      )
+  )
+  | _ _ _ _ _ _ _ _ _ _ top at -&gt; (top, at)
+
+<span class="t1">let</span> answer : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / fail bounds, state, diverge :=
+  | i n quads ids products index top at <span class="t1">when</span> i &lt; vec.len top -&gt; (
+    <span class="t1">let</span> a := quads[<span class="t3">4</span> * i];
+    <span class="t1">let</span> b := quads[<span class="t3">4</span> * i + <span class="t3">1</span>];
+    <span class="t1">let</span> c := quads[<span class="t3">4</span> * i + <span class="t3">2</span>];
+    <span class="t1">match</span> scan <span class="t3">0</span> n (a * n) (b * n) (c * n) ids[a] ids[b] ids[c] products index top[i] at[i] <span class="t1">with</span>
+      | (x, p) -&gt; (
+        top[i] := x;
+        at[i] := p;
+      );
+    answer (i + <span class="t3">1</span>) n quads ids products index top at
+  )
+  | _ _ _ _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> tables := (
+  q        : <span class="t2">vec</span> <span class="t2">f32</span>,
+  ids      : <span class="t2">vec</span> <span class="t2">u32</span>,
+  vt       : <span class="t2">vec</span> <span class="t2">f32</span>,
+  products : <span class="t2">vec</span> <span class="t2">f32</span>,
+  top      : <span class="t2">vec</span> <span class="t2">f32</span>,
+  at       : <span class="t2">vec</span> <span class="t2">u32</span>,
+)
+
+<span class="t1">let</span> rounds :
+  <span class="t2">ref</span> fs.handle -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; mut tables -&gt; mut w2v.reader -&gt; mut w2v.block -&gt; <span class="t2">result</span> () io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | file lo hi quads t reader block -&gt; (
+    <span class="t1">match</span> w2v.next file lo hi block_words reader block <span class="t1">with</span>
+      | err e -&gt; err e
+      | ok <span class="t3">0</span> -&gt; ok ()
+      | ok n -&gt; (
+        <span class="t1">let</span> listed := vec.len t.ids;
+        transpose <span class="t3">0</span> n block t.vt;
+        clear <span class="t3">0</span> t.products;
+        multiply <span class="t3">0</span> listed n t.q t.vt t.products;
+        answer <span class="t3">0</span> n quads t.ids t.products block.index t.top t.at;
+        rounds file lo hi quads t reader block
+      )
+  )
+
+<span class="t1">let</span> walk :
+  <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; mut tables -&gt; <span class="t2">ref</span> fs.handle -&gt; <span class="t2">result</span> () io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | lo hi quads t file -&gt; (
+    <span class="t1">let</span> reader := mut (w2v.reader (buf := vec.empty_in r (), at := vec.empty_in r ()));
+    w2v.start reader;
+    <span class="t1">let</span> block := mut (w2v.block (names := vec.empty_in r (), ends := vec.empty_in r (), vals := vec.empty_in r (), index := vec.empty_in r ()));
+    rounds file lo hi quads t reader block
+  )
+
+<span class="t1">let</span> lows : <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | n xs <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    <span class="t1">let</span> _ := vec.push (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> - <span class="t2">f32</span> <span class="t3">1000000</span>.<span class="t3">0</span>) xs;
+    lows (n - <span class="t3">1</span>) xs
+  )
+  | _ _ -&gt; ()
+
+<span class="t5">// 問題ごとに 1 行: スコア (f32 のビット表現) と最良の単語の位置。</span>
+<span class="t1">let</span> written : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">string</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | i top length at out <span class="t1">when</span> i &lt; vec.len top &amp;&amp; i &lt; vec.len length &amp;&amp; i &lt; vec.len at -&gt; (
+    <span class="t1">let</span> cos := top[i] / length[i];
+    <span class="t1">let</span> _ := vec.push <span class="t4">"</span>${bits.<span class="t2">u32</span> cos}<span class="t4"> </span>${at[i]}<span class="t4">"</span> out;
+    written (i + <span class="t3">1</span>) top length at out
+  )
+  | _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> appended : <span class="t2">string</span> -&gt; <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">string</span> :=
+  | made line -&gt; <span class="t4">"</span>${made}${line}<span class="t4">\n"</span>
+
+<span class="t1">let</span> work : <span class="t2">u32</span> -&gt; () / alloc, fail oom, fail bounds, fs.read, fs.write, log, state, diverge :=
+  | job -&gt; (
+    <span class="t1">let</span> q := mut (empty_questions ());
+    <span class="t1">match</span> load q <span class="t1">with</span>
+      | <span class="t3">false</span> -&gt; println <span class="t4">"cannot read the questions"</span>
+      | <span class="t3">true</span> -&gt; (
+        <span class="t1">let</span> t := mut (tables (q := vec.empty_in r (), ids := vec.empty_in r (), vt := vec.empty_in r (), products := vec.empty_in r (), top := vec.empty_in r (), at := vec.empty_in r ()));
+        <span class="t1">match</span> w2v.find q.words t.q t.ids <span class="t1">with</span>
+          | err _ -&gt; println <span class="t4">"cannot read the vectors"</span>
+          | ok found <span class="t1">when</span> found &lt; vec.len q.words -&gt; println <span class="t4">"words missing in the vectors"</span>
+          | ok _ -&gt; solve job q t
+      )
+  )
+
+<span class="t1">let</span> solve : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> questions -&gt; mut tables -&gt; () / alloc, fail oom, fail bounds, fs.read, fs.write, log, state, diverge :=
+  | job q t -&gt; (
+    <span class="t1">let</span> n := div (vec.len q.quads) <span class="t3">4</span>;
+    <span class="t1">let</span> listed := vec.len q.words;
+    w2v.zeros_f32 (<span class="t3">300</span> * block_words) t.vt;
+    w2v.zeros_f32 (listed * block_words) t.products;
+    lows n t.top;
+    w2v.fill_u32 n w2v.unknown t.at;
+    <span class="t1">let</span> lo := job * share;
+    <span class="t1">let</span> name := <span class="t4">"</span>${w2v.path}<span class="t4">"</span>;
+    <span class="t1">match</span> fs.open name (walk lo (lo + share) q.quads t) <span class="t1">with</span>
+      | err _ -&gt; println <span class="t4">"cannot read the vectors"</span>
+      | ok () -&gt; (
+        <span class="t1">let</span> length := mut (vec.empty_in r ());
+        lengths <span class="t3">0</span> q.quads t.q length;
+        <span class="t1">let</span> lines := mut (vec.empty_in r ());
+        written <span class="t3">0</span> t.top length t.at lines;
+        save job lines
+      )
+  )
+
+<span class="t1">let</span> save : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">string</span>) -&gt; () / alloc, fail oom, fail bounds, fs.write, log, state, diverge :=
+  | job lines -&gt; (
+    <span class="t1">let</span> target := <span class="t4">"data/ch06/part_</span>${job}<span class="t4">.txt"</span>;
+    <span class="t1">let</span> empty := <span class="t4">"</span>${<span class="t4">""</span>}<span class="t4">"</span>;
+    <span class="t1">let</span> _ := fs.write_text (<span class="t2">ref</span> target) (<span class="t2">ref</span> empty);
+    pieces <span class="t3">0</span> target lines
+  )
+
+<span class="t5">// 500 行ずつ書き出す。</span>
+<span class="t1">let</span> pieces : <span class="t2">u32</span> -&gt; <span class="t2">string</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">string</span>) -&gt; () / alloc, fail oom, fail bounds, fs.write, state, diverge :=
+  | from target lines <span class="t1">when</span> from &lt; vec.len lines -&gt; (
+    <span class="t1">let</span> body := joined from (from + <span class="t3">500</span>) <span class="t4">""</span> lines;
+    <span class="t1">let</span> _ := fs.append_text (<span class="t2">ref</span> target) (<span class="t2">ref</span> body);
+    pieces (from + <span class="t3">500</span>) target lines
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t1">let</span> joined : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">string</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">string</span>) -&gt; <span class="t2">string</span> / alloc, fail oom, fail bounds, diverge :=
+  | i end made lines <span class="t1">when</span> i &lt; end &amp;&amp; i &lt; vec.len lines -&gt; (
+    <span class="t1">let</span> longer := appended made lines[i];
+    joined (i + <span class="t3">1</span>) end longer lines
+  )
+  | _ _ made _ -&gt; made
+
+<span class="t5">// ---- 処理全体 --------------------------------------------------------------------</span>
+
+<span class="t1">let</span> goal : <span class="t2">u32</span> -&gt; () / async, process, fail <span class="t2">u32</span>, log, alloc, fail oom :=
+  | i -&gt; <span class="t1">match</span> process.output (program <span class="t4">".work/bin/ch06_p54"</span> |&gt; with_argument <span class="t4">"</span>${i}<span class="t4">"</span>) <span class="t1">with</span>
+    | ok done -&gt; print done.text
+    | err _ -&gt; fail i
+
+<span class="t5">// 問題ごとに、これまでに読んだ部分結果の中で最良のものを保持する。</span>
+<span class="t1">let</span> merge_line : <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / fail bounds, state, diverge :=
+  | i line top at <span class="t1">when</span> i &lt; vec.len top &amp;&amp; i &lt; vec.len at -&gt; (
+    <span class="t1">match</span> first_word line <span class="t1">with</span>
+      | (first, second) -&gt; (
+        <span class="t1">let</span> x := bits.<span class="t2">f32</span> (number first);
+        <span class="t1">let</span> p := number second;
+        <span class="t1">match</span> top[i] &lt; x <span class="t1">with</span>
+          | <span class="t3">true</span> -&gt; (
+            top[i] := x;
+            at[i] := p;
+          )
+          | <span class="t3">false</span> -&gt; ()
+      )
+  )
+  | _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> number : <span class="t2">str</span> -&gt; <span class="t2">u32</span> :=
+  | t -&gt; <span class="t1">match</span> parse.natural <span class="t3">4294967295</span> t <span class="t1">with</span>
+    | ok n <span class="t1">when</span> n &lt;= <span class="t3">4294967295</span> -&gt; <span class="t2">u32</span> n
+    | ok _ -&gt; <span class="t3">0</span>
+    | err _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> merge_lines : <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / fail bounds, state, diverge :=
+  | i body top at -&gt; <span class="t1">match</span> text.cut <span class="t4">"\n"</span> body <span class="t1">with</span>
+    | some (line, rest) -&gt; (
+      merge_line i line top at;
+      merge_lines (i + <span class="t3">1</span>) rest top at
+    )
+    | none -&gt; ()
+
+<span class="t1">let</span> merge : <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, fail bounds, fs.read, log, state, diverge :=
+  | job top at <span class="t1">when</span> job &lt; workers -&gt; (
+    <span class="t1">let</span> name := <span class="t4">"data/ch06/part_</span>${job}<span class="t4">.txt"</span>;
+    <span class="t1">match</span> fs.read_to_string (<span class="t2">ref</span> name) <span class="t1">with</span>
+      | ok body -&gt; merge_lines <span class="t3">0</span> (string.view body) top at
+      | err _ -&gt; println <span class="t4">"part </span>${job}<span class="t4"> is missing"</span>;
+    merge (job + <span class="t3">1</span>) top at
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t5">// slot に印を付けた位置の単語 (位置 -&gt; 1 + names 内の番号)。</span>
+<span class="t1">let</span> collect :
+  <span class="t2">ref</span> fs.handle -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">string</span>) -&gt; mut w2v.reader -&gt; mut w2v.block -&gt; <span class="t2">result</span> () io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | file slot names reader block -&gt; (
+    <span class="t1">match</span> w2v.next file <span class="t3">0</span> vocabulary <span class="t3">1024</span> reader block <span class="t1">with</span>
+      | err e -&gt; err e
+      | ok <span class="t3">0</span> -&gt; ok ()
+      | ok _ -&gt; (
+        pick <span class="t3">0</span> slot names block;
+        collect file slot names reader block
+      )
+  )
+
+<span class="t1">let</span> pick : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">string</span>) -&gt; <span class="t2">ref</span> w2v.block -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | i slot names block <span class="t1">when</span> i &lt; vec.len block.index -&gt; (
+    <span class="t1">let</span> p := block.index[i];
+    <span class="t1">let</span> s := slot[p];
+    <span class="t1">match</span> <span class="t3">0</span> &lt; s <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; (
+        <span class="t1">let</span> k := s - <span class="t3">1</span>;
+        <span class="t1">let</span> w := w2v.word i block;
+        names[k] := w;
+      )
+      | <span class="t3">false</span> -&gt; ();
+    pick (i + <span class="t3">1</span>) slot names block
+  )
+  | _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> gather :
+  <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">string</span>) -&gt; <span class="t2">ref</span> fs.handle -&gt; <span class="t2">result</span> () io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | slot names file -&gt; (
+    <span class="t1">let</span> reader := mut (w2v.reader (buf := vec.empty_in r (), at := vec.empty_in r ()));
+    w2v.start reader;
+    <span class="t1">let</span> block := mut (w2v.block (names := vec.empty_in r (), ends := vec.empty_in r (), vals := vec.empty_in r (), index := vec.empty_in r ()));
+    collect file slot names reader block
+  )
+
+<span class="t1">let</span> mark : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">string</span>) -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | i at slot names <span class="t1">when</span> i &lt; vec.len at -&gt; (
+    <span class="t1">let</span> p := at[i];
+    <span class="t1">let</span> seen := slot[p];
+    <span class="t1">match</span> decide_bool (seen = <span class="t3">0</span>) <span class="t1">with</span>
+      | <span class="t3">false</span> -&gt; ()
+      | <span class="t3">true</span> -&gt; (
+        <span class="t1">let</span> _ := vec.push <span class="t4">"</span>${<span class="t4">"?"</span>}<span class="t4">"</span> names;
+        slot[p] := vec.len names;
+      );
+    mark (i + <span class="t3">1</span>) at slot names
+  )
+  | _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> record : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> questions -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">string</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">string</span>) -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | i q top at slot names out <span class="t1">when</span> i &lt; vec.len at -&gt; (
+    <span class="t1">let</span> section := q.section[i];
+    <span class="t1">let</span> cos := num.fixed <span class="t3">6</span> (f64.of_f32 top[i]);
+    <span class="t1">let</span> a := q.quads[<span class="t3">4</span> * i];
+    <span class="t1">let</span> b := q.quads[<span class="t3">4</span> * i + <span class="t3">1</span>];
+    <span class="t1">let</span> c := q.quads[<span class="t3">4</span> * i + <span class="t3">2</span>];
+    <span class="t1">let</span> d := q.quads[<span class="t3">4</span> * i + <span class="t3">3</span>];
+    <span class="t1">let</span> k := slot[at[i]] - <span class="t3">1</span>;
+    <span class="t1">let</span> head := tabbed q.sections[section] q.words[a];
+    <span class="t1">let</span> head2 := tabbed head q.words[b];
+    <span class="t1">let</span> head3 := tabbed head2 q.words[c];
+    <span class="t1">let</span> head4 := tabbed head3 q.words[d];
+    <span class="t1">let</span> head5 := tabbed head4 names[k];
+    <span class="t1">let</span> _ := vec.push <span class="t4">"</span>${head5}<span class="t4">\t</span>${cos}<span class="t4">"</span> out;
+    record (i + <span class="t3">1</span>) q top at slot names out
+  )
+  | _ _ _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> tabbed : <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">string</span> :=
+  | x y -&gt; <span class="t4">"</span>${x}<span class="t4">\t</span>${y}<span class="t4">"</span>
+
+<span class="t5">// 1 つのセクションの行を出力する。</span>
+<span class="t1">let</span> show : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">string</span>) -&gt; () / log, diverge :=
+  | i lines <span class="t1">when</span> i &lt; vec.len lines -&gt; (
+    shown lines[i];
+    show (i + <span class="t3">1</span>) lines
+  )
+  | _ _ -&gt; ()
+
+<span class="t1">let</span> shown : <span class="t2">ref</span> <span class="t2">string</span> -&gt; () / log :=
+  | line -&gt; <span class="t1">match</span> text.cut <span class="t4">"capital-common-countries\t"</span> (string.view line) <span class="t1">with</span>
+    | some (_, rest) -&gt; println <span class="t4">"</span>${rest}<span class="t4">"</span>
+    | none -&gt; ()
+
+<span class="t1">let</span> finish : () -&gt; () / alloc, fail oom, fail bounds, fs.read, fs.write, log, state, diverge :=
+  | () -&gt; (
+    <span class="t1">let</span> q := mut (empty_questions ());
+    <span class="t1">match</span> load q <span class="t1">with</span>
+      | <span class="t3">false</span> -&gt; println <span class="t4">"cannot read the questions"</span>
+      | <span class="t3">true</span> -&gt; (
+        <span class="t1">let</span> n := div (vec.len q.quads) <span class="t3">4</span>;
+        <span class="t1">let</span> top := mut (vec.empty_in r ());
+        <span class="t1">let</span> at := mut (vec.empty_in r ());
+        lows n top;
+        w2v.fill_u32 n <span class="t3">0</span> at;
+        merge <span class="t3">0</span> top at;
+        <span class="t1">let</span> slot := mut (vec.empty_in r ());
+        w2v.fill_u32 vocabulary <span class="t3">0</span> slot;
+        <span class="t1">let</span> names := mut (vec.empty_in r ());
+        mark <span class="t3">0</span> at slot names;
+        <span class="t1">let</span> path := <span class="t4">"</span>${w2v.path}<span class="t4">"</span>;
+        <span class="t1">match</span> fs.open path (gather slot names) <span class="t1">with</span>
+          | err _ -&gt; println <span class="t4">"cannot read the vectors"</span>
+          | ok () -&gt; (
+            <span class="t1">let</span> lines := mut (vec.empty_in r ());
+            record <span class="t3">0</span> q top at slot names lines;
+            <span class="t1">let</span> target := <span class="t4">"</span>${<span class="t4">"data/ch06/analogy.tsv"</span>}<span class="t4">"</span>;
+            <span class="t1">let</span> empty := <span class="t4">"</span>${<span class="t4">""</span>}<span class="t4">"</span>;
+            <span class="t1">let</span> _ := fs.write_text (<span class="t2">ref</span> target) (<span class="t2">ref</span> empty);
+            pieces <span class="t3">0</span> target lines;
+            println <span class="t4">"</span>${n}<span class="t4"> questions answered, all written to data/ch06/analogy.tsv"</span>;
+            println <span class="t4">"capital-common-countries: word1 word2 word3 expected found cosine"</span>;
+            show <span class="t3">0</span> lines
+          )
+      )
+  )
+
+<span class="t1">let</span> main :=
+  | () -&gt; <span class="t1">match</span> host.argument <span class="t3">0</span> <span class="t1">with</span>
+    | none -&gt; (
+      <span class="t1">match</span> <span class="t1">with</span> attempt (process.spread <span class="t3">12</span> <span class="t3">12</span> (| (i : <span class="t2">u32</span>) -&gt; goal i)) <span class="t1">with</span>
+        | ok _ -&gt; (
+          finish ();
+          success
+        )
+        | err _ -&gt; (
+          println <span class="t4">"a process failed"</span>;
+          failure <span class="t3">1</span>
+        )
+    )
+    | some a -&gt; (
+      work (number (string.view a));
+      success
+    )
+</code></pre>
+<!-- /code -->
+<!-- code: lib/embed/w2v.lyr -->
+<details class="lib"><summary>lib/embed/w2v.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.embed.w2v: word2vec のバイナリファイル (Google News ベクトルの形式:</span>
+<span class="t5">// "count dim\n" の後、単語ごとに単語、空白、dim 個のリトルエンディアン f32) を逐次読み込む。</span>
+<span class="t5">// ファイルは 64 KiB ずつ読み、レコードのブロック単位で渡すので、全体を</span>
+<span class="t5">// メモリに置くことはない。</span>
+<span class="t1">let</span> env.core.(
+  arith.(bits),
+  array.(slice, <span class="t2">vec</span>),
+  bool.(<span class="t2">bool</span>, decide_bool, <span class="t3">false</span>, <span class="t3">true</span>),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, <span class="t2">ref</span>),
+  num.(<span class="t2">f32</span>, <span class="t2">f64</span>, <span class="t2">u32</span>, <span class="t2">u8</span>),
+  option.(none, <span class="t2">option</span>, some),
+  result.(err, ok, <span class="t2">result</span>),
+  text.(<span class="t2">str</span>, <span class="t2">string</span>),
+)
+<span class="t1">let</span> env.std.(fs, host.(io_error), math, num.<span class="t2">f64</span>, <span class="t2">vec</span>)
+
+<span class="t1">let</span> {pub} path : <span class="t2">str</span> := <span class="t4">"data/GoogleNews-vectors-negative300.bin"</span>
+<span class="t1">let</span> {pub} dim : <span class="t2">u32</span> := <span class="t3">300</span>
+<span class="t1">let</span> {pub} record_bytes : <span class="t2">u32</span> := <span class="t3">1200</span>
+
+<span class="t5">// buf: 読み込み済みで未使用のバイト。at[0]: buf 内の位置。at[1]: 次のレコードの番号。</span>
+<span class="t5">// at[2]: ヘッダ行を読み終えたら 1。</span>
+<span class="t1">let</span> {pub} reader := (
+  buf : <span class="t2">vec</span> <span class="t2">u8</span>,
+  at  : <span class="t2">vec</span> <span class="t2">u32</span>,
+)
+
+<span class="t5">// ブロック内の単語は names に続けて並び、単語 i は ends[i] の直前で終わる。</span>
+<span class="t5">// vals は単語ごとに 300 個の数を持つ。index[i] は単語 i のファイル内の位置。</span>
+<span class="t1">let</span> {pub} block := (
+  names : <span class="t2">vec</span> <span class="t2">u8</span>,
+  ends  : <span class="t2">vec</span> <span class="t2">u32</span>,
+  vals  : <span class="t2">vec</span> <span class="t2">f32</span>,
+  index : <span class="t2">vec</span> <span class="t2">u32</span>,
+)
+
+<span class="t1">let</span> {pub} start : mut reader -&gt; () / alloc, fail oom, state :=
+  | r -&gt; (
+    <span class="t1">let</span> _ := vec.push <span class="t3">0</span> r.at;
+    <span class="t1">let</span> _ := vec.push <span class="t3">0</span> r.at;
+    <span class="t1">let</span> _ := vec.push <span class="t3">0</span> r.at;
+    ()
+  )
+
+<span class="t5">// ブロックを空にし、番号が `lo` 以上 `hi` 未満のレコードを最大 `most` 個入れる。</span>
+<span class="t5">// 入れた個数を返す。0 は範囲かファイルの終わりを意味する。</span>
+<span class="t1">let</span> {pub} next :
+  <span class="t2">ref</span> fs.handle -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut reader -&gt; mut block -&gt; <span class="t2">result</span> <span class="t2">u32</span> io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | file lo hi most r b -&gt; (
+    vec.truncate <span class="t3">0</span> b.names;
+    vec.truncate <span class="t3">0</span> b.ends;
+    vec.truncate <span class="t3">0</span> b.vals;
+    vec.truncate <span class="t3">0</span> b.index;
+    fill file lo hi most r b
+  )
+
+<span class="t1">let</span> fill :
+  <span class="t2">ref</span> fs.handle -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut reader -&gt; mut block -&gt; <span class="t2">result</span> <span class="t2">u32</span> io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | file lo hi most r b -&gt; (
+    take lo hi most r b;
+    <span class="t1">match</span> full hi most r b <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; ok (vec.len b.ends)
+      | <span class="t3">false</span> -&gt; (
+        compact r;
+        <span class="t1">match</span> fs.read_from file <span class="t3">65536</span> r.buf <span class="t1">with</span>
+          | err e -&gt; err e
+          | ok <span class="t3">0</span> -&gt; ok (vec.len b.ends)
+          | ok _ -&gt; fill file lo hi most r b
+      )
+  )
+
+<span class="t1">let</span> full : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> reader -&gt; <span class="t2">ref</span> block -&gt; <span class="t2">bool</span> :=
+  | hi most r b -&gt; (
+    <span class="t1">let</span> n := vec.len b.ends;
+    <span class="t1">match</span> n &lt; most <span class="t1">with</span>
+      | <span class="t3">false</span> -&gt; <span class="t3">true</span>
+      | <span class="t3">true</span> -&gt; (
+        <span class="t1">match</span> <span class="t3">1</span> &lt; vec.len r.at <span class="t1">with</span>
+          | <span class="t3">true</span> -&gt; (
+            <span class="t1">match</span> r.at[<span class="t3">1</span>] &lt; hi <span class="t1">with</span>
+              | <span class="t3">true</span> -&gt; <span class="t3">false</span>
+              | <span class="t3">false</span> -&gt; <span class="t3">true</span>
+          )
+          | <span class="t3">false</span> -&gt; <span class="t3">true</span>
+      )
+  )
+
+<span class="t1">let</span> compact : mut reader -&gt; () / state, fail bounds :=
+  | r <span class="t1">when</span> <span class="t3">0</span> &lt; vec.len r.at -&gt; (
+    <span class="t1">let</span> p := r.at[<span class="t3">0</span>];
+    <span class="t1">match</span> p &lt;= vec.len r.buf <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; (
+        vec.rotate p r.buf;
+        vec.truncate (vec.len r.buf - p) r.buf;
+        r.at[<span class="t3">0</span>] := <span class="t3">0</span>;
+      )
+      | <span class="t3">false</span> -&gt; ()
+  )
+  | _ -&gt; ()
+
+<span class="t5">// p 以降で最初に現れる `wanted` のバイトの位置。なければ長さ。</span>
+<span class="t1">let</span> seek : <span class="t2">u8</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">u32</span> / diverge :=
+  | wanted p raw <span class="t1">when</span> p &lt; vec.len raw -&gt; (
+    <span class="t1">match</span> decide_bool (raw[p] = wanted) <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; p
+      | <span class="t3">false</span> -&gt; seek wanted (p + <span class="t3">1</span>) raw
+  )
+  | _ _ raw -&gt; vec.len raw
+
+<span class="t5">// バッファから完全なレコードを取り出す。</span>
+<span class="t1">let</span> take : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut reader -&gt; mut block -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | lo hi most r b <span class="t1">when</span> <span class="t3">2</span> &lt; vec.len r.at -&gt; (
+    <span class="t1">match</span> r.at[<span class="t3">2</span>] <span class="t1">with</span>
+      | <span class="t3">0</span> -&gt; (
+        <span class="t1">let</span> e := seek (<span class="t2">u8</span> <span class="t3">10</span>) <span class="t3">0</span> r.buf;
+        <span class="t1">match</span> e &lt; vec.len r.buf <span class="t1">with</span>
+          | <span class="t3">true</span> -&gt; (
+            r.at[<span class="t3">0</span>] := e + <span class="t3">1</span>;
+            r.at[<span class="t3">2</span>] := <span class="t3">1</span>;
+            take lo hi most r b
+          )
+          | <span class="t3">false</span> -&gt; ()
+      )
+      | _ -&gt; (
+        <span class="t1">let</span> p := r.at[<span class="t3">0</span>];
+        <span class="t1">let</span> n := r.at[<span class="t3">1</span>];
+        <span class="t1">match</span> n &lt; hi &amp;&amp; vec.len b.ends &lt; most <span class="t1">with</span>
+          | <span class="t3">false</span> -&gt; ()
+          | <span class="t3">true</span> -&gt; (
+            <span class="t1">let</span> from := skip_newline p r.buf;
+            <span class="t1">let</span> gap := seek (<span class="t2">u8</span> <span class="t3">32</span>) from r.buf;
+            <span class="t1">match</span> gap &lt; vec.len r.buf &amp;&amp; record_bytes &lt; vec.len r.buf - gap <span class="t1">with</span>
+              | <span class="t3">false</span> -&gt; ()
+              | <span class="t3">true</span> -&gt; (
+                <span class="t1">match</span> lo &lt;= n <span class="t1">with</span>
+                  | <span class="t3">true</span> -&gt; (
+                    copy from gap r.buf b.names;
+                    <span class="t1">let</span> _ := vec.push (vec.len b.names) b.ends;
+                    <span class="t1">let</span> _ := vec.push n b.index;
+                    numbers <span class="t3">0</span> (gap + <span class="t3">1</span>) r.buf b.vals
+                  )
+                  | <span class="t3">false</span> -&gt; ();
+                r.at[<span class="t3">0</span>] := gap + <span class="t3">1</span> + record_bytes;
+                r.at[<span class="t3">1</span>] := n + <span class="t3">1</span>;
+                take lo hi most r b
+              )
+          )
+      )
+  )
+  | _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> skip_newline : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">u32</span> :=
+  | p raw <span class="t1">when</span> p &lt; vec.len raw -&gt; (
+    <span class="t1">match</span> decide_bool (raw[p] = <span class="t2">u8</span> <span class="t3">10</span>) <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; p + <span class="t3">1</span>
+      | <span class="t3">false</span> -&gt; p
+  )
+  | p _ -&gt; p
+
+<span class="t1">let</span> copy : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | i end raw out <span class="t1">when</span> i &lt; end &amp;&amp; i &lt; vec.len raw -&gt; (
+    <span class="t1">let</span> _ := vec.push raw[i] out;
+    copy (i + <span class="t3">1</span>) end raw out
+  )
+  | _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> numbers : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | k i raw out <span class="t1">when</span> k &lt; dim &amp;&amp; i &lt; vec.len raw &amp;&amp; <span class="t3">3</span> &lt; vec.len raw - i -&gt; (
+    <span class="t1">match</span> (raw[i], raw[i + <span class="t3">1</span>], raw[i + <span class="t3">2</span>], raw[i + <span class="t3">3</span>]) <span class="t1">with</span>
+      | (a, b, c, d) -&gt; (
+        <span class="t1">let</span> w := <span class="t2">u32</span> a | (<span class="t2">u32</span> b &lt;&lt; <span class="t3">8</span>) | (<span class="t2">u32</span> c &lt;&lt; <span class="t3">16</span>) | (<span class="t2">u32</span> d &lt;&lt; <span class="t3">24</span>);
+        <span class="t1">let</span> _ := vec.push (bits.<span class="t2">f32</span> w) out;
+        numbers (k + <span class="t3">1</span>) (i + <span class="t3">4</span>) raw out
+      )
+  )
+  | _ _ _ _ -&gt; ()
+
+<span class="t5">// ブロックの単語 i が names の中で始まる位置と終わる位置。</span>
+<span class="t1">let</span> {pub} from_of : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> block -&gt; <span class="t2">u32</span> :=
+  | i b <span class="t1">when</span> <span class="t3">0</span> &lt; i &amp;&amp; i - <span class="t3">1</span> &lt; vec.len b.ends -&gt; b.ends[i - <span class="t3">1</span>]
+  | _ _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> {pub} to_of : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> block -&gt; <span class="t2">u32</span> :=
+  | i b <span class="t1">when</span> i &lt; vec.len b.ends -&gt; b.ends[i]
+  | _ _ -&gt; <span class="t3">0</span>
+
+<span class="t5">// names[from..to] のバイト列がテキスト w と一致するかどうか。</span>
+<span class="t1">let</span> {pub} same_at : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">bool</span> / diverge :=
+  | from to w names <span class="t1">when</span> from &lt;= to &amp;&amp; (to - from = str.len w) -&gt; same_from <span class="t3">0</span> from w names
+  | _ _ _ _ -&gt; <span class="t3">false</span>
+
+<span class="t1">let</span> same_from : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">bool</span> / diverge :=
+  | k from w names <span class="t1">when</span> k &lt; str.len w -&gt; (
+    <span class="t1">let</span> p := from + k;
+    <span class="t1">match</span> p &lt; vec.len names <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; (
+        <span class="t1">let</span> have := names[p];
+        <span class="t1">let</span> want := byte_at k (str.<span class="t2">bytes</span> w);
+        <span class="t1">match</span> decide_bool (have = want) <span class="t1">with</span>
+          | <span class="t3">true</span> -&gt; same_from (k + <span class="t3">1</span>) from w names
+          | <span class="t3">false</span> -&gt; <span class="t3">false</span>
+      )
+      | <span class="t3">false</span> -&gt; <span class="t3">false</span>
+  )
+  | _ _ _ _ -&gt; <span class="t3">true</span>
+
+<span class="t1">let</span> byte_at : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (slice <span class="t2">u8</span>) -&gt; <span class="t2">u8</span> :=
+  | k s <span class="t1">when</span> k &lt; slice.len s -&gt; s[k]
+  | _ _ -&gt; <span class="t2">u8</span> <span class="t3">0</span>
+
+<span class="t5">// ブロックの単語 i を独立したテキストにする。</span>
+<span class="t1">let</span> {pub} word : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> block -&gt; <span class="t2">string</span> / alloc, fail oom, fail bounds :=
+  | i b -&gt; (
+    <span class="t1">let</span> from := from_of i b;
+    <span class="t1">let</span> to := to_of i b;
+    <span class="t1">match</span> from &lt;= to &amp;&amp; to &lt;= vec.len b.names <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; (
+        <span class="t1">match</span> str.from_utf8 (vec.view b.names)[from..to] <span class="t1">with</span>
+          | ok w -&gt; <span class="t4">"</span>${w}<span class="t4">"</span>
+          | err _ -&gt; <span class="t4">"?"</span>
+      )
+      | <span class="t3">false</span> -&gt; <span class="t4">""</span>
+  )
+
+<span class="t5">// x の xi から、y の yi からの n 個の数の内積。</span>
+<span class="t1">let</span> {pub} dot : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">f32</span> -&gt; <span class="t2">f32</span> / diverge :=
+  | n xi yi x y sum <span class="t1">when</span> <span class="t3">0</span> &lt; n &amp;&amp; xi &lt; vec.len x &amp;&amp; yi &lt; vec.len y -&gt;
+    dot (n - <span class="t3">1</span>) (xi + <span class="t3">1</span>) (yi + <span class="t3">1</span>) x y (sum + x[xi] * y[yi])
+  | _ _ _ _ _ sum -&gt; sum
+
+<span class="t1">let</span> {pub} norm : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">f64</span> / diverge :=
+  | xi x -&gt; math.sqrt (f64.of_f32 (dot dim xi xi x x (<span class="t2">f32</span> <span class="t3">0</span>)))
+
+<span class="t5">// ---- 指定した単語の検索 -------------------------------------------------------------</span>
+
+<span class="t1">let</span> {pub} unknown : <span class="t2">u32</span> := <span class="t3">4294967295</span>
+
+<span class="t1">let</span> room := arena <span class="t3">4000000000</span>
+
+<span class="t5">// `wanted` の単語をファイルから探す。vals には単語ごとに 300 個の数 (ない場合はゼロ)、</span>
+<span class="t5">// ids にはファイル内の位置 (ない場合は `unknown`) が入る。全部見つかった時点で</span>
+<span class="t5">// 読み込みを打ち切る。見つかった個数を返す。バイト列に対するオープンアドレス法の</span>
+<span class="t5">// 表を使うので、ファイルの 3,000,000 語それぞれにテキストを作らずに済む。</span>
+<span class="t1">let</span> {pub} find :
+  <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">string</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">result</span> <span class="t2">u32</span> io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | wanted vals ids -&gt; (
+    <span class="t1">let</span> name := <span class="t4">"</span>${path}<span class="t4">"</span>;
+    fs.open name (looking wanted vals ids)
+  )
+
+<span class="t1">let</span> looking :
+  <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">string</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">ref</span> fs.handle -&gt; <span class="t2">result</span> <span class="t2">u32</span> io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | wanted vals ids file -&gt; (
+    <span class="t1">let</span> table := mut (vec.empty_in room ());
+    zeros_u32 <span class="t3">65536</span> table;
+    enter <span class="t3">0</span> wanted table;
+    zeros_f32 (vec.len wanted * dim) vals;
+    fill_u32 (vec.len wanted) unknown ids;
+    <span class="t1">let</span> r := mut (reader (buf := vec.empty_in room (), at := vec.empty_in room ()));
+    start r;
+    <span class="t1">let</span> b := mut (block (names := vec.empty_in room (), ends := vec.empty_in room (), vals := vec.empty_in room (), index := vec.empty_in room ()));
+    rounds file wanted table vals ids r b <span class="t3">0</span>
+  )
+
+<span class="t1">let</span> rounds :
+  <span class="t2">ref</span> fs.handle -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">string</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; mut reader -&gt; mut block -&gt; <span class="t2">u32</span> -&gt; <span class="t2">result</span> <span class="t2">u32</span> io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | file wanted table vals ids r b found <span class="t1">when</span> found &lt; vec.len wanted -&gt; (
+    <span class="t1">match</span> next file <span class="t3">0</span> <span class="t3">4294967295</span> <span class="t3">256</span> r b <span class="t1">with</span>
+      | err e -&gt; err e
+      | ok <span class="t3">0</span> -&gt; ok found
+      | ok _ -&gt; (
+        <span class="t1">let</span> more := each <span class="t3">0</span> wanted table vals ids b found;
+        rounds file wanted table vals ids r b more
+      )
+  )
+  | _ _ _ _ _ _ _ found -&gt; ok found
+
+<span class="t1">let</span> each : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">string</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">ref</span> block -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> / state, diverge :=
+  | i wanted table vals ids b found <span class="t1">when</span> i &lt; vec.len b.ends -&gt; (
+    <span class="t1">let</span> from := from_of i b;
+    <span class="t1">let</span> to := to_of i b;
+    <span class="t1">let</span> h := hash from to b.names <span class="t3">2166136261</span>;
+    <span class="t1">let</span> slot := probe (h &amp; <span class="t3">65535</span>) from to wanted table b.names;
+    <span class="t1">let</span> more := <span class="t1">match</span> slot &lt; vec.len ids &amp;&amp; i &lt; vec.len b.index <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; (
+        <span class="t1">match</span> decide_bool (ids[slot] = unknown) <span class="t1">with</span>
+          | <span class="t3">true</span> -&gt; (
+            ids[slot] := b.index[i];
+            move <span class="t3">0</span> (i * dim) (slot * dim) b.vals vals;
+            found + <span class="t3">1</span>
+          )
+          | <span class="t3">false</span> -&gt; found
+      )
+      | <span class="t3">false</span> -&gt; found;
+    each (i + <span class="t3">1</span>) wanted table vals ids b more
+  )
+  | _ _ _ _ _ _ found -&gt; found
+
+<span class="t1">let</span> move : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / state, diverge :=
+  | k from to x y <span class="t1">when</span> k &lt; dim &amp;&amp; from &lt; vec.len x &amp;&amp; to &lt; vec.len y -&gt; (
+    y[to] := x[from];
+    move (k + <span class="t3">1</span>) (from + <span class="t3">1</span>) (to + <span class="t3">1</span>) x y
+  )
+  | _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> hash : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> / diverge :=
+  | i to names h <span class="t1">when</span> i &lt; to &amp;&amp; i &lt; vec.len names -&gt;
+    hash (i + <span class="t3">1</span>) to names ((h ^ <span class="t2">u32</span> names[i]) * <span class="t3">16777619</span>)
+  | _ _ _ h -&gt; h
+
+<span class="t1">let</span> text_hash : <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> / diverge :=
+  | k w h <span class="t1">when</span> k &lt; str.len w -&gt; text_hash (k + <span class="t3">1</span>) w ((h ^ <span class="t2">u32</span> (byte_at k (str.<span class="t2">bytes</span> w))) * <span class="t3">16777619</span>)
+  | _ _ h -&gt; h
+
+<span class="t5">// names[from..to] と一致する探索語のスロット。なければ `unknown`。</span>
+<span class="t1">let</span> probe : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">string</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">u32</span> / diverge :=
+  | p from to wanted table names <span class="t1">when</span> p &lt; vec.len table -&gt; (
+    <span class="t1">match</span> table[p] <span class="t1">with</span>
+      | <span class="t3">0</span> -&gt; unknown
+      | stored -&gt; (
+        <span class="t1">let</span> slot := stored - <span class="t3">1</span>;
+        <span class="t1">match</span> slot &lt; vec.len wanted <span class="t1">with</span>
+          | <span class="t3">true</span> -&gt; (
+            <span class="t1">match</span> is_word from to wanted[slot] names <span class="t1">with</span>
+              | <span class="t3">true</span> -&gt; slot
+              | <span class="t3">false</span> -&gt; probe ((p + <span class="t3">1</span>) &amp; <span class="t3">65535</span>) from to wanted table names
+          )
+          | <span class="t3">false</span> -&gt; unknown
+      )
+  )
+  | _ _ _ _ _ _ -&gt; unknown
+
+<span class="t1">let</span> is_word : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">bool</span> / diverge :=
+  | from to w names -&gt; same_at from to (string.view w) names
+
+<span class="t1">let</span> enter : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">string</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / state, diverge :=
+  | i wanted table <span class="t1">when</span> i &lt; vec.len wanted -&gt; (
+    place_of i wanted[i] table;
+    enter (i + <span class="t3">1</span>) wanted table
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t1">let</span> place_of : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> <span class="t2">string</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / state, diverge :=
+  | i w table -&gt; place (text_hash <span class="t3">0</span> (string.view w) <span class="t3">2166136261</span> &amp; <span class="t3">65535</span>) i table
+
+<span class="t1">let</span> place : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / state, diverge :=
+  | p i table <span class="t1">when</span> p &lt; vec.len table -&gt; (
+    <span class="t1">match</span> table[p] <span class="t1">with</span>
+      | <span class="t3">0</span> -&gt; (table[p] := i + <span class="t3">1</span>;)
+      | _ -&gt; place ((p + <span class="t3">1</span>) &amp; <span class="t3">65535</span>) i table
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t1">let</span> {pub} zeros_f32 : <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | n xs <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    <span class="t1">let</span> _ := vec.push (<span class="t2">f32</span> <span class="t3">0</span>) xs;
+    zeros_f32 (n - <span class="t3">1</span>) xs
+  )
+  | _ _ -&gt; ()
+
+<span class="t1">let</span> zeros_u32 : <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | n xs -&gt; fill_u32 n <span class="t3">0</span> xs
+
+<span class="t1">let</span> {pub} fill_u32 : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | n x xs <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    <span class="t1">let</span> _ := vec.push x xs;
+    fill_u32 (n - <span class="t3">1</span>) x xs
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t5">// ---- コサイン類似度による近傍語 ----------------------------------------------------</span>
+
+<span class="t5">// これまでに見つかった上位 k 語 (良い順): scores[i] は words[i] のスコア。</span>
+<span class="t1">let</span> {pub} best := (
+  scores : <span class="t2">vec</span> <span class="t2">f32</span>,
+  words  : <span class="t2">vec</span> <span class="t2">string</span>,
+)
+
+<span class="t5">// ファイルの全単語をベクトル query (300 次元) と比較し、コサイン類似度の高い k 語を</span>
+<span class="t5">// `out` に残す。ファイル内の位置が `skip` にある単語は除外する。</span>
+<span class="t5">// 比較した単語数を返す。</span>
+<span class="t1">let</span> {pub} nearest :
+  <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; mut best -&gt; <span class="t2">result</span> <span class="t2">u32</span> io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | query k skip out -&gt; (
+    <span class="t1">let</span> name := <span class="t4">"</span>${path}<span class="t4">"</span>;
+    fs.open name (nearing query k skip out)
+  )
+
+<span class="t1">let</span> nearing :
+  <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; mut best -&gt; <span class="t2">ref</span> fs.handle -&gt; <span class="t2">result</span> <span class="t2">u32</span> io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | query k skip out file -&gt; (
+    <span class="t1">let</span> r := mut (reader (buf := vec.empty_in room (), at := vec.empty_in room ()));
+    start r;
+    <span class="t1">let</span> b := mut (block (names := vec.empty_in room (), ends := vec.empty_in room (), vals := vec.empty_in room (), index := vec.empty_in room ()));
+    <span class="t1">let</span> qn := f64.to_f32 (norm <span class="t3">0</span> query);
+    over file query qn k skip out r b <span class="t3">0</span>
+  )
+
+<span class="t1">let</span> over :
+  <span class="t2">ref</span> fs.handle -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">f32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; mut best -&gt; mut reader -&gt; mut block -&gt; <span class="t2">u32</span> -&gt; <span class="t2">result</span> <span class="t2">u32</span> io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | file query qn k skip out r b seen -&gt; (
+    <span class="t1">match</span> next file <span class="t3">0</span> <span class="t3">4294967295</span> <span class="t3">256</span> r b <span class="t1">with</span>
+      | err e -&gt; err e
+      | ok <span class="t3">0</span> -&gt; ok seen
+      | ok n -&gt; (
+        score <span class="t3">0</span> query qn k skip out b;
+        over file query qn k skip out r b (seen + n)
+      )
+  )
+
+<span class="t1">let</span> score : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">f32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; mut best -&gt; <span class="t2">ref</span> block -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | i query qn k skip out b <span class="t1">when</span> i &lt; vec.len b.ends -&gt; (
+    <span class="t1">let</span> s := cosine (i * dim) query qn b.vals;
+    <span class="t1">match</span> better s k out &amp;&amp; !(among <span class="t3">0</span> b.index[i] skip) <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; (
+        <span class="t1">let</span> w := word i b;
+        keep s w k out
+      )
+      | <span class="t3">false</span> -&gt; ();
+    score (i + <span class="t3">1</span>) query qn k skip out b
+  )
+  | _ _ _ _ _ _ _ -&gt; ()
+
+<span class="t5">// query と、x の xi から始まる 300 個の数とのコサイン類似度。ゼロベクトルなら 0。</span>
+<span class="t1">let</span> cosine : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">f32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">f32</span> / diverge :=
+  | xi query qn x -&gt; (
+    <span class="t1">let</span> d := dot dim <span class="t3">0</span> xi query x (f32_zero ());
+    <span class="t1">let</span> n := f64.to_f32 (norm xi x);
+    <span class="t1">match</span> f32_zero () &lt; n * qn <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; d / (n * qn)
+      | <span class="t3">false</span> -&gt; f32_zero ()
+  )
+
+<span class="t1">let</span> f32_zero : () -&gt; <span class="t2">f32</span> :=
+  | () -&gt; <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span>
+
+<span class="t1">let</span> better : <span class="t2">f32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> best -&gt; <span class="t2">bool</span> :=
+  | s k out <span class="t1">when</span> vec.len out.scores &lt; k -&gt; <span class="t3">true</span>
+  | s k out -&gt; (
+    <span class="t1">let</span> n := vec.len out.scores;
+    <span class="t1">match</span> <span class="t3">0</span> &lt; n &amp;&amp; (n - <span class="t3">1</span> &lt; n) <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; (
+        <span class="t1">match</span> out.scores[n - <span class="t3">1</span>] &lt; s <span class="t1">with</span>
+          | <span class="t3">true</span> -&gt; <span class="t3">true</span>
+          | <span class="t3">false</span> -&gt; <span class="t3">false</span>
+      )
+      | <span class="t3">false</span> -&gt; <span class="t3">false</span>
+  )
+
+<span class="t1">let</span> among : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">bool</span> / diverge :=
+  | i x xs <span class="t1">when</span> i &lt; vec.len xs -&gt; (
+    <span class="t1">match</span> decide_bool (xs[i] = x) <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; <span class="t3">true</span>
+      | <span class="t3">false</span> -&gt; among (i + <span class="t3">1</span>) x xs
+  )
+  | _ _ _ -&gt; <span class="t3">false</span>
+
+<span class="t1">let</span> keep : <span class="t2">f32</span> -&gt; <span class="t2">string</span> -&gt; <span class="t2">u32</span> -&gt; mut best -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | s w k out -&gt; (
+    <span class="t1">let</span> _ := vec.push s out.scores;
+    <span class="t1">let</span> _ := vec.push w out.words;
+    rise (vec.len out.scores - <span class="t3">1</span>) out;
+    vec.truncate k out.scores;
+    vec.truncate k out.words
+  )
+
+<span class="t1">let</span> rise : <span class="t2">u32</span> -&gt; mut best -&gt; () / fail bounds, state, diverge :=
+  | i out <span class="t1">when</span> <span class="t3">0</span> &lt; i -&gt; (
+    <span class="t1">match</span> out.scores[i - <span class="t3">1</span>] &lt; out.scores[i] <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; (
+        vec.swap (i - <span class="t3">1</span>) i out.scores;
+        vec.swap (i - <span class="t3">1</span>) i out.words;
+        rise (i - <span class="t3">1</span>) out
+      )
+      | <span class="t3">false</span> -&gt; ()
+  )
+  | _ _ -&gt; ()
+
+<span class="t1">let</span> {pub} empty_best : () -&gt; best / alloc, fail oom :=
+  | () -&gt; best (scores := vec.empty_in room (), words := vec.empty_in room ())
+</code></pre></details>
+<!-- /code -->
+<details class="lib"><summary>lib/ml/tensor.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.ml.tensor: vec に格納した行優先の f32 行列。共有テンソルコードの出発点。</span>
+<span class="t1">let</span> env.core.(
+  array.(<span class="t2">vec</span>),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom),
+  mem.(alloc, mut, <span class="t2">ref</span>),
+  num.(<span class="t2">f32</span>, <span class="t2">u32</span>),
+)
+<span class="t1">let</span> env.std.<span class="t2">vec</span>
+
+<span class="t1">let</span> {pub} matrix := (
+  rows : <span class="t2">u32</span>,
+  cols : <span class="t2">u32</span>,
+  data : <span class="t2">vec</span> <span class="t2">f32</span>,
+)
+
+<span class="t5">// ゼロを n 個追加する。</span>
+<span class="t1">let</span> {pub} zeros : <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | <span class="t3">0</span> _ -&gt; ()
+  | n xs -&gt; (
+    <span class="t1">let</span> _ := vec.push (<span class="t2">f32</span> <span class="t3">0</span>) xs;
+    zeros (n - <span class="t3">1</span>) xs
+  )
+
+<span class="t5">// x[xi] と y[yi] からの n 個の数について y += a * x。すべての行列積の内側ループ。</span>
+<span class="t1">let</span> {pub} axpy : <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | n a xi yi x y <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    y[yi] := y[yi] + a * x[xi];
+    axpy (n - <span class="t3">1</span>) a (xi + <span class="t3">1</span>) (yi + <span class="t3">1</span>) x y
+  )
+  | _ _ _ _ _ _ -&gt; ()
+
+<span class="t5">// c += a b。呼び出し側は c を a.rows * b.cols 個のゼロで用意する。</span>
+<span class="t1">let</span> {pub} matmul : <span class="t2">ref</span> matrix -&gt; <span class="t2">ref</span> matrix -&gt; mut matrix -&gt; () / fail bounds, state, diverge :=
+  | a b c -&gt; over_rows <span class="t3">0</span> a b c
+
+<span class="t1">let</span> over_rows : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> matrix -&gt; <span class="t2">ref</span> matrix -&gt; mut matrix -&gt; () / fail bounds, state, diverge :=
+  | i a b c <span class="t1">when</span> i &lt; a.rows -&gt; (
+    over_inner <span class="t3">0</span> i a b c;
+    over_rows (i + <span class="t3">1</span>) a b c
+  )
+  | _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> over_inner : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> matrix -&gt; <span class="t2">ref</span> matrix -&gt; mut matrix -&gt; () / fail bounds, state, diverge :=
+  | k i a b c <span class="t1">when</span> k &lt; a.cols -&gt; (
+    axpy b.cols a.data[i * a.cols + k] (k * b.cols) (i * c.cols) b.data c.data;
+    over_inner (k + <span class="t3">1</span>) i a b c
+  )
+  | _ _ _ _ _ -&gt; ()</code></pre></details>
+<details class="lib"><summary>lib/util/num.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.util.num: 浮動小数点数を、小数部の桁数を固定した 10 進テキストにする。</span>
+<span class="t1">let</span> env.core.(
+  arith.(quot, rem),
+  bool.(<span class="t3">false</span>, <span class="t3">true</span>),
+  effect.(diverge, fail),
+  failure.(oom),
+  mem.(alloc),
+  num.(<span class="t2">f32</span>, <span class="t2">f64</span>, <span class="t2">i64</span>, <span class="t2">u32</span>, <span class="t2">u64</span>),
+  option.(none, some),
+  text.(<span class="t2">str</span>, <span class="t2">string</span>),
+)
+<span class="t1">let</span> env.std.(math, num.<span class="t2">f64</span>)
+
+<span class="t5">// x を小数点以下 `digits` 桁に丸めて "3.14" の形にする。`digits` は 1 から 12。</span>
+<span class="t5">// スケーリングすると i64 に収まらない数、NaN、無限大には f64.shown を使う。</span>
+<span class="t1">let</span> {pub} fixed : <span class="t2">u32</span> -&gt; <span class="t2">f64</span> -&gt; <span class="t2">string</span> / alloc, fail oom, diverge :=
+  | digits x -&gt; (
+    <span class="t1">let</span> scale := math.power (f64.of_i64 (<span class="t2">i64</span> digits)) <span class="t3">10</span>;
+    <span class="t1">let</span> size := <span class="t1">match</span> x &lt; <span class="t3">0</span> <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; <span class="t3">0</span> - x
+      | <span class="t3">false</span> -&gt; x;
+    <span class="t1">match</span> f64.to_i64 (math.round (size * scale)) <span class="t1">with</span>
+      | none -&gt; f64.shown x
+      | some whole -&gt; (
+        <span class="t1">let</span> unit := <span class="t1">match</span> f64.to_i64 scale <span class="t1">with</span>
+          | some u <span class="t1">when</span> <span class="t3">0</span> &lt; u -&gt; u
+          | _ -&gt; <span class="t3">1</span>;
+        <span class="t1">let</span> sign := <span class="t1">match</span> x &lt; <span class="t3">0</span> &amp;&amp; <span class="t3">0</span> &lt; whole <span class="t1">with</span>
+          | <span class="t3">true</span> -&gt; <span class="t4">"-"</span>
+          | <span class="t3">false</span> -&gt; <span class="t4">""</span>;
+        <span class="t4">"</span>${sign}${quot whole unit}<span class="t4">.</span>${padded digits (rem whole unit)}<span class="t4">"</span>
+      )
+  )
+
+<span class="t5">// n の前をゼロで埋めて `width` 桁にする。</span>
+<span class="t1">let</span> padded : <span class="t2">u32</span> -&gt; <span class="t2">i64</span> -&gt; <span class="t2">string</span> / alloc, fail oom, diverge :=
+  | width n -&gt; zeros width n <span class="t4">"</span>${n}<span class="t4">"</span>
+
+<span class="t1">let</span> zeros : <span class="t2">u32</span> -&gt; <span class="t2">i64</span> -&gt; <span class="t2">string</span> -&gt; <span class="t2">string</span> / alloc, fail oom, diverge :=
+  | width n made <span class="t1">when</span> str.len (string.view made) &lt; width -&gt; zeros width n <span class="t4">"0</span>${made}<span class="t4">"</span>
+  | _ _ made -&gt; made</code></pre></details>
+<h2 id="実行結果">実行結果</h2>
+<!-- output -->
+<pre class="ox-highlight css-variables" style="background-color:var(--octc-syntax-background, #0d1117);color:var(--octc-syntax-foreground, #e6edf3)" tabindex="0" data-language="text"><code class="language-text" data-language="text"><span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">$ lyr run src/ch06/p54.lyr</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">19544 questions answered, all written to data/ch06/analogy.tsv</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">capital-common-countries: word1 word2 word3 expected found cosine</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Athens	Greece	Baghdad	Iraq	Iraqi	0.672743</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Athens	Greece	Bangkok	Thailand	Thailand	0.735042</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Athens	Greece	Beijing	China	China	0.718659</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Athens	Greece	Berlin	Germany	Germany	0.672089</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Athens	Greece	Bern	Switzerland	Switzerland	0.502210</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Athens	Greece	Cairo	Egypt	Egypt	0.762682</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Athens	Greece	Canberra	Australia	Australia	0.607187</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Athens	Greece	Hanoi	Vietnam	Ha_Noi	0.662097</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Athens	Greece	Havana	Cuba	Cuba	0.671821</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Athens	Greece	Helsinki	Finland	Finland	0.705913</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Athens	Greece	Islamabad	Pakistan	Pakistan	0.751850</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Athens	Greece	Kabul	Afghanistan	Afghan	0.653294</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Athens	Greece	London	England	Britain	0.548163</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Athens	Greece	Madrid	Spain	Spain	0.714595</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Athens	Greece	Moscow	Russia	Russia	0.745583</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Athens	Greece	Oslo	Norway	Norway	0.662344</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Athens	Greece	Ottawa	Canada	Canada	0.591604</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Athens	Greece	Paris	France	France	0.660990</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Athens	Greece	Rome	Italy	Italy	0.685460</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Athens	Greece	Stockholm	Sweden	Sweden	0.691210</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Athens	Greece	Tehran	Iran	Iran	0.806793</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Athens	Greece	Tokyo	Japan	Japan	0.741371</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Baghdad	Iraq	Bangkok	Thailand	Thailand	0.668288</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Baghdad	Iraq	Beijing	China	China	0.653599</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Baghdad	Iraq	Berlin	Germany	Germany	0.553334</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Baghdad	Iraq	Bern	Switzerland	coach_Bobby_Curlings	0.426612</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Baghdad	Iraq	Cairo	Egypt	Egypt	0.653448</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Baghdad	Iraq	Canberra	Australia	Mr_Rudd	0.602739</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Baghdad	Iraq	Hanoi	Vietnam	Vietnam	0.718442</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Baghdad	Iraq	Havana	Cuba	Cuba	0.698721</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Baghdad	Iraq	Helsinki	Finland	Finland	0.593472</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Baghdad	Iraq	Islamabad	Pakistan	Pakistan	0.750063</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Baghdad	Iraq	Kabul	Afghanistan	Afghanistan	0.795329</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Baghdad	Iraq	London	England	Britain	0.514615</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Baghdad	Iraq	Madrid	Spain	Spain	0.582305</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Baghdad	Iraq	Moscow	Russia	Russia	0.695901</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Baghdad	Iraq	Oslo	Norway	Norway	0.595789</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Baghdad	Iraq	Ottawa	Canada	Canada	0.530515</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Baghdad	Iraq	Paris	France	France	0.574086</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Baghdad	Iraq	Rome	Italy	Italy	0.492711</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Baghdad	Iraq	Stockholm	Sweden	Sweden	0.584032</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Baghdad	Iraq	Tehran	Iran	Iran	0.814286</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Baghdad	Iraq	Tokyo	Japan	Japan	0.688086</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Baghdad	Iraq	Athens	Greece	Greece	0.543214</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bangkok	Thailand	Beijing	China	China	0.794077</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bangkok	Thailand	Berlin	Germany	Germany	0.695257</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bangkok	Thailand	Bern	Switzerland	Switzerland	0.475163</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bangkok	Thailand	Cairo	Egypt	Egypt	0.791721</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bangkok	Thailand	Canberra	Australia	Australia	0.700763</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bangkok	Thailand	Hanoi	Vietnam	Viet_Nam	0.763929</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bangkok	Thailand	Havana	Cuba	Cuba	0.796892</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bangkok	Thailand	Helsinki	Finland	Finland	0.741246</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bangkok	Thailand	Islamabad	Pakistan	Pakistan	0.804601</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bangkok	Thailand	Kabul	Afghanistan	Afghan	0.695252</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bangkok	Thailand	London	England	Britain	0.612939</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bangkok	Thailand	Madrid	Spain	Spain	0.742057</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bangkok	Thailand	Moscow	Russia	Russia	0.844024</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bangkok	Thailand	Oslo	Norway	Norway	0.700466</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bangkok	Thailand	Ottawa	Canada	Canada	0.637713</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bangkok	Thailand	Paris	France	France	0.711796</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bangkok	Thailand	Rome	Italy	Italy	0.659996</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bangkok	Thailand	Stockholm	Sweden	Sweden	0.746871</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bangkok	Thailand	Tehran	Iran	Iran	0.859637</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bangkok	Thailand	Tokyo	Japan	Japan	0.809346</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bangkok	Thailand	Athens	Greece	Greece	0.648496</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bangkok	Thailand	Baghdad	Iraq	Iraqi	0.707775</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Beijing	China	Berlin	Germany	Germany	0.706014</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Beijing	China	Bern	Switzerland	Hanover	0.479436</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Beijing	China	Cairo	Egypt	Egypt	0.755131</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Beijing	China	Canberra	Australia	Australia	0.716899</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Beijing	China	Hanoi	Vietnam	Viet_Nam	0.781233</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Beijing	China	Havana	Cuba	Cuba	0.721927</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Beijing	China	Helsinki	Finland	Finland	0.714256</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Beijing	China	Islamabad	Pakistan	Pakistan	0.814928</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Beijing	China	Kabul	Afghanistan	Afghan	0.709017</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Beijing	China	London	England	UK	0.615859</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Beijing	China	Madrid	Spain	Spain	0.724673</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Beijing	China	Moscow	Russia	Russia	0.849691</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Beijing	China	Oslo	Norway	Norway	0.662868</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Beijing	China	Ottawa	Canada	Canada	0.635491</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Beijing	China	Paris	France	France	0.691567</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Beijing	China	Rome	Italy	Italy	0.650498</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Beijing	China	Stockholm	Sweden	Sweden	0.704747</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Beijing	China	Tehran	Iran	Iran	0.855141</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Beijing	China	Tokyo	Japan	Japan	0.811003</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Beijing	China	Athens	Greece	Greece	0.644722</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Beijing	China	Baghdad	Iraq	Mosul	0.752037</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Beijing	China	Bangkok	Thailand	Thailand	0.797880</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Berlin	Germany	Bern	Switzerland	Switzerland	0.584024</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Berlin	Germany	Cairo	Egypt	Egypt	0.701611</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Berlin	Germany	Canberra	Australia	Australia	0.746311</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Berlin	Germany	Hanoi	Vietnam	Viet_Nam	0.711794</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Berlin	Germany	Havana	Cuba	Cuba	0.726851</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Berlin	Germany	Helsinki	Finland	Finland	0.762346</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Berlin	Germany	Islamabad	Pakistan	Pakistan	0.790753</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Berlin	Germany	Kabul	Afghanistan	Afghan	0.697822</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Berlin	Germany	London	England	UK	0.645326</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Berlin	Germany	Madrid	Spain	Spain	0.771386</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Berlin	Germany	Moscow	Russia	Russia	0.817672</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Berlin	Germany	Oslo	Norway	Norway	0.729429</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Berlin	Germany	Ottawa	Canada	Canada	0.668881</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Berlin	Germany	Paris	France	France	0.772440</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Berlin	Germany	Rome	Italy	Italy	0.734390</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Berlin	Germany	Stockholm	Sweden	Sweden	0.796072</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Berlin	Germany	Tehran	Iran	Iran	0.823212</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Berlin	Germany	Tokyo	Japan	Japan	0.801388</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Berlin	Germany	Athens	Greece	Greece	0.633433</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Berlin	Germany	Baghdad	Iraq	Mosul	0.741897</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Berlin	Germany	Bangkok	Thailand	Thailand	0.783235</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Berlin	Germany	Beijing	China	China	0.780827</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bern	Switzerland	Cairo	Egypt	Egypt	0.598240</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bern	Switzerland	Canberra	Australia	Australia	0.689666</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bern	Switzerland	Hanoi	Vietnam	Ha_Noi	0.598149</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bern	Switzerland	Havana	Cuba	Cuba	0.650096</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bern	Switzerland	Helsinki	Finland	Finland	0.658959</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bern	Switzerland	Islamabad	Pakistan	Pakistan	0.707781</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bern	Switzerland	Kabul	Afghanistan	Afghanistan	0.571103</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bern	Switzerland	London	England	EURASIAN_NATURAL_RESOURCES_CORP.	0.510481</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bern	Switzerland	Madrid	Spain	Spain	0.626130</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bern	Switzerland	Moscow	Russia	Russia	0.645343</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bern	Switzerland	Oslo	Norway	Norway	0.636928</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bern	Switzerland	Ottawa	Canada	Canada	0.632714</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bern	Switzerland	Paris	France	France	0.575589</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bern	Switzerland	Rome	Italy	Italy	0.621511</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bern	Switzerland	Stockholm	Sweden	Sweden	0.675297</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bern	Switzerland	Tehran	Iran	Iran	0.735384</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bern	Switzerland	Tokyo	Japan	Japan	0.649002</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bern	Switzerland	Athens	Greece	Greece	0.566279</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bern	Switzerland	Baghdad	Iraq	Iraqi	0.619528</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bern	Switzerland	Bangkok	Thailand	Thailand	0.674117</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bern	Switzerland	Beijing	China	China	0.614348</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Bern	Switzerland	Berlin	Germany	Germany	0.683037</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cairo	Egypt	Canberra	Australia	Australia	0.691082</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cairo	Egypt	Hanoi	Vietnam	Viet_Nam	0.772740</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cairo	Egypt	Havana	Cuba	Cuba	0.774348</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cairo	Egypt	Helsinki	Finland	Finland	0.730891</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cairo	Egypt	Islamabad	Pakistan	Pakistan	0.829352</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cairo	Egypt	Kabul	Afghanistan	Afghan	0.720554</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cairo	Egypt	London	England	Britain	0.620978</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cairo	Egypt	Madrid	Spain	Spain	0.740847</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cairo	Egypt	Moscow	Russia	Russia	0.841096</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cairo	Egypt	Oslo	Norway	Norway	0.704598</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cairo	Egypt	Ottawa	Canada	Canada	0.659497</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cairo	Egypt	Paris	France	France	0.692459</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cairo	Egypt	Rome	Italy	Italy	0.670697</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cairo	Egypt	Stockholm	Sweden	Sweden	0.742459</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cairo	Egypt	Tehran	Iran	Iran	0.879754</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cairo	Egypt	Tokyo	Japan	Japan	0.780773</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cairo	Egypt	Athens	Greece	Greece	0.723989</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cairo	Egypt	Baghdad	Iraq	Iraqi	0.749798</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cairo	Egypt	Bangkok	Thailand	Thailand	0.833260</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cairo	Egypt	Beijing	China	China	0.797617</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cairo	Egypt	Berlin	Germany	Germany	0.688157</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Cairo	Egypt	Bern	Switzerland	Switzerland	0.485086</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Canberra	Australia	Hanoi	Vietnam	Viet_Nam	0.669363</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Canberra	Australia	Havana	Cuba	Cuba	0.688469</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Canberra	Australia	Helsinki	Finland	Finland	0.663711</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Canberra	Australia	Islamabad	Pakistan	Pakistan	0.766828</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Canberra	Australia	Kabul	Afghanistan	Afghans	0.611781</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Canberra	Australia	London	England	UK	0.559583</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Canberra	Australia	Madrid	Spain	Spain	0.704095</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Canberra	Australia	Moscow	Russia	Russia	0.758984</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Canberra	Australia	Oslo	Norway	Norway	0.645632</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Canberra	Australia	Ottawa	Canada	Canada	0.688973</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Canberra	Australia	Paris	France	France	0.666368</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Canberra	Australia	Rome	Italy	Italy	0.612881</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Canberra	Australia	Stockholm	Sweden	Sweden	0.680889</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Canberra	Australia	Tehran	Iran	Iran	0.783137</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Canberra	Australia	Tokyo	Japan	Japan	0.722034</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Canberra	Australia	Athens	Greece	Greece	0.533420</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Canberra	Australia	Baghdad	Iraq	Mosul	0.671678</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Canberra	Australia	Bangkok	Thailand	Thailand	0.718608</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Canberra	Australia	Beijing	China	China	0.747127</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Canberra	Australia	Berlin	Germany	Germany	0.688682</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Canberra	Australia	Bern	Switzerland	Switzerland	0.482532</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Canberra	Australia	Cairo	Egypt	Egypt	0.667191</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Hanoi	Vietnam	Havana	Cuba	Cuba	0.674071</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Hanoi	Vietnam	Helsinki	Finland	Finland	0.569314</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Hanoi	Vietnam	Islamabad	Pakistan	Pakistan	0.724497</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Hanoi	Vietnam	Kabul	Afghanistan	Afghanistan	0.753597</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Hanoi	Vietnam	London	England	United_Kingdom	0.479865</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Hanoi	Vietnam	Madrid	Spain	Spain	0.600656</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Hanoi	Vietnam	Moscow	Russia	Russia	0.661959</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Hanoi	Vietnam	Oslo	Norway	Norway	0.524064</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Hanoi	Vietnam	Ottawa	Canada	Canada	0.553588</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Hanoi	Vietnam	Paris	France	France	0.523871</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Hanoi	Vietnam	Rome	Italy	Italy	0.481128</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Hanoi	Vietnam	Stockholm	Sweden	Sweden	0.586345</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Hanoi	Vietnam	Tehran	Iran	Iran	0.767968</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Hanoi	Vietnam	Tokyo	Japan	Japan	0.664096</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Hanoi	Vietnam	Athens	Greece	Greece	0.500509</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Hanoi	Vietnam	Baghdad	Iraq	Iraq	0.769128</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Hanoi	Vietnam	Bangkok	Thailand	Thailand	0.677894</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Hanoi	Vietnam	Beijing	China	China	0.670115</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Hanoi	Vietnam	Berlin	Germany	Germany	0.550778</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Hanoi	Vietnam	Bern	Switzerland	Bern_NC	0.483843</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Hanoi	Vietnam	Cairo	Egypt	Egypt	0.684074</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Hanoi	Vietnam	Canberra	Australia	Australia	0.608891</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Havana	Cuba	Helsinki	Finland	Finland	0.697309</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Havana	Cuba	Islamabad	Pakistan	Pakistan	0.820730</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Havana	Cuba	Kabul	Afghanistan	Afghanistan	0.715659</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Havana	Cuba	London	England	Britain	0.590185</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Havana	Cuba	Madrid	Spain	Spain	0.673294</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Havana	Cuba	Moscow	Russia	Russia	0.811792</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Havana	Cuba	Oslo	Norway	Norway	0.702308</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Havana	Cuba	Ottawa	Canada	Canada	0.643254</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Havana	Cuba	Paris	France	France	0.650667</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Havana	Cuba	Rome	Italy	Italy	0.581665</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Havana	Cuba	Stockholm	Sweden	Sweden	0.729058</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Havana	Cuba	Tehran	Iran	Iran	0.878370</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Havana	Cuba	Tokyo	Japan	Japan	0.769458</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Havana	Cuba	Athens	Greece	Greece	0.618480</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Havana	Cuba	Baghdad	Iraq	Iraq	0.741715</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Havana	Cuba	Bangkok	Thailand	Thailand	0.795711</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Havana	Cuba	Beijing	China	China	0.750980</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Havana	Cuba	Berlin	Germany	Germany	0.674153</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Havana	Cuba	Bern	Switzerland	Switzerland	0.498513</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Havana	Cuba	Cairo	Egypt	Egypt	0.757085</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Havana	Cuba	Canberra	Australia	Australia	0.687788</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Havana	Cuba	Hanoi	Vietnam	Viet_Nam	0.714402</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Helsinki	Finland	Islamabad	Pakistan	Pakistan	0.743762</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Helsinki	Finland	Kabul	Afghanistan	Afghan	0.663941</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Helsinki	Finland	London	England	Britain	0.609545</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Helsinki	Finland	Madrid	Spain	Spain	0.725570</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Helsinki	Finland	Moscow	Russia	Russia	0.765290</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Helsinki	Finland	Oslo	Norway	Norway	0.727179</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Helsinki	Finland	Ottawa	Canada	Canada	0.641299</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Helsinki	Finland	Paris	France	France	0.715030</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Helsinki	Finland	Rome	Italy	Italy	0.650847</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Helsinki	Finland	Stockholm	Sweden	Sweden	0.803041</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Helsinki	Finland	Tehran	Iran	Iran	0.798749</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Helsinki	Finland	Tokyo	Japan	Japan	0.792477</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Helsinki	Finland	Athens	Greece	Greece	0.625016</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Helsinki	Finland	Baghdad	Iraq	Mosul	0.671118</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Helsinki	Finland	Bangkok	Thailand	Thailand	0.746525</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Helsinki	Finland	Beijing	China	China	0.731440</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Helsinki	Finland	Berlin	Germany	Germany	0.698275</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Helsinki	Finland	Bern	Switzerland	Hanover	0.468539</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Helsinki	Finland	Cairo	Egypt	Egypt	0.717412</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Helsinki	Finland	Canberra	Australia	Australia	0.689373</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Helsinki	Finland	Hanoi	Vietnam	Viet_Nam	0.693937</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Helsinki	Finland	Havana	Cuba	Cuba	0.690493</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Islamabad	Pakistan	Kabul	Afghanistan	Afghan	0.716311</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Islamabad	Pakistan	London	England	Britain	0.535202</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Islamabad	Pakistan	Madrid	Spain	Spain	0.657887</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Islamabad	Pakistan	Moscow	Russia	Russia	0.795431</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Islamabad	Pakistan	Oslo	Norway	Norway	0.657741</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Islamabad	Pakistan	Ottawa	Canada	Canada	0.604734</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Islamabad	Pakistan	Paris	France	France	0.638011</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Islamabad	Pakistan	Rome	Italy	Italy	0.614111</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Islamabad	Pakistan	Stockholm	Sweden	Sweden	0.693182</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Islamabad	Pakistan	Tehran	Iran	Iran	0.856331</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Islamabad	Pakistan	Tokyo	Japan	Japan	0.747946</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Islamabad	Pakistan	Athens	Greece	Greece	0.599594</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Islamabad	Pakistan	Baghdad	Iraq	Iraqi	0.733377</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Islamabad	Pakistan	Bangkok	Thailand	Thailand	0.760275</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Islamabad	Pakistan	Beijing	China	China	0.762174</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Islamabad	Pakistan	Berlin	Germany	Germany	0.684773</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Islamabad	Pakistan	Bern	Switzerland	Switzerland	0.465064</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Islamabad	Pakistan	Cairo	Egypt	Egypt	0.755362</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Islamabad	Pakistan	Canberra	Australia	Australia	0.742113</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Islamabad	Pakistan	Hanoi	Vietnam	Viet_Nam	0.743575</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Islamabad	Pakistan	Havana	Cuba	Cuba	0.777626</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Islamabad	Pakistan	Helsinki	Finland	Finland	0.678089</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Kabul	Afghanistan	London	England	Britain	0.470942</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Kabul	Afghanistan	Madrid	Spain	Spain	0.577789</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Kabul	Afghanistan	Moscow	Russia	Russia	0.676856</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Kabul	Afghanistan	Oslo	Norway	Norway	0.555979</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Kabul	Afghanistan	Ottawa	Canada	Ontario	0.501751</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Kabul	Afghanistan	Paris	France	France	0.544712</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Kabul	Afghanistan	Rome	Italy	Sicily	0.494429</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Kabul	Afghanistan	Stockholm	Sweden	Sweden	0.565959</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Kabul	Afghanistan	Tehran	Iran	Iran	0.785396</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Kabul	Afghanistan	Tokyo	Japan	Japan	0.644043</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Kabul	Afghanistan	Athens	Greece	Greece	0.504258</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Kabul	Afghanistan	Baghdad	Iraq	Iraq	0.829748</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Kabul	Afghanistan	Bangkok	Thailand	Thailand	0.677665</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Kabul	Afghanistan	Beijing	China	China	0.623641</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Kabul	Afghanistan	Berlin	Germany	Germany	0.550850</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Kabul	Afghanistan	Bern	Switzerland	Bern_NC	0.395651</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Kabul	Afghanistan	Cairo	Egypt	Egypt	0.635644</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Kabul	Afghanistan	Canberra	Australia	Tasmania	0.587321</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Kabul	Afghanistan	Hanoi	Vietnam	Vietnam	0.730846</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Kabul	Afghanistan	Havana	Cuba	Cuba	0.704494</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Kabul	Afghanistan	Helsinki	Finland	Finland	0.558377</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Kabul	Afghanistan	Islamabad	Pakistan	Pakistan	0.734418</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">London	England	Madrid	Spain	Spain	0.640854</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">London	England	Moscow	Russia	Russia	0.695435</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">London	England	Oslo	Norway	Norway	0.614827</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">London	England	Ottawa	Canada	Canada	0.549022</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">London	England	Paris	France	France	0.678867</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">London	England	Rome	Italy	Italy	0.587944</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">London	England	Stockholm	Sweden	Sweden	0.703800</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">London	England	Tehran	Iran	Iran	0.739087</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">London	England	Tokyo	Japan	Japan	0.737372</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">London	England	Athens	Greece	Greece	0.551778</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">London	England	Baghdad	Iraq	Iraqi	0.663921</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">London	England	Bangkok	Thailand	Thailand	0.685852</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">London	England	Beijing	China	China	0.653181</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">London	England	Berlin	Germany	Germany	0.614056</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">London	England	Bern	Switzerland	Hanover	0.482120</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">London	England	Cairo	Egypt	Egypt	0.606365</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">London	England	Canberra	Australia	Australia	0.652471</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">London	England	Hanoi	Vietnam	Viet_Nam	0.641111</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">London	England	Havana	Cuba	Cuba	0.621720</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">London	England	Helsinki	Finland	Finland	0.668171</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">London	England	Islamabad	Pakistan	Pakistan	0.732288</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">London	England	Kabul	Afghanistan	Afghan	0.654696</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Madrid	Spain	Moscow	Russia	Russia	0.817234</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Madrid	Spain	Oslo	Norway	Norway	0.721367</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Madrid	Spain	Ottawa	Canada	Canada	0.665577</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Madrid	Spain	Paris	France	France	0.730888</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Madrid	Spain	Rome	Italy	Italy	0.669370</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Madrid	Spain	Stockholm	Sweden	Sweden	0.774747</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Madrid	Spain	Tehran	Iran	Iran	0.804473</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Madrid	Spain	Tokyo	Japan	Japan	0.802601</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Madrid	Spain	Athens	Greece	Greece	0.668547</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Madrid	Spain	Baghdad	Iraq	Mosul	0.709269</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Madrid	Spain	Bangkok	Thailand	Thailand	0.775271</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Madrid	Spain	Beijing	China	China	0.772269</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Madrid	Spain	Berlin	Germany	Germany	0.722257</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Madrid	Spain	Bern	Switzerland	Hanover	0.471639</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Madrid	Spain	Cairo	Egypt	Egypt	0.729647</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Madrid	Spain	Canberra	Australia	Australia	0.699953</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Madrid	Spain	Hanoi	Vietnam	Viet_Nam	0.747447</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Madrid	Spain	Havana	Cuba	Cuba	0.732346</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Madrid	Spain	Helsinki	Finland	Finland	0.760435</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Madrid	Spain	Islamabad	Pakistan	Pakistan	0.749775</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Madrid	Spain	Kabul	Afghanistan	Afghan	0.653520</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Madrid	Spain	London	England	UK	0.647789</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Moscow	Russia	Oslo	Norway	Norway	0.753242</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Moscow	Russia	Ottawa	Canada	Canada	0.708279</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Moscow	Russia	Paris	France	France	0.793330</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Moscow	Russia	Rome	Italy	Italy	0.698870</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Moscow	Russia	Stockholm	Sweden	Sweden	0.801667</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Moscow	Russia	Tehran	Iran	Iran	0.893683</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Moscow	Russia	Tokyo	Japan	Japan	0.870234</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Moscow	Russia	Athens	Greece	Greece	0.661935</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Moscow	Russia	Baghdad	Iraq	Mosul	0.754645</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Moscow	Russia	Bangkok	Thailand	Thailand	0.839493</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Moscow	Russia	Beijing	China	China	0.860636</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Moscow	Russia	Berlin	Germany	Germany	0.763569</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Moscow	Russia	Bern	Switzerland	coach_Bobby_Curlings	0.476541</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Moscow	Russia	Cairo	Egypt	Egypt	0.793775</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Moscow	Russia	Canberra	Australia	Australia	0.755650</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Moscow	Russia	Hanoi	Vietnam	Viet_Nam	0.776290</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Moscow	Russia	Havana	Cuba	Cuba	0.791393</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Moscow	Russia	Helsinki	Finland	Finland	0.772659</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Moscow	Russia	Islamabad	Pakistan	Pakistan	0.844181</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Moscow	Russia	Kabul	Afghanistan	Afghan	0.746187</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Moscow	Russia	London	England	Britain	0.682050</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Moscow	Russia	Madrid	Spain	Spain	0.785412</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Oslo	Norway	Ottawa	Canada	Canada	0.649014</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Oslo	Norway	Paris	France	France	0.689957</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Oslo	Norway	Rome	Italy	Italy	0.648099</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Oslo	Norway	Stockholm	Sweden	Sweden	0.800749</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Oslo	Norway	Tehran	Iran	Iran	0.780748</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Oslo	Norway	Tokyo	Japan	Japan	0.765165</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Oslo	Norway	Athens	Greece	Greece	0.601707</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Oslo	Norway	Baghdad	Iraq	Mosul	0.681745</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Oslo	Norway	Bangkok	Thailand	Thailand	0.736123</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Oslo	Norway	Beijing	China	China	0.691527</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Oslo	Norway	Berlin	Germany	Germany	0.677793</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Oslo	Norway	Bern	Switzerland	Switzerland	0.468340</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Oslo	Norway	Cairo	Egypt	Egypt	0.648565</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Oslo	Norway	Canberra	Australia	Australia	0.665944</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Oslo	Norway	Hanoi	Vietnam	Viet_Nam	0.672581</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Oslo	Norway	Havana	Cuba	Cuba	0.687251</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Oslo	Norway	Helsinki	Finland	Finland	0.759740</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Oslo	Norway	Islamabad	Pakistan	Pakistan	0.740252</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Oslo	Norway	Kabul	Afghanistan	Afghan	0.666879</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Oslo	Norway	London	England	Britain	0.596545</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Oslo	Norway	Madrid	Spain	Spain	0.704834</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Oslo	Norway	Moscow	Russia	Russia	0.775318</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ottawa	Canada	Paris	France	France	0.678570</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ottawa	Canada	Rome	Italy	Italy	0.619706</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ottawa	Canada	Stockholm	Sweden	Sweden	0.679996</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ottawa	Canada	Tehran	Iran	Iran	0.794239</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ottawa	Canada	Tokyo	Japan	Japan	0.773082</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ottawa	Canada	Athens	Greece	Greece	0.604950</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ottawa	Canada	Baghdad	Iraq	Mosul	0.692887</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ottawa	Canada	Bangkok	Thailand	Thailand	0.728217</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ottawa	Canada	Beijing	China	China	0.736144</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ottawa	Canada	Berlin	Germany	Germany	0.695857</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ottawa	Canada	Bern	Switzerland	Switzerland	0.492885</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ottawa	Canada	Cairo	Egypt	Egypt	0.654023</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ottawa	Canada	Canberra	Australia	Australia	0.781648</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ottawa	Canada	Hanoi	Vietnam	Viet_Nam	0.693396</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ottawa	Canada	Havana	Cuba	Cuba	0.692889</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ottawa	Canada	Helsinki	Finland	Finland	0.655979</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ottawa	Canada	Islamabad	Pakistan	Pakistan	0.727895</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ottawa	Canada	Kabul	Afghanistan	Afghan	0.623479</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ottawa	Canada	London	England	UK	0.621438</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ottawa	Canada	Madrid	Spain	Spain	0.706111</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ottawa	Canada	Moscow	Russia	Russia	0.787444</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Ottawa	Canada	Oslo	Norway	Norway	0.673349</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Paris	France	Rome	Italy	Italy	0.711530</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Paris	France	Stockholm	Sweden	Sweden	0.800856</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Paris	France	Tehran	Iran	Iran	0.828686</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Paris	France	Tokyo	Japan	Japan	0.833070</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Paris	France	Athens	Greece	Greece	0.644898</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Paris	France	Baghdad	Iraq	Mosul	0.731708</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Paris	France	Bangkok	Thailand	Thailand	0.781058</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Paris	France	Beijing	China	China	0.778121</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Paris	France	Berlin	Germany	Germany	0.788375</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Paris	France	Bern	Switzerland	Switzerland	0.483715</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Paris	France	Cairo	Egypt	Egypt	0.726189</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Paris	France	Canberra	Australia	Australia	0.721640</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Paris	France	Hanoi	Vietnam	Viet_Nam	0.742199</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Paris	France	Havana	Cuba	Cuba	0.748737</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Paris	France	Helsinki	Finland	Finland	0.773707</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Paris	France	Islamabad	Pakistan	Pakistan	0.792749</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Paris	France	Kabul	Afghanistan	Afghan	0.724185</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Paris	France	London	England	Britain	0.728661</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Paris	France	Madrid	Spain	Spain	0.783430</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Paris	France	Moscow	Russia	Russia	0.849727</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Paris	France	Oslo	Norway	Norway	0.748946</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Paris	France	Ottawa	Canada	Canada	0.677471</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Rome	Italy	Stockholm	Sweden	Sweden	0.773914</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Rome	Italy	Tehran	Iran	Iran	0.783698</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Rome	Italy	Tokyo	Japan	Japan	0.777593</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Rome	Italy	Athens	Greece	Greece	0.656971</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Rome	Italy	Baghdad	Iraq	Iraqi	0.682332</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Rome	Italy	Bangkok	Thailand	Thailand	0.760745</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Rome	Italy	Beijing	China	China	0.746962</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Rome	Italy	Berlin	Germany	Germany	0.786447</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Rome	Italy	Bern	Switzerland	Switzerland	0.576607</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Rome	Italy	Cairo	Egypt	Egypt	0.706522</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Rome	Italy	Canberra	Australia	Australia	0.718092</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Rome	Italy	Hanoi	Vietnam	Viet_Nam	0.702547</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Rome	Italy	Havana	Cuba	Cuba	0.699099</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Rome	Italy	Helsinki	Finland	Finland	0.753845</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Rome	Italy	Islamabad	Pakistan	Pakistan	0.775363</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Rome	Italy	Kabul	Afghanistan	Afghan	0.699991</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Rome	Italy	London	England	UK	0.610136</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Rome	Italy	Madrid	Spain	Spain	0.748561</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Rome	Italy	Moscow	Russia	Russia	0.771237</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Rome	Italy	Oslo	Norway	Norway	0.721706</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Rome	Italy	Ottawa	Canada	Canada	0.649072</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Rome	Italy	Paris	France	France	0.737498</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Stockholm	Sweden	Tehran	Iran	Iran	0.800479</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Stockholm	Sweden	Tokyo	Japan	Japan	0.814614</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Stockholm	Sweden	Athens	Greece	Greece	0.615836</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Stockholm	Sweden	Baghdad	Iraq	Mosul	0.695664</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Stockholm	Sweden	Bangkok	Thailand	Thailand	0.756699</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Stockholm	Sweden	Beijing	China	China	0.726351</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Stockholm	Sweden	Berlin	Germany	Germany	0.752385</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Stockholm	Sweden	Bern	Switzerland	Switzerland	0.490025</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Stockholm	Sweden	Cairo	Egypt	Egypt	0.707531</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Stockholm	Sweden	Canberra	Australia	Australia	0.685059</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Stockholm	Sweden	Hanoi	Vietnam	Viet_Nam	0.697773</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Stockholm	Sweden	Havana	Cuba	Cuba	0.732500</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Stockholm	Sweden	Helsinki	Finland	Finland	0.810032</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Stockholm	Sweden	Islamabad	Pakistan	Pakistan	0.759678</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Stockholm	Sweden	Kabul	Afghanistan	Afghan	0.670161</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Stockholm	Sweden	London	England	Britain	0.630919</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Stockholm	Sweden	Madrid	Spain	Spain	0.752684</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Stockholm	Sweden	Moscow	Russia	Russia	0.803679</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Stockholm	Sweden	Oslo	Norway	Norway	0.768337</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Stockholm	Sweden	Ottawa	Canada	Canada	0.649281</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Stockholm	Sweden	Paris	France	France	0.746607</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Stockholm	Sweden	Rome	Italy	Italy	0.695316</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tehran	Iran	Tokyo	Japan	Japan	0.760019</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tehran	Iran	Athens	Greece	Greece	0.609550</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tehran	Iran	Baghdad	Iraq	Iraq	0.749521</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tehran	Iran	Bangkok	Thailand	Thailand	0.790149</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tehran	Iran	Beijing	China	China	0.783904</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tehran	Iran	Berlin	Germany	Germany	0.643404</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tehran	Iran	Bern	Switzerland	coach_Bobby_Curlings	0.479675</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tehran	Iran	Cairo	Egypt	Egypt	0.768265</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tehran	Iran	Canberra	Australia	Australia	0.685519</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tehran	Iran	Hanoi	Vietnam	Viet_Nam	0.746701</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tehran	Iran	Havana	Cuba	Cuba	0.808452</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tehran	Iran	Helsinki	Finland	Finland	0.670242</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tehran	Iran	Islamabad	Pakistan	Pakistan	0.829699</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tehran	Iran	Kabul	Afghanistan	Afghan	0.708188</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tehran	Iran	London	England	Britain	0.558095</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tehran	Iran	Madrid	Spain	Spain	0.672741</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tehran	Iran	Moscow	Russia	Russia	0.825923</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tehran	Iran	Oslo	Norway	Norway	0.683593</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tehran	Iran	Ottawa	Canada	Canada	0.619594</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tehran	Iran	Paris	France	France	0.614115</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tehran	Iran	Rome	Italy	Italy	0.567320</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tehran	Iran	Stockholm	Sweden	Sweden	0.696027</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tokyo	Japan	Athens	Greece	Greece	0.631242</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tokyo	Japan	Baghdad	Iraq	Mosul	0.725630</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tokyo	Japan	Bangkok	Thailand	Thailand	0.818007</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tokyo	Japan	Beijing	China	China	0.805841</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tokyo	Japan	Berlin	Germany	Germany	0.711725</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tokyo	Japan	Bern	Switzerland	Hanover	0.460665</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tokyo	Japan	Cairo	Egypt	Egypt	0.743869</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tokyo	Japan	Canberra	Australia	Australia	0.713951</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tokyo	Japan	Hanoi	Vietnam	Viet_Nam	0.763151</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tokyo	Japan	Havana	Cuba	Cuba	0.765401</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tokyo	Japan	Helsinki	Finland	Finland	0.777859</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tokyo	Japan	Islamabad	Pakistan	Pakistan	0.797017</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tokyo	Japan	Kabul	Afghanistan	Afghan	0.693543</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tokyo	Japan	London	England	Britain	0.673401</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tokyo	Japan	Madrid	Spain	Spain	0.764802</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tokyo	Japan	Moscow	Russia	Russia	0.862167</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tokyo	Japan	Oslo	Norway	Norway	0.732705</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tokyo	Japan	Ottawa	Canada	Canada	0.674267</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tokyo	Japan	Paris	France	France	0.749786</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tokyo	Japan	Rome	Italy	Italy	0.647653</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tokyo	Japan	Stockholm	Sweden	Sweden	0.798991</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">Tokyo	Japan	Tehran	Iran	Iran	0.846598</span></span>
+<span class="line"></span></code></pre>
+<!-- /output -->
+
+      </article>
+
+      <nav class="pager" aria-label="Pagination">
+
+        <a class="pager-link pager-link--prev" rel="prev" href="/lyren-nlp100/ch06/53/index.html">
+          <span class="pager-label">Previous</span>
+          <span class="pager-title">53. 加法構成性によるアナロジー</span>
+        </a>
+
+
+        <a class="pager-link pager-link--next" rel="next" href="/lyren-nlp100/ch06/55/index.html">
+          <span class="pager-label">Next</span>
+          <span class="pager-title">55. アナロジータスクでの正解率</span>
+        </a>
+
+      </nav>
+
+
+
+
+
+
+<footer class="site-footer">
+  
+  <p class="footer-message">問題文は <a href="https://nlp100.github.io/2025/ja/">言語処理100本ノック 2025</a> (岡崎直観) より引用。<a href="https://creativecommons.org/licenses/by/4.0/deed.ja">CC BY 4.0</a>。</p>
+   
+  <p class="footer-copyright">解答: Lyren による実装</p>
+  
+</footer>
+
+
+    </main>
+
+    <aside class="toc" aria-label="On this page">
+      <div class="toc-title">On this page</div>
+      <ul class="toc-list">
+        <li class="toc-item"><a href="#54-アナロジーデータでの実験" class="toc-link toc-link--depth-1">54. アナロジーデータでの実験</a></li>
+        <li class="toc-item"><a href="#問題" class="toc-link toc-link--depth-2">問題</a></li>
+        <li class="toc-item"><a href="#方針" class="toc-link toc-link--depth-2">方針</a></li>
+        <li class="toc-item"><a href="#コード" class="toc-link toc-link--depth-2">コード</a></li>
+        <li class="toc-item"><a href="#実行結果" class="toc-link toc-link--depth-2">実行結果</a></li>
+
+      </ul>
+    </aside>
+
+  </div>
+  <footer class="mobile-footer">
+    <button class="mobile-footer-btn" aria-label="Menu" aria-controls="ox-sidebar" aria-expanded="false" data-mobile-menu>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M3 12h18M3 6h18M3 18h18"/>
+      </svg>
+      <span class="mobile-footer-label">Menu</span>
+    </button>
+    <button class="mobile-footer-btn" aria-label="Search" data-mobile-search>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+      </svg>
+      <span class="mobile-footer-label">Search</span>
+    </button>
+    <button class="mobile-footer-btn" aria-label="Theme" data-mobile-theme>
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+      </svg>
+      <span class="mobile-footer-label">Theme</span>
+    </button>
+
+  </footer>
+  <script defer src="/lyren-nlp100/assets/ox-content-core-1f2aad8635.js"></script>
+</body>
+</html>

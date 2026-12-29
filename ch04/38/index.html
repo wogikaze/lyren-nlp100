@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>(() => {
+  const root = document.documentElement;
+  let stored = null;
+
+  try {
+    stored = localStorage.getItem("theme");
+  } catch {
+    // Storage may be unavailable in privacy modes. The system scheme remains usable.
+  }
+
+  if (stored === "light" || stored === "dark") {
+    root.setAttribute("data-theme", stored);
+  } else {
+    root.removeAttribute("data-theme");
+  }
+})();
+</script>
+  <title>38. TF・IDF - 言語処理100本ノック 2025 in Lyren</title>
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="38. TF・IDF - 言語処理100本ノック 2025 in Lyren">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="38. TF・IDF - 言語処理100本ノック 2025 in Lyren">
+  <link rel="stylesheet" href="/lyren-nlp100/assets/ox-content-core-6f11c0b92f.css">
+  <style>@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  /* The page background is propagated to the canvas, so it is painted outside
+     the root element and never lands in the `root` snapshot. Anything the
+     snapshots leave transparent therefore falls through the pseudo tree to
+     whatever the compositor has behind it, which is not the page. The UA
+     cross-fade hides that — `plus-lighter` is chosen precisely so the outgoing
+     and incoming alphas sum back to one — but only while it is running.
+     Painting the page color on the overlay itself removes the dependency, so a
+     browser whose blend arrives late, or a transition that is skipped partway,
+     still has the page color behind it rather than a black or white gap. */
+  ::view-transition {
+    background-color: var(--ox-content-mpa-navigation-bg, var(--octc-color-bg, Canvas));
+  }
+}</style>
+  <style>:root {
+  --octc-color-primary: #4f6fae;
+  --octc-color-primary-hover: #425f96;
+  --octc-color-bg: #ffffff;
+  --octc-color-bg-alt: #f5f7fb;
+  --octc-color-text: #131a30;
+  --octc-color-text-muted: #4f607b;
+  --octc-color-border: #d2dbea;
+  --octc-color-code-bg: #101a31;
+  --octc-color-code-bg-top: #18264a;
+  --octc-color-code-text: #edf3ff;
+}
+[data-theme="dark"] {
+  --octc-color-primary: #86a4da;
+  --octc-color-primary-hover: #a3bbe8;
+  --octc-color-bg: #060816;
+  --octc-color-bg-alt: #0d1528;
+  --octc-color-text: #ebf2ff;
+  --octc-color-text-muted: #8ea0bf;
+  --octc-color-border: #223252;
+  --octc-color-code-bg: #0a1020;
+  --octc-color-code-bg-top: #0a1020;
+  --octc-color-code-text: #e7f0ff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --octc-color-primary: #86a4da;
+    --octc-color-primary-hover: #a3bbe8;
+    --octc-color-bg: #060816;
+    --octc-color-bg-alt: #0d1528;
+    --octc-color-text: #ebf2ff;
+    --octc-color-text-muted: #8ea0bf;
+    --octc-color-border: #223252;
+    --octc-color-code-bg: #0a1020;
+    --octc-color-code-bg-top: #0a1020;
+    --octc-color-code-text: #e7f0ff;
+  }
+}
+:root {
+  --octc-sidebar-width: 260px;
+  --octc-header-height: 60px;
+  --octc-max-content-width: 960px;
+}
+:root {
+  --octc-font-sans: "IBM Plex Sans", "Avenir Next", "Segoe UI Variable", "Segoe UI", sans-serif;
+  --octc-font-mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+}
+.content pre.lyren { background: #14172b; color: #edf2fe; }
+.content pre.lyren code { display: block; background: transparent; }
+pre.lyren .t1 { color: #bbaaef; }
+pre.lyren .t2 { color: #82ddd5; }
+pre.lyren .t3 { color: #ffd397; }
+pre.lyren .t4 { color: #b4e5af; }
+pre.lyren .t5 { color: #a19fae; }
+.content details.lib { margin: 0.5rem 0; }
+.content details.lib > summary { cursor: pointer; font-family: monospace; padding: 0.25rem 0; }
+.content details.lib > pre { margin-top: 0.25rem; }</style>
+  
+</head>
+<body>
+
+  <header class="header">
+    <button class="menu-toggle" aria-label="Toggle menu" aria-controls="ox-sidebar-panel" popovertarget="ox-sidebar-panel">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round">
+        <path d="M3 12h18M3 6h18M3 18h18"/>
+      </svg>
+    </button>
+    <a href="/lyren-nlp100/index.html" class="header-title" aria-label="言語処理100本ノック 2025 in Lyren">
+
+
+
+
+      言語処理100本ノック 2025 in Lyren
+
+    </a>
+    <div class="header-actions">
+      <button class="search-button" aria-label="Search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <span>Search</span>
+        <kbd>&#8984;K</kbd>
+      </button>
+      <button class="theme-toggle" aria-label="Toggle theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="search-modal-overlay" role="dialog" aria-modal="true" aria-label="Search documentation">
+    <div class="search-modal">
+      <div class="search-header">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <input type="text" class="search-input" placeholder="Search documentation..." />
+        <button type="button" class="search-close">Esc</button>
+      </div>
+      <div class="search-results"></div>
+      <div class="search-footer">
+        <span><kbd>&#8593;</kbd><kbd>&#8595;</kbd> to navigate</span>
+        <span><kbd>Enter</kbd> to select</span>
+        <span><kbd>Esc</kbd> to close</span>
+      </div>
+    </div>
+  </div>
+  <div class="overlay"></div>
+  <div class="layout">
+
+    <div id="ox-sidebar-panel" class="sidebar-panel" popover="auto">
+    <aside id="ox-sidebar" class="sidebar">
+
+      <nav>
+<div class="nav-section">
+  <div class="nav-title">第1章: 準備運動</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/00/index.html" class="nav-link">00. パタトクカシーー</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/01/index.html" class="nav-link">01. タクシー</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/02/index.html" class="nav-link">02. 文字列の逆順</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/03/index.html" class="nav-link">03. 円周率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/04/index.html" class="nav-link">04. 元素記号</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/05/index.html" class="nav-link">05. n-gram</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/06/index.html" class="nav-link">06. 集合</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/07/index.html" class="nav-link">07. テンプレートによる文生成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/08/index.html" class="nav-link">08. 暗号文</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/09/index.html" class="nav-link">09. Typoglycemia</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第2章: UNIXコマンド</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/10/index.html" class="nav-link">10. 行数のカウント</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/11/index.html" class="nav-link">11. 先頭からN行を出力</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/12/index.html" class="nav-link">12. 末尾のN行を出力</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/13/index.html" class="nav-link">13. タブをスペースに置換</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/14/index.html" class="nav-link">14. 1列目を出力</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/15/index.html" class="nav-link">15. ファイルをN分割する</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/16/index.html" class="nav-link">16. ランダムに各行を並び替える</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/17/index.html" class="nav-link">17. １列目の文字列の異なり</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/18/index.html" class="nav-link">18. 各行の1列目の文字列の出現頻度を求め、出現頻度の高い順に並べる</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/19/index.html" class="nav-link">19. 3列目の数値の降順に各行を並び替える</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第3章: 正規表現</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/20/index.html" class="nav-link">20. JSONデータの読み込み</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/21/index.html" class="nav-link">21. カテゴリ名を含む行を抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/22/index.html" class="nav-link">22. カテゴリ名の抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/23/index.html" class="nav-link">23. セクション構造</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/24/index.html" class="nav-link">24. ファイル参照の抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/25/index.html" class="nav-link">25. テンプレートの抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/26/index.html" class="nav-link">26. 強調マークアップの除去</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/27/index.html" class="nav-link">27. 内部リンクの除去</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/28/index.html" class="nav-link">28. MediaWikiマークアップの除去</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/29/index.html" class="nav-link">29. 国旗画像のURLを取得する</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第4章: 言語解析</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/30/index.html" class="nav-link">30. 動詞</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/31/index.html" class="nav-link">31. 動詞の原型</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/32/index.html" class="nav-link">32. 「AのB」</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/33/index.html" class="nav-link">33. 係り受け解析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/34/index.html" class="nav-link">34. 主述の関係</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/35/index.html" class="nav-link">35. 係り受け木</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/36/index.html" class="nav-link">36. 単語の出現頻度</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/37/index.html" class="nav-link">37. 名詞の出現頻度</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/38/index.html" class="nav-link active">38. TF・IDF</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/39/index.html" class="nav-link">39. Zipfの法則</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第5章: 大規模言語モデル</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/40/index.html" class="nav-link">40. Zero-Shot推論</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/41/index.html" class="nav-link">41. Few-Shot推論</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/42/index.html" class="nav-link">42. 多肢選択問題の正解率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/43/index.html" class="nav-link">43. 応答のバイアス</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/44/index.html" class="nav-link">44. 対話</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/45/index.html" class="nav-link">45. マルチターン対話</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/46/index.html" class="nav-link">46. 川柳の生成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/47/index.html" class="nav-link">47. LLMによる評価</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/48/index.html" class="nav-link">48. LLMによる評価の頑健性</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/49/index.html" class="nav-link">49. トークン化</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第6章: 単語ベクトル</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/50/index.html" class="nav-link">50. 単語ベクトルの読み込みと表示</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/51/index.html" class="nav-link">51. 単語の類似度</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/52/index.html" class="nav-link">52. 類似度の高い単語10件</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/53/index.html" class="nav-link">53. 加法構成性によるアナロジー</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/54/index.html" class="nav-link">54. アナロジーデータでの実験</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/55/index.html" class="nav-link">55. アナロジータスクでの正解率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/56/index.html" class="nav-link">56. WordSimilarity-353での評価</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/57/index.html" class="nav-link">57. k-meansクラスタリング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/58/index.html" class="nav-link">58. Ward法によるクラスタリング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/59/index.html" class="nav-link">59. t-SNEによる可視化</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第7章: 機械学習</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/60/index.html" class="nav-link">60. データの入手・整形</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/61/index.html" class="nav-link">61. 特徴ベクトル</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/62/index.html" class="nav-link">62. 学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/63/index.html" class="nav-link">63. 予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/64/index.html" class="nav-link">64. 条件付き確率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/65/index.html" class="nav-link">65. テキストのポジネガの予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/66/index.html" class="nav-link">66. 混同行列の作成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/67/index.html" class="nav-link">67. 精度の計測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/68/index.html" class="nav-link">68. 特徴量の重みの確認</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/69/index.html" class="nav-link">69. 正則化パラメータの変更</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第8章: ニューラルネット</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/70/index.html" class="nav-link">70. 単語埋め込みの読み込み</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/71/index.html" class="nav-link">71. データセットの読み込み</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/72/index.html" class="nav-link">72. Bag of wordsモデルの構築</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/73/index.html" class="nav-link">73. モデルの学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/74/index.html" class="nav-link">74. モデルの評価</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/75/index.html" class="nav-link">75. パディング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/76/index.html" class="nav-link">76. ミニバッチ学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/77/index.html" class="nav-link">77. GPU上での学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/78/index.html" class="nav-link">78. 単語埋め込みのファインチューニング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/79/index.html" class="nav-link">79. アーキテクチャの変更</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第9章: 事前学習済み言語モデル（BERT型）</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/80/index.html" class="nav-link">80. トークン化</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/81/index.html" class="nav-link">81. マスクの予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/82/index.html" class="nav-link">82. マスクのtop-k予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/83/index.html" class="nav-link">83. CLSトークンによる文ベクトル</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/84/index.html" class="nav-link">84. 平均による文ベクトル</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/85/index.html" class="nav-link">85. データセットの準備</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/86/index.html" class="nav-link">86. ミニバッチの作成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/87/index.html" class="nav-link">87. ファインチューニング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/88/index.html" class="nav-link">88. 極性分析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/89/index.html" class="nav-link">89. アーキテクチャの変更</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第10章: 事前学習済み言語モデル（GPT型）</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/90/index.html" class="nav-link">90. 次単語予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/91/index.html" class="nav-link">91. 続きのテキストの予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/92/index.html" class="nav-link">92. 予測されたテキストの確率を計算</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/93/index.html" class="nav-link">93. パープレキシティ</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/94/index.html" class="nav-link">94. チャットテンプレート</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/95/index.html" class="nav-link">95. マルチターンのチャット</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/96/index.html" class="nav-link">96. プロンプトによる感情分析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/97/index.html" class="nav-link">97. 埋め込みに基づく感情分析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/98/index.html" class="nav-link">98. ファインチューニング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/99/index.html" class="nav-link">99. 選好チューニング</a></li>
+  </ul>
+</div>
+
+      </nav>
+
+    </aside>
+    </div>
+    <script>(() => {
+  const sidebar = document.getElementById("ox-sidebar");
+  if (!sidebar) return;
+
+  const read = (storage, key) => {
+    try {
+      return window[storage].getItem(key);
+    } catch {
+      return null;
+    }
+  };
+
+  sidebar.querySelectorAll("details[data-ox-nav-state-key]").forEach((details) => {
+    const key = details.getAttribute("data-ox-nav-state-key");
+    const state = read("localStorage", "ox-content:nav:/lyren-nlp100/:" + key);
+    if (state === "open") {
+      details.open = true;
+    } else if (state === "closed") {
+      details.open = false;
+    }
+  });
+
+  const saved = parseInt(read("sessionStorage", "sidebarScroll") ?? "", 10);
+  if (saved > 0) sidebar.scrollTop = saved;
+
+  const active = sidebar.querySelector(".nav-link.active");
+  const view = sidebar.clientHeight;
+  if (!active || !view || !active.getClientRects().length) return;
+  const top =
+    active.getBoundingClientRect().top - sidebar.getBoundingClientRect().top + sidebar.scrollTop;
+  if (top < sidebar.scrollTop || top + active.offsetHeight > sidebar.scrollTop + view) {
+    sidebar.scrollTop = Math.max(0, top - view / 3);
+  }
+})();
+</script>
+
+    <main class="main main--with-toc">
+
+
+      <nav class="ox-breadcrumbs" aria-label="Breadcrumb">
+        <ol class="ox-breadcrumbs-list">
+
+          <li class="ox-breadcrumbs-item">
+
+
+            <a class="ox-breadcrumbs-link" href="/lyren-nlp100/index.html">言語処理100本ノック 2025 in Lyren</a>
+
+
+          </li>
+
+          <li class="ox-breadcrumbs-item">
+
+
+            <span class="ox-breadcrumbs-text">第4章: 言語解析</span>
+
+
+          </li>
+
+          <li class="ox-breadcrumbs-item">
+
+            <span class="ox-breadcrumbs-current" aria-current="page">38. TF・IDF</span>
+
+          </li>
+
+        </ol>
+      </nav>
+
+<article class="content">
+<h1 id="38-tf-idf">38. TF・IDF</h1>
+<h2 id="問題">問題</h2>
+<blockquote>
+<p>日本に関する記事における名詞のTF・IDFスコアを求め、TF・IDFスコア上位20語とそのTF, IDF, TF・IDFを表示せよ。</p>
+</blockquote>
+<p>出典: <a href="https://nlp100.github.io/2025/ja/ch04.html" target="_blank" rel="noopener noreferrer">言語処理100本ノック 2025</a>（岡崎直観）より引用、<a href="https://creativecommons.org/licenses/by/4.0/deed.ja" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p>
+<h2 id="方針">方針</h2>
+<p>記事「日本」の名詞(定義は <a href="../37/index.html">問題 37</a>)について、次の値を計算した。</p>
+<ul>
+<li>TF(w) = 記事中の w の出現回数 / 記事中の名詞の総数</li>
+<li>IDF(w) = ln(全記事数 248 / w を含む記事数)</li>
+<li>TF・IDF = TF × IDF</li>
+</ul>
+<h2 id="コード">コード</h2>
+<!-- code: src/ch04/p38.lyr -->
+<pre class="lyren"><code class="language-lyren"><span class="t5">// 38. TF・IDF: 記事 日本 の名詞のうち TF-IDF の高い上位 20 語。</span>
+<span class="t5">//   TF(w)  = 記事中の w の出現回数 / 記事中の名詞数</span>
+<span class="t5">//   IDF(w) = ln(記事数 / w を含む記事数)</span>
+<span class="t5">//   「名詞」の定義は問題 37 と同じ。</span>
+<span class="t1">let</span> env.core.(
+  array.(<span class="t2">vec</span>),
+  bool.(<span class="t2">bool</span>, decide_bool, <span class="t3">false</span>, <span class="t3">true</span>),
+  effect.(diverge, fail, log, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, <span class="t2">ref</span>),
+  num.(<span class="t2">f64</span>, <span class="t2">i64</span>, <span class="t2">u32</span>),
+  option.(none, some),
+  text.(<span class="t2">str</span>, <span class="t2">string</span>),
+)
+<span class="t1">let</span> env.deps.nlp.util.keys
+<span class="t1">let</span> env.deps.nlp.util.num
+<span class="t1">let</span> env.deps.nlp.util.tally
+<span class="t1">let</span> env.std.(cmp.(by, texts, then, reversed, words), hash_map, hash_map.(hash_map), host.(success), io.(println), math, num.<span class="t2">f64</span>, text, <span class="t2">vec</span>)
+
+<span class="t1">let</span> r := arena <span class="t3">4000000000</span>
+
+<span class="t5">// 名詞ごと: その番号。それを含む記事数、最後に含んでいた記事、</span>
+<span class="t5">// 記事 日本 での出現回数。</span>
+<span class="t1">let</span> table := (
+  ids    : hash_map <span class="t2">string</span> <span class="t2">u32</span>,
+  words  : <span class="t2">vec</span> <span class="t2">string</span>,
+  df     : <span class="t2">vec</span> <span class="t2">u32</span>,
+  last   : <span class="t2">vec</span> <span class="t2">u32</span>,
+  tf     : <span class="t2">vec</span> <span class="t2">u32</span>,
+  cursor : <span class="t2">vec</span> <span class="t2">u32</span>,
+)
+
+<span class="t5">// cursor: [0] 現在の記事の番号 (1 始まり)、[1] その記事が 日本 かどうか、[2] 日本 の名詞数</span>
+<span class="t1">let</span> at : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | v i <span class="t1">when</span> i &lt; vec.len v -&gt; v[i]
+  | _ _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> put : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / state :=
+  | i x v <span class="t1">when</span> i &lt; vec.len v -&gt; (
+    v[i] := x;
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t1">let</span> number_of : <span class="t2">str</span> -&gt; mut table -&gt; <span class="t2">u32</span> / alloc, fail oom, state, diverge :=
+  | w s -&gt; (
+    <span class="t1">let</span> key := <span class="t4">"</span>${w}<span class="t4">"</span>;
+    <span class="t1">match</span> hash_map.get keys.hash_of keys.same (<span class="t2">ref</span> key) s.ids <span class="t1">with</span>
+      | some n -&gt; n + <span class="t3">0</span>
+      | none -&gt; (
+        <span class="t1">let</span> n := vec.len s.words;
+        <span class="t1">let</span> _ := hash_map.insert keys.hash_of keys.same <span class="t4">"</span>${w}<span class="t4">"</span> n s.ids;
+        <span class="t1">let</span> _ := vec.push <span class="t4">"</span>${w}<span class="t4">"</span> s.words;
+        <span class="t1">let</span> _ := vec.push <span class="t3">0</span> s.df;
+        <span class="t1">let</span> _ := vec.push <span class="t3">0</span> s.last;
+        <span class="t1">let</span> _ := vec.push <span class="t3">0</span> s.tf;
+        n
+      )
+  )
+
+<span class="t1">let</span> noun : <span class="t2">str</span> -&gt; mut table -&gt; () / alloc, fail oom, state, diverge :=
+  | w s -&gt; (
+    <span class="t1">let</span> n := number_of w s;
+    <span class="t1">let</span> doc := at s.cursor <span class="t3">0</span>;
+    <span class="t1">match</span> decide_bool (doc = at s.last n) <span class="t1">with</span>
+      | <span class="t3">false</span> -&gt; (
+        put n doc s.last;
+        put n (at s.df n + <span class="t3">1</span>) s.df
+      )
+      | <span class="t3">true</span> -&gt; ();
+    <span class="t1">match</span> at s.cursor <span class="t3">1</span> <span class="t1">with</span>
+      | <span class="t3">1</span> -&gt; (
+        put n (at s.tf n + <span class="t3">1</span>) s.tf;
+        put <span class="t3">2</span> (at s.cursor <span class="t3">2</span> + <span class="t3">1</span>) s.cursor
+      )
+      | _ -&gt; ()
+  )
+
+<span class="t1">let</span> article : <span class="t2">str</span> -&gt; mut table -&gt; () / state :=
+  | title s -&gt; (
+    put <span class="t3">0</span> (at s.cursor <span class="t3">0</span> + <span class="t3">1</span>) s.cursor;
+    <span class="t1">match</span> text.equal title <span class="t4">"日本"</span> <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; put <span class="t3">1</span> <span class="t3">1</span> s.cursor
+      | <span class="t3">false</span> -&gt; put <span class="t3">1</span> <span class="t3">0</span> s.cursor
+  )
+
+<span class="t1">let</span> step : mut table -&gt; () -&gt; <span class="t2">str</span> -&gt; () / alloc, fail oom, state, diverge :=
+  | s () line -&gt; <span class="t1">match</span> text.drop_start <span class="t4">"="</span> line <span class="t1">with</span>
+    | some title <span class="t1">when</span> str.len title &lt; str.len line &amp;&amp; text.has <span class="t4">"\t"</span> line -&gt; word line s
+    | some title -&gt; article title s
+    | none -&gt; word line s
+
+<span class="t1">let</span> word : <span class="t2">str</span> -&gt; mut table -&gt; () / alloc, fail oom, state, diverge :=
+  | line s -&gt; <span class="t1">match</span> tally.token line <span class="t1">with</span>
+    | some (surface, p1, p2) -&gt; (
+      <span class="t1">match</span> tally.is_noun surface p1 p2 <span class="t1">with</span>
+        | <span class="t3">true</span> -&gt; noun surface s
+        | <span class="t3">false</span> -&gt; ()
+    )
+    | none -&gt; ()
+
+<span class="t1">let</span> scored := (
+  word  : <span class="t2">string</span>,
+  tf    : <span class="t2">f64</span>,
+  idf   : <span class="t2">f64</span>,
+  score : <span class="t2">f64</span>,
+  <span class="t5">// 並べ替えに使う、10^-9 を単位としたスコア</span>
+  key   : <span class="t2">u32</span>,
+)
+
+<span class="t1">let</span> real : <span class="t2">u32</span> -&gt; <span class="t2">f64</span> :=
+  | n -&gt; f64.of_i64 (<span class="t2">i64</span> n)
+
+<span class="t1">let</span> collect : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> table -&gt; mut (<span class="t2">vec</span> scored) -&gt; () / alloc, fail oom, state, diverge :=
+  | n s out <span class="t1">when</span> n &lt; vec.len s.words -&gt; (
+    <span class="t1">let</span> count := at s.tf n;
+    <span class="t1">match</span> <span class="t3">0</span> &lt; count <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; (
+        <span class="t1">let</span> tf := real count / real (at s.cursor <span class="t3">2</span>);
+        <span class="t1">let</span> idf := math.log (real (at s.cursor <span class="t3">0</span>) / real (at s.df n));
+        push_scored n tf idf s out
+      )
+      | <span class="t3">false</span> -&gt; ();
+    collect (n + <span class="t3">1</span>) s out
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t1">let</span> push_scored : <span class="t2">u32</span> -&gt; <span class="t2">f64</span> -&gt; <span class="t2">f64</span> -&gt; <span class="t2">ref</span> table -&gt; mut (<span class="t2">vec</span> scored) -&gt; () / alloc, fail oom, state :=
+  | n tf idf s out <span class="t1">when</span> n &lt; vec.len s.words -&gt; (
+    <span class="t1">let</span> w := <span class="t4">"</span>${s.words[n]}<span class="t4">"</span>;
+    <span class="t1">let</span> _ := vec.push (scored (word := w, tf := tf, idf := idf, score := tf * idf, key := units (tf * idf))) out;
+    ()
+  )
+  | _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> units : <span class="t2">f64</span> -&gt; <span class="t2">u32</span> :=
+  | x -&gt; <span class="t1">match</span> f64.to_i64 (math.round (x * <span class="t3">1000000000</span>)) <span class="t1">with</span>
+    | some n <span class="t1">when</span> <span class="t3">0</span> &lt;= n &amp;&amp; n &lt;= <span class="t3">4000000000</span> -&gt; <span class="t2">u32</span> n
+    | _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> by_score :=
+  words |&gt; by (| (p : <span class="t2">ref</span> scored) -&gt; p.key) |&gt; reversed |&gt; then (texts |&gt; by (| (p : <span class="t2">ref</span> scored) -&gt; string.view p.word))
+
+<span class="t1">let</span> printed : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> scored) -&gt; () / alloc, fail oom, log, diverge :=
+  | i v <span class="t1">when</span> i &lt; <span class="t3">20</span> &amp;&amp; i &lt; vec.len v -&gt; (
+    <span class="t1">let</span> line := <span class="t4">"</span>${i + <span class="t3">1</span>}<span class="t4">\t</span>${v[i].word}<span class="t4">\t</span>${num.fixed <span class="t3">6</span> v[i].tf}<span class="t4">\t</span>${num.fixed <span class="t3">4</span> v[i].idf}<span class="t4">\t</span>${num.fixed <span class="t3">6</span> v[i].score}<span class="t4">"</span>;
+    println line;
+    printed (i + <span class="t3">1</span>) v
+  )
+  | _ _ -&gt; ()
+
+<span class="t1">let</span> main :=
+  | () -&gt; (
+    <span class="t1">let</span> s := mut (table (
+      ids := hash_map.empty_in r, words := vec.empty_in r (), df := vec.empty_in r (),
+      last := vec.empty_in r (), tf := vec.empty_in r (), cursor := vec.empty_in r ()
+    ));
+    <span class="t1">let</span> zero : <span class="t2">u32</span> := <span class="t3">0</span>;
+    vec.fill zero <span class="t3">3</span> s.cursor;
+    <span class="t1">let</span> body := tally.tokens ();
+    text.lines (step s) () (string.view body);
+    <span class="t1">let</span> rows := mut (vec.empty_in r ());
+    collect <span class="t3">0</span> s rows;
+    vec.sort by_score rows;
+    println <span class="t4">"記事数: </span>${at s.cursor <span class="t3">0</span>}<span class="t4">、「日本」の名詞数: </span>${at s.cursor <span class="t3">2</span>}<span class="t4">"</span>;
+    println <span class="t4">"順位\t名詞\tTF\tIDF\tTF・IDF"</span>;
+    printed <span class="t3">0</span> rows;
+    success
+  )
+</code></pre>
+<!-- /code -->
+<details class="lib"><summary>lib/util/keys.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.util.keys: 文字列キーのハッシュ関数と等値判定。env.std.hash_map と</span>
+<span class="t5">// env.std.hash_set で使う。</span>
+<span class="t1">let</span> env.core.(
+  bool.(<span class="t2">bool</span>, decide_bool),
+  mem.(<span class="t2">ref</span>),
+  num.(<span class="t2">u64</span>),
+  text.(<span class="t2">string</span>),
+)
+<span class="t1">let</span> env.std.hash
+
+<span class="t1">let</span> {pub} hash_of : <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">u64</span> :=
+  | s -&gt; hash.text (string.view s) hash.start
+
+<span class="t1">let</span> {pub} same : <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">bool</span> :=
+  | x y -&gt; decide_bool (string.view x = string.view y)</code></pre></details>
+<details class="lib"><summary>lib/util/num.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.util.num: 浮動小数点数を、小数部の桁数を固定した 10 進テキストにする。</span>
+<span class="t1">let</span> env.core.(
+  arith.(quot, rem),
+  bool.(<span class="t3">false</span>, <span class="t3">true</span>),
+  effect.(diverge, fail),
+  failure.(oom),
+  mem.(alloc),
+  num.(<span class="t2">f32</span>, <span class="t2">f64</span>, <span class="t2">i64</span>, <span class="t2">u32</span>, <span class="t2">u64</span>),
+  option.(none, some),
+  text.(<span class="t2">str</span>, <span class="t2">string</span>),
+)
+<span class="t1">let</span> env.std.(math, num.<span class="t2">f64</span>)
+
+<span class="t5">// x を小数点以下 `digits` 桁に丸めて "3.14" の形にする。`digits` は 1 から 12。</span>
+<span class="t5">// スケーリングすると i64 に収まらない数、NaN、無限大には f64.shown を使う。</span>
+<span class="t1">let</span> {pub} fixed : <span class="t2">u32</span> -&gt; <span class="t2">f64</span> -&gt; <span class="t2">string</span> / alloc, fail oom, diverge :=
+  | digits x -&gt; (
+    <span class="t1">let</span> scale := math.power (f64.of_i64 (<span class="t2">i64</span> digits)) <span class="t3">10</span>;
+    <span class="t1">let</span> size := <span class="t1">match</span> x &lt; <span class="t3">0</span> <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; <span class="t3">0</span> - x
+      | <span class="t3">false</span> -&gt; x;
+    <span class="t1">match</span> f64.to_i64 (math.round (size * scale)) <span class="t1">with</span>
+      | none -&gt; f64.shown x
+      | some whole -&gt; (
+        <span class="t1">let</span> unit := <span class="t1">match</span> f64.to_i64 scale <span class="t1">with</span>
+          | some u <span class="t1">when</span> <span class="t3">0</span> &lt; u -&gt; u
+          | _ -&gt; <span class="t3">1</span>;
+        <span class="t1">let</span> sign := <span class="t1">match</span> x &lt; <span class="t3">0</span> &amp;&amp; <span class="t3">0</span> &lt; whole <span class="t1">with</span>
+          | <span class="t3">true</span> -&gt; <span class="t4">"-"</span>
+          | <span class="t3">false</span> -&gt; <span class="t4">""</span>;
+        <span class="t4">"</span>${sign}${quot whole unit}<span class="t4">.</span>${padded digits (rem whole unit)}<span class="t4">"</span>
+      )
+  )
+
+<span class="t5">// n の前をゼロで埋めて `width` 桁にする。</span>
+<span class="t1">let</span> padded : <span class="t2">u32</span> -&gt; <span class="t2">i64</span> -&gt; <span class="t2">string</span> / alloc, fail oom, diverge :=
+  | width n -&gt; zeros width n <span class="t4">"</span>${n}<span class="t4">"</span>
+
+<span class="t1">let</span> zeros : <span class="t2">u32</span> -&gt; <span class="t2">i64</span> -&gt; <span class="t2">string</span> -&gt; <span class="t2">string</span> / alloc, fail oom, diverge :=
+  | width n made <span class="t1">when</span> str.len (string.view made) &lt; width -&gt; zeros width n <span class="t4">"0</span>${made}<span class="t4">"</span>
+  | _ _ made -&gt; made</code></pre></details>
+<details class="lib"><summary>lib/util/tally.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.util.tally: data/ch04/tokens.tsv から読んだ単語の出現回数と、頻出語。</span>
+<span class="t1">let</span> env.core.(
+  array.(slice, <span class="t2">vec</span>),
+  bool.(<span class="t2">bool</span>, <span class="t3">false</span>, <span class="t3">true</span>),
+  effect.(diverge, fail, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, <span class="t2">ref</span>),
+  num.(<span class="t2">u32</span>, <span class="t2">u8</span>),
+  option.(none, <span class="t2">option</span>, some),
+  result.(err, ok, <span class="t2">result</span>),
+  text.(<span class="t2">bytes</span>, <span class="t2">str</span>, <span class="t2">string</span>),
+)
+<span class="t1">let</span> env.deps.nlp.util.keys
+<span class="t1">let</span> env.std.(cmp.(by, texts, then, reversed, words), fs, hash_map, hash_map.(hash_map), text, <span class="t2">vec</span>)
+
+<span class="t1">let</span> r := arena <span class="t3">4000000000</span>
+
+<span class="t1">let</span> {pub} row := (
+  word  : <span class="t2">string</span>,
+  count : <span class="t2">u32</span>,
+)
+
+<span class="t5">// data/ch04/tokens.tsv の内容。tokenize.lyr がまだ作っていなければ ""。</span>
+<span class="t1">let</span> {pub} tokens : () -&gt; <span class="t2">string</span> / alloc, fail oom, fs.read :=
+  | () -&gt; (
+    <span class="t1">let</span> path := <span class="t4">"</span>${<span class="t4">"data/ch04/tokens.tsv"</span>}<span class="t4">"</span>;
+    <span class="t1">match</span> fs.read_to_string (<span class="t2">ref</span> path) <span class="t1">with</span>
+      | ok body -&gt; body
+      | err _ -&gt; <span class="t4">""</span>
+  )
+
+<span class="t5">// 行の (表層形, 品詞1, 品詞2)。記事タイトルの行は none。</span>
+<span class="t1">let</span> {pub} token : <span class="t2">str</span> -&gt; <span class="t2">option</span> (<span class="t2">str</span>, <span class="t2">str</span>, <span class="t2">str</span>) :=
+  | line -&gt; <span class="t1">match</span> text.cut <span class="t4">"\t"</span> line <span class="t1">with</span>
+    | some (surface, rest) -&gt; (
+      <span class="t1">match</span> text.cut <span class="t4">"\t"</span> rest <span class="t1">with</span>
+        | some (p1, p2) -&gt; some (surface, p1, p2)
+        | none -&gt; none
+    )
+    | none -&gt; none
+
+<span class="t5">// 単語: 記号と空白を除くすべての形態素。</span>
+<span class="t1">let</span> {pub} is_word : <span class="t2">str</span> -&gt; <span class="t2">bool</span> :=
+  | p1 -&gt; differs (text.equal p1 <span class="t4">"補助記号"</span> || text.equal p1 <span class="t4">"空白"</span>)
+
+<span class="t5">// 数詞以外の名詞 (数詞は 1 桁ずつに分割される)。辞書の未知語規則では</span>
+<span class="t5">// - や , などの ASCII 記号が名詞になるので、それらも除く。</span>
+<span class="t1">let</span> {pub} is_noun : <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">bool</span> :=
+  | surface p1 p2 -&gt; text.equal p1 <span class="t4">"名詞"</span> &amp;&amp; differs (text.equal p2 <span class="t4">"数詞"</span>) &amp;&amp; differs (mark surface)
+
+<span class="t1">let</span> mark : <span class="t2">str</span> -&gt; <span class="t2">bool</span> :=
+  | s -&gt; ascii_mark (str.<span class="t2">bytes</span> s)
+
+<span class="t1">let</span> ascii_mark : <span class="t2">bytes</span> -&gt; <span class="t2">bool</span> :=
+  | b <span class="t1">when</span> <span class="t3">0</span> &lt; slice.len b -&gt; between <span class="t3">33</span> <span class="t3">47</span> b[<span class="t3">0</span>] || between <span class="t3">58</span> <span class="t3">64</span> b[<span class="t3">0</span>] || between <span class="t3">91</span> <span class="t3">96</span> b[<span class="t3">0</span>] || between <span class="t3">123</span> <span class="t3">126</span> b[<span class="t3">0</span>]
+  | _ -&gt; <span class="t3">false</span>
+
+<span class="t1">let</span> between : <span class="t2">u8</span> -&gt; <span class="t2">u8</span> -&gt; <span class="t2">u8</span> -&gt; <span class="t2">bool</span> :=
+  | lo hi c <span class="t1">when</span> lo &lt;= c &amp;&amp; c &lt;= hi -&gt; <span class="t3">true</span>
+  | _ _ _ -&gt; <span class="t3">false</span>
+
+<span class="t1">let</span> differs : <span class="t2">bool</span> -&gt; <span class="t2">bool</span> :=
+  | <span class="t3">true</span> -&gt; <span class="t3">false</span>
+  | <span class="t3">false</span> -&gt; <span class="t3">true</span>
+
+<span class="t1">let</span> one_more : mut <span class="t2">u32</span> -&gt; () / state :=
+  | n -&gt; (
+    n := n + <span class="t3">1</span>;
+  )
+
+<span class="t1">let</span> {pub} add : <span class="t2">str</span> -&gt; mut (hash_map <span class="t2">string</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | w counts -&gt; hash_map.update keys.hash_of keys.same one_more <span class="t3">0</span> <span class="t4">"</span>${w}<span class="t4">"</span> counts
+
+<span class="t1">let</span> to_row : mut (<span class="t2">vec</span> row) -&gt; () -&gt; <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">ref</span> <span class="t2">u32</span> -&gt; () / alloc, fail oom, state :=
+  | out () w n -&gt; (
+    <span class="t1">let</span> _ := vec.push (row (word := <span class="t4">"</span>${w}<span class="t4">"</span>, count := n + <span class="t3">0</span>)) out;
+    ()
+  )
+
+<span class="t1">let</span> by_count :=
+  words |&gt; by (| (p : <span class="t2">ref</span> row) -&gt; p.count) |&gt; reversed |&gt; then (texts |&gt; by (| (p : <span class="t2">ref</span> row) -&gt; string.view p.word))
+
+<span class="t5">// すべての単語とその出現回数 (多い順)。</span>
+<span class="t1">let</span> {pub} ranked : <span class="t2">ref</span> (hash_map <span class="t2">string</span> <span class="t2">u32</span>) -&gt; mut (<span class="t2">vec</span> row) -&gt; () / alloc, fail oom, state, diverge :=
+  | counts out -&gt; (
+    hash_map.look (to_row out) () counts;
+    vec.sort by_count out
+  )</code></pre></details>
+<h2 id="実行結果">実行結果</h2>
+<!-- output -->
+<pre class="ox-highlight css-variables" style="background-color:var(--octc-syntax-background, #0d1117);color:var(--octc-syntax-foreground, #e6edf3)" tabindex="0" data-language="text"><code class="language-text" data-language="text"><span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">$ lyr run --memory 1024 src/ch04/p38.lyr</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">記事数: 248、「日本」の名詞数: 19812</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">順位	名詞	TF	IDF	TF・IDF</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">1	天皇	0.003331	2.8054	0.009346</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">2	朝鮮	0.003129	2.2946	0.007181</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">3	倭国	0.001464	4.8203	0.007056</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">4	列島	0.002170	3.1155	0.006762</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">5	書紀	0.001110	5.5134	0.006122</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">6	明治	0.002372	2.3779	0.005641</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">7	倭	0.001161	4.8203	0.005596</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">8	琉球	0.001262	4.4148	0.005571</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">9	沖縄	0.001817	2.8744	0.005223</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">10	県	0.008025	0.6082	0.004881</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">11	北海道	0.001716	2.6231	0.004502</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">12	韓国	0.002675	1.6422	0.004393</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">13	千島	0.000909	4.8203	0.004379</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">14	昭和	0.001666	2.5690	0.004279</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">15	樺太	0.001009	4.1271	0.004166</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">16	台湾	0.002574	1.5431	0.003972</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">17	秒	0.000707	5.5134	0.003896</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">18	アイヌ	0.000808	4.8203	0.003893</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">19	ニホン	0.000808	4.8203	0.003893</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">20	日本	0.042247	0.0885	0.003738</span></span>
+<span class="line"></span></code></pre>
+<!-- /output -->
+
+      </article>
+
+      <nav class="pager" aria-label="Pagination">
+
+        <a class="pager-link pager-link--prev" rel="prev" href="/lyren-nlp100/ch04/37/index.html">
+          <span class="pager-label">Previous</span>
+          <span class="pager-title">37. 名詞の出現頻度</span>
+        </a>
+
+
+        <a class="pager-link pager-link--next" rel="next" href="/lyren-nlp100/ch04/39/index.html">
+          <span class="pager-label">Next</span>
+          <span class="pager-title">39. Zipfの法則</span>
+        </a>
+
+      </nav>
+
+
+
+
+
+
+<footer class="site-footer">
+  
+  <p class="footer-message">問題文は <a href="https://nlp100.github.io/2025/ja/">言語処理100本ノック 2025</a> (岡崎直観) より引用。<a href="https://creativecommons.org/licenses/by/4.0/deed.ja">CC BY 4.0</a>。</p>
+   
+  <p class="footer-copyright">解答: Lyren による実装</p>
+  
+</footer>
+
+
+    </main>
+
+    <aside class="toc" aria-label="On this page">
+      <div class="toc-title">On this page</div>
+      <ul class="toc-list">
+        <li class="toc-item"><a href="#38-tf-idf" class="toc-link toc-link--depth-1">38. TF・IDF</a></li>
+        <li class="toc-item"><a href="#問題" class="toc-link toc-link--depth-2">問題</a></li>
+        <li class="toc-item"><a href="#方針" class="toc-link toc-link--depth-2">方針</a></li>
+        <li class="toc-item"><a href="#コード" class="toc-link toc-link--depth-2">コード</a></li>
+        <li class="toc-item"><a href="#実行結果" class="toc-link toc-link--depth-2">実行結果</a></li>
+
+      </ul>
+    </aside>
+
+  </div>
+  <footer class="mobile-footer">
+    <button class="mobile-footer-btn" aria-label="Menu" aria-controls="ox-sidebar" aria-expanded="false" data-mobile-menu>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M3 12h18M3 6h18M3 18h18"/>
+      </svg>
+      <span class="mobile-footer-label">Menu</span>
+    </button>
+    <button class="mobile-footer-btn" aria-label="Search" data-mobile-search>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+      </svg>
+      <span class="mobile-footer-label">Search</span>
+    </button>
+    <button class="mobile-footer-btn" aria-label="Theme" data-mobile-theme>
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+      </svg>
+      <span class="mobile-footer-label">Theme</span>
+    </button>
+
+  </footer>
+  <script defer src="/lyren-nlp100/assets/ox-content-core-1f2aad8635.js"></script>
+</body>
+</html>

@@ -1,0 +1,2229 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>(() => {
+  const root = document.documentElement;
+  let stored = null;
+
+  try {
+    stored = localStorage.getItem("theme");
+  } catch {
+    // Storage may be unavailable in privacy modes. The system scheme remains usable.
+  }
+
+  if (stored === "light" || stored === "dark") {
+    root.setAttribute("data-theme", stored);
+  } else {
+    root.removeAttribute("data-theme");
+  }
+})();
+</script>
+  <title>84. 平均による文ベクトル - 言語処理100本ノック 2025 in Lyren</title>
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="84. 平均による文ベクトル - 言語処理100本ノック 2025 in Lyren">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="84. 平均による文ベクトル - 言語処理100本ノック 2025 in Lyren">
+  <link rel="stylesheet" href="/lyren-nlp100/assets/ox-content-core-6f11c0b92f.css">
+  <style>@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  /* The page background is propagated to the canvas, so it is painted outside
+     the root element and never lands in the `root` snapshot. Anything the
+     snapshots leave transparent therefore falls through the pseudo tree to
+     whatever the compositor has behind it, which is not the page. The UA
+     cross-fade hides that — `plus-lighter` is chosen precisely so the outgoing
+     and incoming alphas sum back to one — but only while it is running.
+     Painting the page color on the overlay itself removes the dependency, so a
+     browser whose blend arrives late, or a transition that is skipped partway,
+     still has the page color behind it rather than a black or white gap. */
+  ::view-transition {
+    background-color: var(--ox-content-mpa-navigation-bg, var(--octc-color-bg, Canvas));
+  }
+}</style>
+  <style>:root {
+  --octc-color-primary: #4f6fae;
+  --octc-color-primary-hover: #425f96;
+  --octc-color-bg: #ffffff;
+  --octc-color-bg-alt: #f5f7fb;
+  --octc-color-text: #131a30;
+  --octc-color-text-muted: #4f607b;
+  --octc-color-border: #d2dbea;
+  --octc-color-code-bg: #101a31;
+  --octc-color-code-bg-top: #18264a;
+  --octc-color-code-text: #edf3ff;
+}
+[data-theme="dark"] {
+  --octc-color-primary: #86a4da;
+  --octc-color-primary-hover: #a3bbe8;
+  --octc-color-bg: #060816;
+  --octc-color-bg-alt: #0d1528;
+  --octc-color-text: #ebf2ff;
+  --octc-color-text-muted: #8ea0bf;
+  --octc-color-border: #223252;
+  --octc-color-code-bg: #0a1020;
+  --octc-color-code-bg-top: #0a1020;
+  --octc-color-code-text: #e7f0ff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --octc-color-primary: #86a4da;
+    --octc-color-primary-hover: #a3bbe8;
+    --octc-color-bg: #060816;
+    --octc-color-bg-alt: #0d1528;
+    --octc-color-text: #ebf2ff;
+    --octc-color-text-muted: #8ea0bf;
+    --octc-color-border: #223252;
+    --octc-color-code-bg: #0a1020;
+    --octc-color-code-bg-top: #0a1020;
+    --octc-color-code-text: #e7f0ff;
+  }
+}
+:root {
+  --octc-sidebar-width: 260px;
+  --octc-header-height: 60px;
+  --octc-max-content-width: 960px;
+}
+:root {
+  --octc-font-sans: "IBM Plex Sans", "Avenir Next", "Segoe UI Variable", "Segoe UI", sans-serif;
+  --octc-font-mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+}
+.content pre.lyren { background: #14172b; color: #edf2fe; }
+.content pre.lyren code { display: block; background: transparent; }
+pre.lyren .t1 { color: #bbaaef; }
+pre.lyren .t2 { color: #82ddd5; }
+pre.lyren .t3 { color: #ffd397; }
+pre.lyren .t4 { color: #b4e5af; }
+pre.lyren .t5 { color: #a19fae; }
+.content details.lib { margin: 0.5rem 0; }
+.content details.lib > summary { cursor: pointer; font-family: monospace; padding: 0.25rem 0; }
+.content details.lib > pre { margin-top: 0.25rem; }</style>
+  
+</head>
+<body>
+
+  <header class="header">
+    <button class="menu-toggle" aria-label="Toggle menu" aria-controls="ox-sidebar-panel" popovertarget="ox-sidebar-panel">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round">
+        <path d="M3 12h18M3 6h18M3 18h18"/>
+      </svg>
+    </button>
+    <a href="/lyren-nlp100/index.html" class="header-title" aria-label="言語処理100本ノック 2025 in Lyren">
+
+
+
+
+      言語処理100本ノック 2025 in Lyren
+
+    </a>
+    <div class="header-actions">
+      <button class="search-button" aria-label="Search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <span>Search</span>
+        <kbd>&#8984;K</kbd>
+      </button>
+      <button class="theme-toggle" aria-label="Toggle theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="search-modal-overlay" role="dialog" aria-modal="true" aria-label="Search documentation">
+    <div class="search-modal">
+      <div class="search-header">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <input type="text" class="search-input" placeholder="Search documentation..." />
+        <button type="button" class="search-close">Esc</button>
+      </div>
+      <div class="search-results"></div>
+      <div class="search-footer">
+        <span><kbd>&#8593;</kbd><kbd>&#8595;</kbd> to navigate</span>
+        <span><kbd>Enter</kbd> to select</span>
+        <span><kbd>Esc</kbd> to close</span>
+      </div>
+    </div>
+  </div>
+  <div class="overlay"></div>
+  <div class="layout">
+
+    <div id="ox-sidebar-panel" class="sidebar-panel" popover="auto">
+    <aside id="ox-sidebar" class="sidebar">
+
+      <nav>
+<div class="nav-section">
+  <div class="nav-title">第1章: 準備運動</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/00/index.html" class="nav-link">00. パタトクカシーー</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/01/index.html" class="nav-link">01. タクシー</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/02/index.html" class="nav-link">02. 文字列の逆順</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/03/index.html" class="nav-link">03. 円周率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/04/index.html" class="nav-link">04. 元素記号</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/05/index.html" class="nav-link">05. n-gram</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/06/index.html" class="nav-link">06. 集合</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/07/index.html" class="nav-link">07. テンプレートによる文生成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/08/index.html" class="nav-link">08. 暗号文</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/09/index.html" class="nav-link">09. Typoglycemia</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第2章: UNIXコマンド</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/10/index.html" class="nav-link">10. 行数のカウント</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/11/index.html" class="nav-link">11. 先頭からN行を出力</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/12/index.html" class="nav-link">12. 末尾のN行を出力</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/13/index.html" class="nav-link">13. タブをスペースに置換</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/14/index.html" class="nav-link">14. 1列目を出力</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/15/index.html" class="nav-link">15. ファイルをN分割する</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/16/index.html" class="nav-link">16. ランダムに各行を並び替える</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/17/index.html" class="nav-link">17. １列目の文字列の異なり</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/18/index.html" class="nav-link">18. 各行の1列目の文字列の出現頻度を求め、出現頻度の高い順に並べる</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/19/index.html" class="nav-link">19. 3列目の数値の降順に各行を並び替える</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第3章: 正規表現</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/20/index.html" class="nav-link">20. JSONデータの読み込み</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/21/index.html" class="nav-link">21. カテゴリ名を含む行を抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/22/index.html" class="nav-link">22. カテゴリ名の抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/23/index.html" class="nav-link">23. セクション構造</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/24/index.html" class="nav-link">24. ファイル参照の抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/25/index.html" class="nav-link">25. テンプレートの抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/26/index.html" class="nav-link">26. 強調マークアップの除去</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/27/index.html" class="nav-link">27. 内部リンクの除去</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/28/index.html" class="nav-link">28. MediaWikiマークアップの除去</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/29/index.html" class="nav-link">29. 国旗画像のURLを取得する</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第4章: 言語解析</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/30/index.html" class="nav-link">30. 動詞</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/31/index.html" class="nav-link">31. 動詞の原型</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/32/index.html" class="nav-link">32. 「AのB」</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/33/index.html" class="nav-link">33. 係り受け解析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/34/index.html" class="nav-link">34. 主述の関係</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/35/index.html" class="nav-link">35. 係り受け木</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/36/index.html" class="nav-link">36. 単語の出現頻度</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/37/index.html" class="nav-link">37. 名詞の出現頻度</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/38/index.html" class="nav-link">38. TF・IDF</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/39/index.html" class="nav-link">39. Zipfの法則</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第5章: 大規模言語モデル</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/40/index.html" class="nav-link">40. Zero-Shot推論</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/41/index.html" class="nav-link">41. Few-Shot推論</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/42/index.html" class="nav-link">42. 多肢選択問題の正解率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/43/index.html" class="nav-link">43. 応答のバイアス</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/44/index.html" class="nav-link">44. 対話</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/45/index.html" class="nav-link">45. マルチターン対話</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/46/index.html" class="nav-link">46. 川柳の生成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/47/index.html" class="nav-link">47. LLMによる評価</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/48/index.html" class="nav-link">48. LLMによる評価の頑健性</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/49/index.html" class="nav-link">49. トークン化</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第6章: 単語ベクトル</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/50/index.html" class="nav-link">50. 単語ベクトルの読み込みと表示</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/51/index.html" class="nav-link">51. 単語の類似度</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/52/index.html" class="nav-link">52. 類似度の高い単語10件</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/53/index.html" class="nav-link">53. 加法構成性によるアナロジー</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/54/index.html" class="nav-link">54. アナロジーデータでの実験</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/55/index.html" class="nav-link">55. アナロジータスクでの正解率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/56/index.html" class="nav-link">56. WordSimilarity-353での評価</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/57/index.html" class="nav-link">57. k-meansクラスタリング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/58/index.html" class="nav-link">58. Ward法によるクラスタリング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/59/index.html" class="nav-link">59. t-SNEによる可視化</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第7章: 機械学習</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/60/index.html" class="nav-link">60. データの入手・整形</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/61/index.html" class="nav-link">61. 特徴ベクトル</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/62/index.html" class="nav-link">62. 学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/63/index.html" class="nav-link">63. 予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/64/index.html" class="nav-link">64. 条件付き確率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/65/index.html" class="nav-link">65. テキストのポジネガの予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/66/index.html" class="nav-link">66. 混同行列の作成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/67/index.html" class="nav-link">67. 精度の計測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/68/index.html" class="nav-link">68. 特徴量の重みの確認</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/69/index.html" class="nav-link">69. 正則化パラメータの変更</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第8章: ニューラルネット</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/70/index.html" class="nav-link">70. 単語埋め込みの読み込み</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/71/index.html" class="nav-link">71. データセットの読み込み</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/72/index.html" class="nav-link">72. Bag of wordsモデルの構築</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/73/index.html" class="nav-link">73. モデルの学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/74/index.html" class="nav-link">74. モデルの評価</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/75/index.html" class="nav-link">75. パディング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/76/index.html" class="nav-link">76. ミニバッチ学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/77/index.html" class="nav-link">77. GPU上での学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/78/index.html" class="nav-link">78. 単語埋め込みのファインチューニング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/79/index.html" class="nav-link">79. アーキテクチャの変更</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第9章: 事前学習済み言語モデル（BERT型）</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/80/index.html" class="nav-link">80. トークン化</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/81/index.html" class="nav-link">81. マスクの予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/82/index.html" class="nav-link">82. マスクのtop-k予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/83/index.html" class="nav-link">83. CLSトークンによる文ベクトル</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/84/index.html" class="nav-link active">84. 平均による文ベクトル</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/85/index.html" class="nav-link">85. データセットの準備</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/86/index.html" class="nav-link">86. ミニバッチの作成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/87/index.html" class="nav-link">87. ファインチューニング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/88/index.html" class="nav-link">88. 極性分析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/89/index.html" class="nav-link">89. アーキテクチャの変更</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第10章: 事前学習済み言語モデル（GPT型）</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/90/index.html" class="nav-link">90. 次単語予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/91/index.html" class="nav-link">91. 続きのテキストの予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/92/index.html" class="nav-link">92. 予測されたテキストの確率を計算</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/93/index.html" class="nav-link">93. パープレキシティ</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/94/index.html" class="nav-link">94. チャットテンプレート</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/95/index.html" class="nav-link">95. マルチターンのチャット</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/96/index.html" class="nav-link">96. プロンプトによる感情分析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/97/index.html" class="nav-link">97. 埋め込みに基づく感情分析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/98/index.html" class="nav-link">98. ファインチューニング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/99/index.html" class="nav-link">99. 選好チューニング</a></li>
+  </ul>
+</div>
+
+      </nav>
+
+    </aside>
+    </div>
+    <script>(() => {
+  const sidebar = document.getElementById("ox-sidebar");
+  if (!sidebar) return;
+
+  const read = (storage, key) => {
+    try {
+      return window[storage].getItem(key);
+    } catch {
+      return null;
+    }
+  };
+
+  sidebar.querySelectorAll("details[data-ox-nav-state-key]").forEach((details) => {
+    const key = details.getAttribute("data-ox-nav-state-key");
+    const state = read("localStorage", "ox-content:nav:/lyren-nlp100/:" + key);
+    if (state === "open") {
+      details.open = true;
+    } else if (state === "closed") {
+      details.open = false;
+    }
+  });
+
+  const saved = parseInt(read("sessionStorage", "sidebarScroll") ?? "", 10);
+  if (saved > 0) sidebar.scrollTop = saved;
+
+  const active = sidebar.querySelector(".nav-link.active");
+  const view = sidebar.clientHeight;
+  if (!active || !view || !active.getClientRects().length) return;
+  const top =
+    active.getBoundingClientRect().top - sidebar.getBoundingClientRect().top + sidebar.scrollTop;
+  if (top < sidebar.scrollTop || top + active.offsetHeight > sidebar.scrollTop + view) {
+    sidebar.scrollTop = Math.max(0, top - view / 3);
+  }
+})();
+</script>
+
+    <main class="main main--with-toc">
+
+
+      <nav class="ox-breadcrumbs" aria-label="Breadcrumb">
+        <ol class="ox-breadcrumbs-list">
+
+          <li class="ox-breadcrumbs-item">
+
+
+            <a class="ox-breadcrumbs-link" href="/lyren-nlp100/index.html">言語処理100本ノック 2025 in Lyren</a>
+
+
+          </li>
+
+          <li class="ox-breadcrumbs-item">
+
+
+            <span class="ox-breadcrumbs-text">第9章: 事前学習済み言語モデル（BERT型）</span>
+
+
+          </li>
+
+          <li class="ox-breadcrumbs-item">
+
+            <span class="ox-breadcrumbs-current" aria-current="page">84. 平均による文ベクトル</span>
+
+          </li>
+
+        </ol>
+      </nav>
+
+<article class="content">
+<h1 id="84-平均による文ベクトル">84. 平均による文ベクトル</h1>
+<h2 id="問題">問題</h2>
+<blockquote>
+<p>以下の文の全ての組み合わせに対して、最終層の埋め込みベクトルの平均を用いてコサイン類似度を求めよ。</p>
+<ul>
+<li>“The movie was full of fun.”</li>
+<li>“The movie was full of excitement.”</li>
+<li>“The movie was full of crap.”</li>
+<li>“The movie was full of rubbish.”</li>
+</ul>
+</blockquote>
+<p>出典: <a href="https://nlp100.github.io/2025/ja/ch09.html" target="_blank" rel="noopener noreferrer">言語処理100本ノック 2025</a>（岡崎直観）より引用、<a href="https://creativecommons.org/licenses/by/4.0/deed.ja" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p>
+<h2 id="方針">方針</h2>
+<p>問題 83 と同じ 4 文で、最終層の全トークン(<code>[CLS]</code> と <code>[SEP]</code> を含む。1 文ずつ処理するのでパディングはない)の出力の平均を文ベクトルにする。コサイン類似度の表示は <code>lib/embed/cosine.lyr</code>(コードは問題 83 のページ)。</p>
+<p><code>[CLS]</code> のベクトル(問題 83)より、肯定的な文(1、2)と否定的な文(3、4)の間の類似度がはっきり低くなる。</p>
+<h2 id="コード">コード</h2>
+<!-- code: src/ch09/p84.lyr -->
+<pre class="lyren"><code class="language-lyren"><span class="t5">// 84. 4 つの文について、最終層の全トークンのベクトルの平均同士のコサイン類似度を求める。</span>
+<span class="t1">let</span> env.core.(
+  array.(<span class="t2">vec</span>),
+  bool.(<span class="t3">false</span>, <span class="t3">true</span>),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, <span class="t2">ref</span>),
+  num.(<span class="t2">f32</span>, <span class="t2">u32</span>),
+  result.(err, ok),
+  text.(<span class="t2">str</span>, <span class="t2">string</span>),
+)
+<span class="t1">let</span> env.deps.nlp.bert.bert
+<span class="t1">let</span> env.deps.nlp.embed.cosine
+<span class="t1">let</span> env.deps.nlp.ml.fmath
+<span class="t1">let</span> env.deps.nlp.ml.la
+<span class="t1">let</span> env.deps.nlp.bert.wordpiece
+<span class="t1">let</span> env.std.(host.(success), io.(println), <span class="t2">vec</span>)
+
+<span class="t1">let</span> r := arena <span class="t3">4000000000</span>
+
+<span class="t5">// t 行(幅 h)の平均を vectors の末尾の行 at に足し込む。</span>
+<span class="t1">let</span> average : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | t h row share at work vectors <span class="t1">when</span> <span class="t3">0</span> &lt; t -&gt; (
+    la.axpy h share row work at vectors;
+    average (t - <span class="t3">1</span>) h (row + h) share at work vectors
+  )
+  | _ _ _ _ _ _ _ -&gt; ()
+
+<span class="t5">// 文を BERT に通し、全トークン([CLS] と [SEP] を含む)の出力の平均を vectors に足す。</span>
+<span class="t1">let</span> add : <span class="t2">str</span> -&gt; <span class="t2">ref</span> bert.model -&gt; <span class="t2">ref</span> wordpiece.vocab -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | sentence m v work vectors -&gt; (
+    <span class="t1">let</span> ids := mut (vec.empty_in r ());
+    wordpiece.encode_sentence sentence v ids;
+    <span class="t1">let</span> out := bert.forward ids m work;
+    <span class="t1">let</span> at := vec.len vectors;
+    la.push_n m.h (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span>) vectors;
+    <span class="t1">let</span> t := vec.len ids;
+    average t m.h out (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> / fmath.of_u32 t) at work vectors
+  )
+
+<span class="t1">let</span> encode_all : <span class="t2">ref</span> bert.model -&gt; <span class="t2">ref</span> wordpiece.vocab -&gt; () / alloc, fail oom, fail bounds, state, log, diverge :=
+  | m v -&gt; (
+    <span class="t1">let</span> work := mut (vec.empty_in r ());
+    <span class="t1">let</span> vectors := mut (vec.empty_in r ());
+    add <span class="t4">"The movie was full of fun."</span> m v work vectors;
+    add <span class="t4">"The movie was full of excitement."</span> m v work vectors;
+    add <span class="t4">"The movie was full of crap."</span> m v work vectors;
+    add <span class="t4">"The movie was full of rubbish."</span> m v work vectors;
+    println <span class="t4">"文1: fun / 文2: excitement / 文3: crap / 文4: rubbish"</span>;
+    cosine.pairs m.h <span class="t3">4</span> <span class="t3">0</span> vectors
+  )
+
+<span class="t1">let</span> run : <span class="t2">ref</span> wordpiece.vocab -&gt; () / alloc, fail oom, fail bounds, fs.read, state, log, diverge :=
+  | v -&gt; (
+    <span class="t1">let</span> path := <span class="t4">"</span>${<span class="t4">"data/ch09/bert-base-uncased/model.safetensors"</span>}<span class="t4">"</span>;
+    <span class="t1">let</span> m := mut (bert.<span class="t1">new</span> ());
+    <span class="t1">match</span> bert.load (<span class="t2">ref</span> path) m <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; encode_all m v
+      | <span class="t3">false</span> -&gt; println <span class="t4">"cannot read the model"</span>
+  )
+
+<span class="t1">let</span> main :=
+  | () -&gt; (
+    <span class="t1">let</span> path := <span class="t4">"</span>${<span class="t4">"data/ch09/bert-base-uncased/vocab.txt"</span>}<span class="t4">"</span>;
+    <span class="t1">let</span> v := mut (wordpiece.<span class="t1">new</span> ());
+    <span class="t1">match</span> wordpiece.load (<span class="t2">ref</span> path) v <span class="t1">with</span>
+      | ok _ -&gt; run v
+      | err _ -&gt; println <span class="t4">"cannot read vocab.txt"</span>;
+    success
+  )
+</code></pre>
+<!-- /code -->
+<details class="lib"><summary>lib/bert/bert.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.bert.bert: BERT の順伝播(推論専用)。重みは safetensors から読む。</span>
+<span class="t5">//</span>
+<span class="t5">// 行列積は env.deps.nlp.ml.la を使い、途中の値は呼び出し側の vec `work` に順に積んでいく。</span>
+<span class="t5">// 1 文ずつ処理するのでパディングはない。GELU は BERT 本来の誤差関数版、LayerNorm の</span>
+<span class="t5">// epsilon は 1e-12。</span>
+<span class="t1">let</span> env.core.(
+  array.(<span class="t2">vec</span>),
+  bool.(<span class="t2">bool</span>, <span class="t3">false</span>, <span class="t3">true</span>),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, <span class="t2">ref</span>),
+  num.(<span class="t2">f32</span>, <span class="t2">u32</span>),
+  option.(none, <span class="t2">option</span>, some),
+  result.(err, ok, <span class="t2">result</span>),
+  text.(<span class="t2">str</span>, <span class="t2">string</span>),
+)
+<span class="t1">let</span> env.deps.nlp.ml.fmath
+<span class="t1">let</span> env.deps.nlp.ml.la
+<span class="t1">let</span> env.deps.nlp.ml.safetensors
+<span class="t1">let</span> env.std.(host.(io_error), <span class="t2">vec</span>)
+
+<span class="t1">let</span> r := arena <span class="t3">4000000000</span>
+
+<span class="t5">// 層の重みは層ごとに 1 本の vec にする(順番は load_layer の want の順)。</span>
+<span class="t1">let</span> {pub} model := (
+  h      : <span class="t2">u32</span>,            <span class="t5">// 隠れ層の幅</span>
+  heads  : <span class="t2">u32</span>,
+  layers : <span class="t2">u32</span>,
+  inter  : <span class="t2">u32</span>,            <span class="t5">// FFN の中間の幅</span>
+  size   : <span class="t2">u32</span>,            <span class="t5">// 語彙数</span>
+  words  : <span class="t2">vec</span> <span class="t2">f32</span>,        <span class="t5">// 単語埋め込み [size x h]</span>
+  embed  : <span class="t2">vec</span> <span class="t2">f32</span>,        <span class="t5">// 位置 [512 x h]、segment [2 x h]、LayerNorm の gain と bias</span>
+  blocks : <span class="t2">vec</span> (<span class="t2">vec</span> <span class="t2">f32</span>),
+  mlm    : <span class="t2">vec</span> <span class="t2">f32</span>,        <span class="t5">// MLM ヘッド: dense [h x h]、bias、LayerNorm、出力の bias</span>
+)
+
+<span class="t1">let</span> {pub} <span class="t1">new</span> : () -&gt; model / alloc, fail oom :=
+  | () -&gt; model (h := <span class="t3">0</span>, heads := <span class="t3">0</span>, layers := <span class="t3">0</span>, inter := <span class="t3">0</span>, size := <span class="t3">0</span>, words := vec.empty_in r (),
+      embed := vec.empty_in r (), blocks := vec.empty_in r (), mlm := vec.empty_in r ())
+
+<span class="t5">// ---- 読み込み ----</span>
+
+<span class="t5">// 重みを読み込む。成功すれば true。</span>
+<span class="t1">let</span> {pub} load : <span class="t2">ref</span> <span class="t2">string</span> -&gt; mut model -&gt; <span class="t2">bool</span> / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | path m -&gt; (
+    <span class="t1">let</span> st := mut (safetensors.<span class="t1">new</span> ());
+    <span class="t1">match</span> safetensors.header path st <span class="t1">with</span>
+      | err _ -&gt; <span class="t3">false</span>
+      | ok _ -&gt; (
+        shapes st m;
+        load_words path st m;
+        load_embed path st m;
+        load_blocks <span class="t3">0</span> path st m;
+        load_mlm path st m;
+        <span class="t3">true</span>
+      )
+  )
+
+<span class="t1">let</span> rows_named : <span class="t2">str</span> -&gt; <span class="t2">ref</span> safetensors.archive -&gt; <span class="t2">u32</span> / diverge :=
+  | name st -&gt; <span class="t1">match</span> safetensors.find name st <span class="t1">with</span>
+    | some i -&gt; safetensors.rows_of i st
+    | none -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> cols_named : <span class="t2">str</span> -&gt; <span class="t2">ref</span> safetensors.archive -&gt; <span class="t2">u32</span> / diverge :=
+  | name st -&gt; <span class="t1">match</span> safetensors.find name st <span class="t1">with</span>
+    | some i -&gt; safetensors.cols_of i st
+    | none -&gt; <span class="t3">0</span>
+
+<span class="t5">// テンソルの形から構成を決める。ヘッドの幅は BERT では常に 64。</span>
+<span class="t1">let</span> shapes : mut safetensors.archive -&gt; mut model -&gt; () / alloc, fail oom, state, diverge :=
+  | st m -&gt; (
+    m.h := cols_named <span class="t4">"bert.embeddings.position_embeddings.weight"</span> st;
+    m.size := rows_named <span class="t4">"bert.embeddings.word_embeddings.weight"</span> st;
+    m.inter := rows_named <span class="t4">"bert.encoder.layer.0.intermediate.dense.weight"</span> st;
+    m.heads := m.h &gt;&gt; <span class="t3">6</span>;
+    m.layers := count_layers <span class="t3">0</span> st;
+    ()
+  )
+
+<span class="t1">let</span> count_layers : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> safetensors.archive -&gt; <span class="t2">u32</span> / alloc, fail oom, diverge :=
+  | i st -&gt; (
+    <span class="t1">let</span> name := <span class="t4">"bert.encoder.layer.</span>${i}<span class="t4">.attention.self.query.weight"</span>;
+    <span class="t1">match</span> safetensors.find (string.view name) st <span class="t1">with</span>
+      | some _ -&gt; count_layers (i + <span class="t3">1</span>) st
+      | none -&gt; i
+  )
+
+<span class="t5">// `name` の重みを out の末尾に確保する。linear の重みは転置して [入力 x 出力] にする。</span>
+<span class="t1">let</span> want : <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; mut safetensors.archive -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | prefix name st out -&gt; (
+    <span class="t1">let</span> full := <span class="t4">"</span>${prefix}${name}<span class="t4">"</span>;
+    <span class="t1">let</span> _ := safetensors.want (string.view full) st out;
+    ()
+  )
+
+<span class="t1">let</span> want_t : <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; mut safetensors.archive -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | prefix name st out -&gt; (
+    <span class="t1">let</span> full := <span class="t4">"</span>${prefix}${name}<span class="t4">"</span>;
+    <span class="t1">let</span> _ := safetensors.want_t (string.view full) st out;
+    ()
+  )
+
+<span class="t5">// LayerNorm は、ファイルによって weight/bias か gamma/beta という名前になる。</span>
+<span class="t1">let</span> want_norm : <span class="t2">str</span> -&gt; mut safetensors.archive -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | prefix st out -&gt; (
+    <span class="t1">let</span> name := <span class="t4">"</span>${prefix}<span class="t4">LayerNorm.weight"</span>;
+    <span class="t1">match</span> safetensors.find (string.view name) st <span class="t1">with</span>
+      | some _ -&gt; (
+        want prefix <span class="t4">"LayerNorm.weight"</span> st out;
+        want prefix <span class="t4">"LayerNorm.bias"</span> st out
+      )
+      | none -&gt; (
+        want prefix <span class="t4">"LayerNorm.gamma"</span> st out;
+        want prefix <span class="t4">"LayerNorm.beta"</span> st out
+      )
+  )
+
+<span class="t1">let</span> want_linear : <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; mut safetensors.archive -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | prefix layer st out -&gt; (
+    <span class="t1">let</span> full := <span class="t4">"</span>${prefix}${layer}<span class="t4">"</span>;
+    want_t (string.view full) <span class="t4">".weight"</span> st out;
+    want (string.view full) <span class="t4">".bias"</span> st out
+  )
+
+<span class="t1">let</span> read : <span class="t2">ref</span> <span class="t2">string</span> -&gt; mut safetensors.archive -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | path st out -&gt; (
+    <span class="t1">match</span> safetensors.fill path st out <span class="t1">with</span>
+      | ok _ -&gt; ()
+      | err _ -&gt; ();
+    safetensors.clear st
+  )
+
+<span class="t1">let</span> load_words : <span class="t2">ref</span> <span class="t2">string</span> -&gt; mut safetensors.archive -&gt; mut model -&gt; () / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | path st m -&gt; (
+    want <span class="t4">"bert.embeddings."</span> <span class="t4">"word_embeddings.weight"</span> st m.words;
+    read path st m.words
+  )
+
+<span class="t1">let</span> load_embed : <span class="t2">ref</span> <span class="t2">string</span> -&gt; mut safetensors.archive -&gt; mut model -&gt; () / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | path st m -&gt; (
+    want <span class="t4">"bert.embeddings."</span> <span class="t4">"position_embeddings.weight"</span> st m.embed;
+    want <span class="t4">"bert.embeddings."</span> <span class="t4">"token_type_embeddings.weight"</span> st m.embed;
+    want_norm <span class="t4">"bert.embeddings."</span> st m.embed;
+    read path st m.embed
+  )
+
+<span class="t1">let</span> want_layer : <span class="t2">u32</span> -&gt; mut safetensors.archive -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | i st out -&gt; (
+    <span class="t1">let</span> prefix := <span class="t4">"bert.encoder.layer.</span>${i}<span class="t4">."</span>;
+    <span class="t1">let</span> p := string.view prefix;
+    want_linear p <span class="t4">"attention.self.query"</span> st out;
+    want_linear p <span class="t4">"attention.self.key"</span> st out;
+    want_linear p <span class="t4">"attention.self.value"</span> st out;
+    want_linear p <span class="t4">"attention.output.dense"</span> st out;
+    <span class="t1">let</span> attention := <span class="t4">"</span>${prefix}<span class="t4">attention.output."</span>;
+    want_norm (string.view attention) st out;
+    want_linear p <span class="t4">"intermediate.dense"</span> st out;
+    want_linear p <span class="t4">"output.dense"</span> st out;
+    <span class="t1">let</span> output := <span class="t4">"</span>${prefix}<span class="t4">output."</span>;
+    want_norm (string.view output) st out
+  )
+
+<span class="t1">let</span> load_blocks : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> <span class="t2">string</span> -&gt; mut safetensors.archive -&gt; mut model -&gt; () / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | i path st m <span class="t1">when</span> i &lt; m.layers -&gt; (
+    <span class="t1">let</span> block := mut (vec.empty_in r ());
+    want_layer i st block;
+    read path st block;
+    <span class="t1">let</span> _ := vec.push block m.blocks;
+    load_blocks (i + <span class="t3">1</span>) path st m
+  )
+  | _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> load_mlm : <span class="t2">ref</span> <span class="t2">string</span> -&gt; mut safetensors.archive -&gt; mut model -&gt; () / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | path st m -&gt; (
+    want_linear <span class="t4">"cls.predictions."</span> <span class="t4">"transform.dense"</span> st m.mlm;
+    want_norm <span class="t4">"cls.predictions.transform."</span> st m.mlm;
+    want <span class="t4">"cls.predictions."</span> <span class="t4">"bias"</span> st m.mlm;
+    read path st m.mlm
+  )
+
+<span class="t5">// ---- 演算 ----</span>
+
+<span class="t5">// work の末尾に [m x n] の 0 を足して、その位置を返す。</span>
+<span class="t1">let</span> zeros : <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">u32</span> / alloc, fail oom, state, diverge :=
+  | n work -&gt; (
+    <span class="t1">let</span> at := vec.len work;
+    la.push_n n (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span>) work;
+    at
+  )
+
+<span class="t5">// work[x..] の [m x k] と w[wo..] の [k x n] の積に w[bo..] のバイアスを足す。</span>
+<span class="t1">let</span> linear : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">u32</span> / alloc, fail oom, fail bounds, state, diverge :=
+  | x m k n wo bo w work -&gt; (
+    <span class="t1">let</span> out := zeros (m * n) work;
+    <span class="t1">let</span> d := la.mm (m := m, n := n, k := k, xo := x, xr := k, yo := wo, yk := n, co := out, cr := n);
+    la.gemm_x (<span class="t2">ref</span> d) w work;
+    add_bias m n bo out w work;
+    out
+  )
+
+<span class="t1">let</span> add_bias : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | m n bo at w work <span class="t1">when</span> <span class="t3">0</span> &lt; m -&gt; (
+    la.axpy n (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span>) bo w at work;
+    add_bias (m - <span class="t3">1</span>) n bo (at + n) w work
+  )
+  | _ _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> sum_of : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">f32</span> / fail bounds, diverge :=
+  | n at acc v <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; sum_of (n - <span class="t3">1</span>) (at + <span class="t3">1</span>) (acc + v[at]) v
+  | _ _ acc _ -&gt; acc
+
+<span class="t1">let</span> spread_of : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">f32</span> / fail bounds, diverge :=
+  | n at mean acc v <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    <span class="t1">let</span> d := v[at] - mean;
+    spread_of (n - <span class="t3">1</span>) (at + <span class="t3">1</span>) mean (acc + d * d) v
+  )
+  | _ _ _ acc _ -&gt; acc
+
+<span class="t5">// work[at..] の rows 行を層正規化する。gain は w[go..]、bias は w[bo..]。</span>
+<span class="t1">let</span> norm : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | rows n at go bo w work <span class="t1">when</span> <span class="t3">0</span> &lt; rows &amp;&amp; <span class="t3">0</span> &lt; n -&gt; (
+    <span class="t1">let</span> count := fmath.of_u32 n;
+    <span class="t1">let</span> mean := sum_of n at (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span>) work / count;
+    <span class="t1">let</span> inv := <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> / fmath.sqrt (spread_of n at mean (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span>) work / count + <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">000000000001</span>);
+    norm_row n at mean inv go bo w work;
+    norm (rows - <span class="t3">1</span>) n (at + n) go bo w work
+  )
+  | _ _ _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> norm_row : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | n at mean inv go bo w work <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    work[at] := (work[at] - mean) * inv * w[go] + w[bo];
+    norm_row (n - <span class="t3">1</span>) (at + <span class="t3">1</span>) mean inv (go + <span class="t3">1</span>) (bo + <span class="t3">1</span>) w work
+  )
+  | _ _ _ _ _ _ _ _ -&gt; ()
+
+<span class="t5">// 誤差関数の近似 (Abramowitz-Stegun 7.1.26、誤差 1.5e-7)。</span>
+<span class="t1">let</span> erf : <span class="t2">f32</span> -&gt; <span class="t2">f32</span> :=
+  | x <span class="t1">when</span> x &lt; <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> -&gt; <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> - erf_pos (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> - x)
+  | x -&gt; erf_pos x
+
+<span class="t1">let</span> erf_pos : <span class="t2">f32</span> -&gt; <span class="t2">f32</span> :=
+  | x -&gt; (
+    <span class="t1">let</span> t := <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> / (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> + <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">3275911</span> * x);
+    <span class="t1">let</span> p := t * (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">254829592</span> + t * (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> - <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">284496736</span> + t * (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">421413741</span> + t * (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> - <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">453152027</span> + t * <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">061405429</span>))));
+    <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> - p * fmath.exp (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> - x * x)
+  )
+
+<span class="t1">let</span> gelu_all : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | n at work <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    <span class="t1">let</span> x := work[at];
+    work[at] := <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">5</span> * x * (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> + erf (x * <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">7071067811865476</span>));
+    gelu_all (n - <span class="t3">1</span>) (at + <span class="t3">1</span>) work
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t5">// ---- アテンション ----</span>
+
+<span class="t5">// 1 行のスコアを scale 倍して softmax にする。</span>
+<span class="t1">let</span> soften : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | n at scale work -&gt; (
+    scaled n at scale work;
+    normalize n at work
+  )
+
+<span class="t1">let</span> scaled : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | n at f work <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    work[at] := work[at] * f;
+    scaled (n - <span class="t3">1</span>) (at + <span class="t3">1</span>) f work
+  )
+  | _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> largest : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">f32</span> / fail bounds, diverge :=
+  | n at top v <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    <span class="t1">let</span> x := v[at];
+    <span class="t1">match</span> top &lt; x <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; largest (n - <span class="t3">1</span>) (at + <span class="t3">1</span>) x v
+      | <span class="t3">false</span> -&gt; largest (n - <span class="t3">1</span>) (at + <span class="t3">1</span>) top v
+  )
+  | _ _ top _ -&gt; top
+
+<span class="t5">// work[at..at+n] を softmax にする。</span>
+<span class="t1">let</span> {pub} normalize : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | n at work <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    <span class="t1">let</span> top := largest (n - <span class="t3">1</span>) (at + <span class="t3">1</span>) work[at] work;
+    <span class="t1">let</span> z := exps n at top (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span>) work;
+    scaled n at (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> / z) work
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t1">let</span> exps : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">f32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">f32</span> / fail bounds, state, diverge :=
+  | n at top acc work <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    <span class="t1">let</span> e := fmath.exp (work[at] - top);
+    work[at] := e;
+    exps (n - <span class="t3">1</span>) (at + <span class="t3">1</span>) top (acc + e) work
+  )
+  | _ _ _ acc _ -&gt; acc
+
+<span class="t1">let</span> soft_rows : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | rows len at f work <span class="t1">when</span> <span class="t3">0</span> &lt; rows -&gt; (
+    soften len at f work;
+    soft_rows (rows - <span class="t3">1</span>) len (at + len) f work
+  )
+  | _ _ _ _ _ -&gt; ()
+
+<span class="t5">// ヘッド i 以降の文脈ベクトルを ctx に足し込む。kt は転置したキー [h x t]。</span>
+<span class="t1">let</span> heads_from : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | i heads t h q kt v ctx work <span class="t1">when</span> i &lt; heads &amp;&amp; <span class="t3">0</span> &lt; heads -&gt; (
+    one_head (i * <span class="t3">64</span>) t h q kt v ctx work;
+    heads_from (i + <span class="t3">1</span>) heads t h q kt v ctx work
+  )
+  | _ _ _ _ _ _ _ _ _ -&gt; ()
+
+<span class="t5">// 列 col から 64 列ぶんが 1 ヘッド。S = softmax(Q K^T / 8)、ctx = S V。</span>
+<span class="t1">let</span> one_head : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | col t h q kt v ctx work -&gt; (
+    <span class="t1">let</span> s := zeros (t * t) work;
+    <span class="t1">let</span> scores := la.mm (m := t, n := t, k := <span class="t3">64</span>, xo := q + col, xr := h, yo := kt + col * t, yk := t, co := s, cr := t);
+    la.gemm_in (<span class="t2">ref</span> scores) work;
+    soft_rows t t s (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">125</span>) work;
+    <span class="t1">let</span> out := la.mm (m := t, n := <span class="t3">64</span>, k := t, xo := s, xr := t, yo := v + col, yk := h, co := ctx + col, cr := h);
+    la.gemm_in (<span class="t2">ref</span> out) work
+  )
+
+<span class="t5">// ---- 順伝播 ----</span>
+
+<span class="t5">// 単語 ids[i] の行に位置 i と segment 0 の埋め込みを足して積む。</span>
+<span class="t1">let</span> embed_from : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">ref</span> model -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | i ids m work <span class="t1">when</span> i &lt; vec.len ids -&gt; (
+    <span class="t1">let</span> at := zeros m.h work;
+    la.axpy m.h (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span>) (ids[i] * m.h) m.words at work;
+    la.axpy m.h (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span>) (i * m.h) m.embed at work;
+    la.axpy m.h (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span>) (<span class="t3">512</span> * m.h) m.embed at work;
+    embed_from (i + <span class="t3">1</span>) ids m work
+  )
+  | _ _ _ _ -&gt; ()
+
+<span class="t5">// 1 層ぶん。x は入力 [t x h] の位置で、出力の位置を返す。</span>
+<span class="t1">let</span> layer : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">ref</span> model -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">u32</span> / alloc, fail oom, fail bounds, state, diverge :=
+  | x t w m work -&gt; (
+    <span class="t1">let</span> y := attend x t w m work;
+    feed y t w m work
+  )
+
+<span class="t1">let</span> attend : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">ref</span> model -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">u32</span> / alloc, fail oom, fail bounds, state, diverge :=
+  | x t w m work -&gt; (
+    <span class="t1">let</span> h := m.h;
+    <span class="t1">let</span> a := h * h + h;                       <span class="t5">// linear 1 個ぶんの重みの数</span>
+    <span class="t1">let</span> q := linear x t h h <span class="t3">0</span> (h * h) w work;
+    <span class="t1">let</span> k := linear x t h h a (a + h * h) w work;
+    <span class="t1">let</span> v := linear x t h h (a + a) (a + a + h * h) w work;
+    <span class="t1">let</span> kt := la.transpose_in t h k work;
+    <span class="t1">let</span> ctx := zeros (t * h) work;
+    heads_from <span class="t3">0</span> m.heads t h q kt v ctx work;
+    <span class="t1">let</span> o := linear ctx t h h (<span class="t3">3</span> * a) (<span class="t3">3</span> * a + h * h) w work;
+    la.axpy_in (t * h) (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span>) x o work;
+    norm t h o (<span class="t3">4</span> * a) (<span class="t3">4</span> * a + h) w work;
+    o
+  )
+
+<span class="t1">let</span> feed : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">ref</span> model -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">u32</span> / alloc, fail oom, fail bounds, state, diverge :=
+  | x t w m work -&gt; (
+    <span class="t1">let</span> h := m.h;
+    <span class="t1">let</span> n := m.inter;
+    <span class="t1">let</span> wi := <span class="t3">4</span> * (h * h + h) + <span class="t3">2</span> * h;
+    <span class="t1">let</span> mid := linear x t h n wi (wi + h * n) w work;
+    gelu_all (t * n) mid work;
+    <span class="t1">let</span> wf := wi + h * n + n;
+    <span class="t1">let</span> y := linear mid t n h wf (wf + n * h) w work;
+    la.axpy_in (t * h) (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span>) x y work;
+    <span class="t1">let</span> g := wf + n * h + h;
+    norm t h y g (g + h) w work;
+    y
+  )
+
+<span class="t1">let</span> layers_from : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> model -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">u32</span> / alloc, fail oom, fail bounds, state, diverge :=
+  | i x t m work <span class="t1">when</span> i &lt; vec.len m.blocks -&gt; (
+    <span class="t1">let</span> y := layer x t m.blocks[i] m work;
+    layers_from (i + <span class="t3">1</span>) y t m work
+  )
+  | _ x _ _ _ -&gt; x
+
+<span class="t5">// ids([CLS] と [SEP] を含む)の最終層の出力 [t x h] を計算し、work 内の位置を返す。</span>
+<span class="t1">let</span> {pub} forward : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">ref</span> model -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">u32</span> / alloc, fail oom, fail bounds, state, diverge :=
+  | ids m work -&gt; (
+    vec.truncate <span class="t3">0</span> work;
+    embed_from <span class="t3">0</span> ids m work;
+    <span class="t1">let</span> t := vec.len ids;
+    <span class="t1">let</span> pos := <span class="t3">514</span> * m.h;
+    norm t m.h <span class="t3">0</span> pos (pos + m.h) m.embed work;
+    layers_from <span class="t3">0</span> <span class="t3">0</span> t m work
+  )
+
+<span class="t5">// ---- マスク単語予測 ----</span>
+
+<span class="t5">// 位置 row(work 内)の語彙全体のスコアを積み、その位置を返す。</span>
+<span class="t1">let</span> {pub} mlm_logits : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> model -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">u32</span> / alloc, fail oom, fail bounds, state, diverge :=
+  | row m work -&gt; (
+    <span class="t1">let</span> h := m.h;
+    <span class="t1">let</span> y := linear row <span class="t3">1</span> h h <span class="t3">0</span> (h * h) m.mlm work;
+    gelu_all h y work;
+    norm <span class="t3">1</span> h y (h * h + h) (h * h + h + h) m.mlm work;
+    <span class="t1">let</span> out := vec.len work;
+    decode <span class="t3">0</span> y (h * h + h + h + h) m work;
+    out
+  )
+
+<span class="t5">// 出力層の重みは単語埋め込みと共有している。</span>
+<span class="t1">let</span> decode : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> model -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | i y bias m work <span class="t1">when</span> i &lt; m.size -&gt; (
+    <span class="t1">let</span> score := la.dot m.h (i * m.h) m.words y work (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span>) + m.mlm[bias + i];
+    <span class="t1">let</span> _ := vec.push score work;
+    decode (i + <span class="t3">1</span>) y bias m work
+  )
+  | _ _ _ _ _ -&gt; ()</code></pre></details>
+<details class="lib"><summary>lib/bert/wordpiece.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.bert.wordpiece: BERT (uncased) のトークナイザ。基本分割(小文字化、アクセント除去、</span>
+<span class="t5">// 記号と漢字の切り出し)のあと、語彙への最長一致で WordPiece に分ける。</span>
+<span class="t5">// 対応する文字は ASCII と Latin-1、一般的な句読点と CJK。</span>
+<span class="t1">let</span> env.core.(
+  array.(<span class="t2">vec</span>),
+  effect.(diverge, fail, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, <span class="t2">ref</span>),
+  num.(<span class="t2">u32</span>),
+  option.(none, some),
+  result.(err, ok, <span class="t2">result</span>),
+  text.(<span class="t2">str</span>, <span class="t2">string</span>),
+)
+<span class="t1">let</span> env.deps.nlp.util.keys
+<span class="t1">let</span> env.std.(fs, hash_map, hash_map.(hash_map), host.(io_error), text, text.builder, text.builder.(builder), text.utf8, <span class="t2">vec</span>)
+
+<span class="t1">let</span> r := arena <span class="t3">100000000</span>
+
+<span class="t5">// words[id] がトークン、ids はその逆引き。</span>
+<span class="t1">let</span> {pub} vocab := (
+  ids : hash_map <span class="t2">string</span> <span class="t2">u32</span>,
+  words : <span class="t2">vec</span> <span class="t2">string</span>,
+)
+
+<span class="t1">let</span> {pub} <span class="t1">new</span> : () -&gt; vocab / alloc, fail oom :=
+  | () -&gt; vocab (ids := hash_map.empty_in r, words := vec.empty_in r ())
+
+<span class="t5">// vocab.txt を読む(i 行目が ID i)。語彙数を返す。</span>
+<span class="t1">let</span> {pub} load : <span class="t2">ref</span> <span class="t2">string</span> -&gt; mut vocab -&gt; <span class="t2">result</span> <span class="t2">u32</span> io_error / alloc, fail oom, fs.read, state, diverge :=
+  | path v -&gt; <span class="t1">match</span> fs.read_to_string path <span class="t1">with</span>
+    | err e -&gt; err e
+    | ok content -&gt; (
+      <span class="t1">let</span> _ := text.lines (add_line v) () (string.view content);
+      ok (vec.len v.words)
+    )
+
+<span class="t1">let</span> keep_id : mut <span class="t2">u32</span> -&gt; () / state :=
+  | n -&gt; ()
+
+<span class="t1">let</span> add_line : mut vocab -&gt; () -&gt; <span class="t2">str</span> -&gt; () / alloc, fail oom, state, diverge :=
+  | v () line -&gt; (
+    <span class="t1">let</span> id := vec.len v.words;
+    <span class="t1">let</span> _ := vec.push <span class="t4">"</span>${line}<span class="t4">"</span> v.words;
+    hash_map.update keys.hash_of keys.same keep_id id <span class="t4">"</span>${line}<span class="t4">"</span> v.ids;
+    ()
+  )
+
+<span class="t5">// トークンの ID。なければ既定値。</span>
+<span class="t1">let</span> {pub} id_of : <span class="t2">str</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> vocab -&gt; <span class="t2">u32</span> / alloc, fail oom, diverge :=
+  | word other v -&gt; (
+    <span class="t1">let</span> key := <span class="t4">"</span>${word}<span class="t4">"</span>;
+    <span class="t1">match</span> hash_map.get keys.hash_of keys.same key v.ids <span class="t1">with</span>
+      | some n -&gt; n + <span class="t3">0</span>
+      | none -&gt; other
+  )
+
+<span class="t1">let</span> {pub} word : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> vocab -&gt; <span class="t2">string</span> / alloc, fail oom :=
+  | i v <span class="t1">when</span> i &lt; vec.len v.words -&gt; <span class="t4">"</span>${v.words[i]}<span class="t4">"</span>
+  | _ _ -&gt; <span class="t4">"[UNK]"</span>
+
+<span class="t5">// ---- 基本分割 ----</span>
+
+<span class="t5">// 文字の種類。0 = 捨てる、1 = 空白、2 = 単独のトークンにする(記号・漢字)、3 = 普通の文字。</span>
+<span class="t1">let</span> class_of : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | c <span class="t1">when</span> (c = <span class="t3">9</span>) || (c = <span class="t3">10</span>) || (c = <span class="t3">13</span>) || (c = <span class="t3">32</span>) || (c = <span class="t3">160</span>) || (c = <span class="t3">12288</span>) -&gt; <span class="t3">1</span>
+  | c <span class="t1">when</span> <span class="t3">8192</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">8202</span> -&gt; <span class="t3">1</span>
+  | c <span class="t1">when</span> c &lt; <span class="t3">32</span> || (c = <span class="t3">127</span>) || (c = <span class="t3">8203</span>) || (c = <span class="t3">65279</span>) || (c = <span class="t3">65533</span>) -&gt; <span class="t3">0</span>
+  | c <span class="t1">when</span> <span class="t3">33</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">47</span> -&gt; <span class="t3">2</span>
+  | c <span class="t1">when</span> <span class="t3">58</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">64</span> -&gt; <span class="t3">2</span>
+  | c <span class="t1">when</span> <span class="t3">91</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">96</span> -&gt; <span class="t3">2</span>
+  | c <span class="t1">when</span> <span class="t3">123</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">126</span> -&gt; <span class="t3">2</span>
+  | c <span class="t1">when</span> (c = <span class="t3">161</span>) || (c = <span class="t3">167</span>) || (c = <span class="t3">171</span>) || (c = <span class="t3">182</span>) || (c = <span class="t3">183</span>) || (c = <span class="t3">187</span>) || (c = <span class="t3">191</span>) -&gt; <span class="t3">2</span>
+  | c <span class="t1">when</span> <span class="t3">8208</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">8231</span> -&gt; <span class="t3">2</span>
+  | c <span class="t1">when</span> <span class="t3">8240</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">8286</span> -&gt; <span class="t3">2</span>
+  | c <span class="t1">when</span> <span class="t3">12289</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">12351</span> -&gt; <span class="t3">2</span>
+  | c <span class="t1">when</span> <span class="t3">13312</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">19903</span> -&gt; <span class="t3">2</span>
+  | c <span class="t1">when</span> <span class="t3">19968</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">40959</span> -&gt; <span class="t3">2</span>
+  | c <span class="t1">when</span> <span class="t3">63744</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">64255</span> -&gt; <span class="t3">2</span>
+  | c <span class="t1">when</span> <span class="t3">65281</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">65295</span> -&gt; <span class="t3">2</span>
+  | c <span class="t1">when</span> <span class="t3">131072</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">195103</span> -&gt; <span class="t3">2</span>
+  | _ -&gt; <span class="t3">3</span>
+
+<span class="t5">// 小文字にしてからアクセントを落とす。</span>
+<span class="t1">let</span> folded : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | c <span class="t1">when</span> <span class="t3">65</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">90</span> -&gt; c + <span class="t3">32</span>
+  | c <span class="t1">when</span> <span class="t3">192</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">222</span> &amp;&amp; (c &lt; <span class="t3">215</span> || <span class="t3">215</span> &lt; c) -&gt; bare (c + <span class="t3">32</span>)
+  | c -&gt; bare c
+
+<span class="t1">let</span> bare : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | c <span class="t1">when</span> <span class="t3">224</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">229</span> -&gt; <span class="t3">97</span>
+  | c <span class="t1">when</span> (c = <span class="t3">231</span>) -&gt; <span class="t3">99</span>
+  | c <span class="t1">when</span> <span class="t3">232</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">235</span> -&gt; <span class="t3">101</span>
+  | c <span class="t1">when</span> <span class="t3">236</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">239</span> -&gt; <span class="t3">105</span>
+  | c <span class="t1">when</span> (c = <span class="t3">241</span>) -&gt; <span class="t3">110</span>
+  | c <span class="t1">when</span> <span class="t3">242</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">246</span> -&gt; <span class="t3">111</span>
+  | c <span class="t1">when</span> <span class="t3">249</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">252</span> -&gt; <span class="t3">117</span>
+  | c <span class="t1">when</span> (c = <span class="t3">253</span>) || (c = <span class="t3">255</span>) -&gt; <span class="t3">121</span>
+  | c -&gt; c
+
+<span class="t1">let</span> normalize : mut builder -&gt; () -&gt; <span class="t2">u32</span> -&gt; () / alloc, fail oom, state, diverge :=
+  | out () c -&gt; <span class="t1">match</span> class_of c <span class="t1">with</span>
+    | <span class="t3">0</span> -&gt; ()
+    | <span class="t3">1</span> -&gt; builder.add_char <span class="t3">32</span> out
+    | <span class="t3">2</span> -&gt; (
+      builder.add_char <span class="t3">32</span> out;
+      builder.add_char c out;
+      builder.add_char <span class="t3">32</span> out
+    )
+    | _ -&gt; builder.add_char (folded c) out
+
+<span class="t5">// ---- WordPiece ----</span>
+
+<span class="t5">// 文を WordPiece の ID 列にして out に追加する([CLS] などは付けない)。</span>
+<span class="t1">let</span> {pub} encode : <span class="t2">str</span> -&gt; <span class="t2">ref</span> vocab -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | line v out -&gt; (
+    <span class="t1">let</span> flat := mut (builder.empty_in r);
+    utf8.fold (normalize flat) () line;
+    <span class="t1">let</span> normal := builder.text flat;
+    <span class="t1">let</span> _ := text.words (piece_up v out) () (string.view normal);
+    ()
+  )
+
+<span class="t5">// [CLS] 文 [SEP] の ID 列を追加する。</span>
+<span class="t1">let</span> {pub} encode_sentence : <span class="t2">str</span> -&gt; <span class="t2">ref</span> vocab -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | line v out -&gt; (
+    <span class="t1">let</span> _ := vec.push <span class="t3">101</span> out;
+    encode line v out;
+    <span class="t1">let</span> _ := vec.push <span class="t3">102</span> out;
+    ()
+  )
+
+<span class="t5">// "[MASK]" を含む文を [CLS] ... [SEP] の ID 列にする。[MASK] (ID 103) は分割しない。</span>
+<span class="t1">let</span> {pub} encode_masked : <span class="t2">str</span> -&gt; <span class="t2">ref</span> vocab -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | line v out -&gt; (
+    <span class="t1">let</span> _ := vec.push <span class="t3">101</span> out;
+    encode_parts line v out;
+    <span class="t1">let</span> _ := vec.push <span class="t3">102</span> out;
+    ()
+  )
+
+<span class="t1">let</span> encode_parts : <span class="t2">str</span> -&gt; <span class="t2">ref</span> vocab -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | line v out -&gt; <span class="t1">match</span> text.cut <span class="t4">"[MASK]"</span> line <span class="t1">with</span>
+    | none -&gt; encode line v out
+    | some (before, after) -&gt; (
+      encode before v out;
+      <span class="t1">let</span> _ := vec.push <span class="t3">103</span> out;
+      encode_parts after v out
+    )
+
+<span class="t1">let</span> piece_up : <span class="t2">ref</span> vocab -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () -&gt; <span class="t2">str</span> -&gt; () / alloc, fail oom, state, diverge :=
+  | v out () w <span class="t1">when</span> <span class="t3">100</span> &lt; utf8.count w -&gt; (<span class="t1">let</span> _ := vec.push <span class="t3">100</span> out; ())
+  | v out () w -&gt; (
+    <span class="t1">let</span> from := vec.len out;
+    <span class="t1">match</span> greedy <span class="t3">0</span> w v out <span class="t1">with</span>
+      | <span class="t3">1</span> -&gt; ()
+      | _ -&gt; (
+        vec.truncate from out;
+        <span class="t1">let</span> _ := vec.push <span class="t3">100</span> out;
+        ()
+      )
+  )
+
+<span class="t5">// 語の残りを最長一致で切り出す。cont は 2 文字目以降のピース(## を付ける)。失敗なら 0。</span>
+<span class="t1">let</span> greedy : <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">ref</span> vocab -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">u32</span> / alloc, fail oom, state, diverge :=
+  | cont rest v out <span class="t1">when</span> str.len rest = <span class="t3">0</span> -&gt; <span class="t3">1</span>
+  | cont rest v out -&gt; longest (utf8.count rest) cont rest v out
+
+<span class="t1">let</span> longest : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">ref</span> vocab -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">u32</span> / alloc, fail oom, state, diverge :=
+  | n cont rest v out <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    <span class="t1">match</span> utf8.cut n rest <span class="t1">with</span>
+      | (head, tail) -&gt; (
+        <span class="t1">let</span> id := lookup cont head v;
+        <span class="t1">match</span> id <span class="t1">with</span>
+          | <span class="t3">4294967295</span> -&gt; longest (n - <span class="t3">1</span>) cont rest v out
+          | _ -&gt; (
+            <span class="t1">let</span> _ := vec.push id out;
+            greedy <span class="t3">1</span> tail v out
+          )
+      )
+  )
+  | _ _ _ _ _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> lookup : <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">ref</span> vocab -&gt; <span class="t2">u32</span> / alloc, fail oom, diverge :=
+  | <span class="t3">0</span> head v -&gt; id_of head <span class="t3">4294967295</span> v
+  | _ head v -&gt; (
+    <span class="t1">let</span> joined := <span class="t4">"##</span>${head}<span class="t4">"</span>;
+    id_of (string.view joined) <span class="t3">4294967295</span> v
+  )</code></pre></details>
+<details class="lib"><summary>lib/embed/cosine.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.embed.cosine: 1 本の vec に並べた文ベクトルの、全組み合わせのコサイン類似度を表示する。</span>
+<span class="t1">let</span> env.core.(
+  array.(<span class="t2">vec</span>),
+  effect.(diverge, fail, log),
+  failure.(bounds, oom),
+  mem.(alloc, <span class="t2">ref</span>),
+  num.(<span class="t2">f32</span>, <span class="t2">u32</span>),
+)
+<span class="t1">let</span> env.deps.nlp.ml.fmath
+<span class="t1">let</span> env.deps.nlp.ml.la
+<span class="t1">let</span> env.std.(io.(println), <span class="t2">vec</span>)
+
+<span class="t5">// 幅 h のベクトル i と j のコサイン類似度。</span>
+<span class="t1">let</span> {pub} between : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">f32</span> / fail bounds, diverge :=
+  | h i j v -&gt; (
+    <span class="t1">let</span> xy := la.dot h (i * h) v (j * h) v (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span>);
+    <span class="t1">let</span> xx := la.dot h (i * h) v (i * h) v (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span>);
+    <span class="t1">let</span> yy := la.dot h (j * h) v (j * h) v (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span>);
+    xy / (fmath.sqrt xx * fmath.sqrt yy)
+  )
+
+<span class="t5">// names の順に並んだベクトルの全ペア(i &lt; j)を表示する。</span>
+<span class="t1">let</span> {pub} pairs : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, fail bounds, log, diverge :=
+  | h count i v <span class="t1">when</span> i &lt; count -&gt; (
+    partners h count i (i + <span class="t3">1</span>) v;
+    pairs h count (i + <span class="t3">1</span>) v
+  )
+  | _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> partners : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, fail bounds, log, diverge :=
+  | h count i j v <span class="t1">when</span> j &lt; count -&gt; (
+    <span class="t1">let</span> score := fmath.shown4 (between h i j v);
+    <span class="t1">let</span> a := i + <span class="t3">1</span>;
+    <span class="t1">let</span> b := j + <span class="t3">1</span>;
+    println <span class="t4">"文</span>${a}<span class="t4"> - 文</span>${b}<span class="t4">: </span>${score}<span class="t4">"</span>;
+    partners h count i (j + <span class="t3">1</span>) v
+  )
+  | _ _ _ _ _ -&gt; ()</code></pre></details>
+<details class="lib"><summary>lib/ml/fmath.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.ml.fmath: f32 の exp、log、tanh など。env.std.math は f64 だけでソフトウェア実装</span>
+<span class="t5">// なので、数値のビット表現と短い多項式で計算する(誤差は 1e-6 程度)。</span>
+<span class="t1">let</span> env.core.(
+  arith.(bits, div, mod),
+  effect.(fail),
+  failure.(oom),
+  mem.(alloc),
+  num.(<span class="t2">f32</span>, <span class="t2">u32</span>),
+  text.(<span class="t2">str</span>, <span class="t2">string</span>),
+)
+
+<span class="t5">// e^x。x は -87..87 に切り詰める。</span>
+<span class="t1">let</span> {pub} exp : <span class="t2">f32</span> -&gt; <span class="t2">f32</span> :=
+  | x <span class="t1">when</span> x &lt; <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> - <span class="t2">f32</span> <span class="t3">87</span>.<span class="t3">0</span> -&gt; <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span>
+  | x <span class="t1">when</span> <span class="t2">f32</span> <span class="t3">87</span>.<span class="t3">0</span> &lt; x -&gt; exp_in (<span class="t2">f32</span> <span class="t3">87</span>.<span class="t3">0</span>)
+  | x -&gt; exp_in x
+
+<span class="t5">// 2^(x log2 e) を計算する。1.5 * 2^23 を足すと、最も近い整数が下位ビットに残る。</span>
+<span class="t1">let</span> exp_in : <span class="t2">f32</span> -&gt; <span class="t2">f32</span> :=
+  | x -&gt; (
+    <span class="t1">let</span> y := x * <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">4426950408889634</span>;
+    <span class="t1">let</span> t := y + <span class="t2">f32</span> <span class="t3">12582912</span>.<span class="t3">0</span>;
+    <span class="t1">let</span> r := y - (t - <span class="t2">f32</span> <span class="t3">12582912</span>.<span class="t3">0</span>);
+    <span class="t1">let</span> p := <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> + r * (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">69314718</span> + r * (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">24022651</span> + r * (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">055504109</span> + r * (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0096181291</span> + r * <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0013333558</span>))));
+    p * bits.<span class="t2">f32</span> ((bits.<span class="t2">u32</span> t &lt;&lt; <span class="t3">23</span>) + <span class="t3">1065353216</span>)
+  )
+
+<span class="t5">// 正の正規化数の自然対数(それ以外には大きな負の値を返す)。</span>
+<span class="t1">let</span> {pub} log : <span class="t2">f32</span> -&gt; <span class="t2">f32</span> :=
+  | x <span class="t1">when</span> x &lt;= <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> -&gt; <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> - <span class="t2">f32</span> <span class="t3">103</span>.<span class="t3">0</span>
+  | x -&gt; (
+    <span class="t1">let</span> w := bits.<span class="t2">u32</span> x;
+    <span class="t1">let</span> m := bits.<span class="t2">f32</span> ((w &amp; <span class="t3">8388607</span>) | <span class="t3">1065353216</span>);
+    <span class="t1">let</span> e := bits.<span class="t2">f32</span> ((w &gt;&gt; <span class="t3">23</span>) + <span class="t3">1262485504</span>) - <span class="t2">f32</span> <span class="t3">12583039</span>.<span class="t3">0</span>;
+    <span class="t1">let</span> s := (m - <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span>) / (m + <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span>);
+    <span class="t1">let</span> z := s * s;
+    <span class="t1">let</span> q := <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> + z * (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">33333333</span> + z * (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">2</span> + z * (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">14285714</span> + z * (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">11111111</span> + z * <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">090909091</span>))));
+    e * <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">69314718</span> + <span class="t2">f32</span> <span class="t3">2</span>.<span class="t3">0</span> * s * q
+  )
+
+<span class="t1">let</span> {pub} sigmoid : <span class="t2">f32</span> -&gt; <span class="t2">f32</span> :=
+  | x -&gt; <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> / (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> + exp (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> - x))
+
+<span class="t1">let</span> {pub} tanh : <span class="t2">f32</span> -&gt; <span class="t2">f32</span> :=
+  | x -&gt; <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> - <span class="t2">f32</span> <span class="t3">2</span>.<span class="t3">0</span> / (exp (x + x) + <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span>)
+
+<span class="t5">// ビット表現から作った初期値にニュートン法をかける平方根。x &lt;= 0 なら 0。</span>
+<span class="t1">let</span> {pub} sqrt : <span class="t2">f32</span> -&gt; <span class="t2">f32</span> :=
+  | x <span class="t1">when</span> x &lt;= <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> -&gt; <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span>
+  | x -&gt; (
+    <span class="t1">let</span> a := bits.<span class="t2">f32</span> ((bits.<span class="t2">u32</span> x &gt;&gt; <span class="t3">1</span>) + <span class="t3">532487669</span>);
+    <span class="t1">let</span> b := <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">5</span> * (a + x / a);
+    <span class="t1">let</span> c := <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">5</span> * (b + x / b);
+    <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">5</span> * (c + x / c)
+  )
+
+<span class="t5">// GELU の tanh 近似(GPT-2 が使う形)と、その導関数。</span>
+<span class="t1">let</span> {pub} gelu : <span class="t2">f32</span> -&gt; <span class="t2">f32</span> :=
+  | x -&gt; <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">5</span> * x * (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> + tanh (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">79788456</span> * (x + <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">044715</span> * x * x * x)))
+
+<span class="t1">let</span> {pub} gelu_slope : <span class="t2">f32</span> -&gt; <span class="t2">f32</span> :=
+  | x -&gt; (
+    <span class="t1">let</span> t := tanh (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">79788456</span> * (x + <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">044715</span> * x * x * x));
+    <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">5</span> * (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> + t) + <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">5</span> * x * (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> - t * t) * (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">79788456</span> * (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> + <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">134145</span> * x * x))
+  )
+
+<span class="t5">// 2^23 未満の整数を f32 にする。</span>
+<span class="t1">let</span> {pub} of_u32 : <span class="t2">u32</span> -&gt; <span class="t2">f32</span> :=
+  | n -&gt; bits.<span class="t2">f32</span> ((n &amp; <span class="t3">8388607</span>) + <span class="t3">1258291200</span>) - <span class="t2">f32</span> <span class="t3">8388608</span>.<span class="t3">0</span>
+
+<span class="t5">// x に最も近い整数(0 &lt;= x &lt; 8388607)。</span>
+<span class="t1">let</span> {pub} round_u32 : <span class="t2">f32</span> -&gt; <span class="t2">u32</span> :=
+  | x -&gt; bits.<span class="t2">u32</span> (x + <span class="t2">f32</span> <span class="t3">8388608</span>.<span class="t3">0</span>) &amp; <span class="t3">8388607</span>
+
+<span class="t5">// x を小数点以下 4 桁で表示する(|x| &lt; 800)。num.fixed のほうが高機能だが f64 の表示処理を</span>
+<span class="t5">// 引き込むため、大きなプログラムでは生成系の上限を超えることがある。</span>
+<span class="t1">let</span> {pub} shown4 : <span class="t2">f32</span> -&gt; <span class="t2">string</span> / alloc, fail oom :=
+  | x <span class="t1">when</span> x &lt; <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> -&gt; signed <span class="t4">"-"</span> (round_u32 (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> - x * <span class="t2">f32</span> <span class="t3">10000</span>.<span class="t3">0</span>))
+  | x -&gt; signed <span class="t4">""</span> (round_u32 (x * <span class="t2">f32</span> <span class="t3">10000</span>.<span class="t3">0</span>))
+
+<span class="t1">let</span> signed : <span class="t2">str</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">string</span> / alloc, fail oom :=
+  | sign n -&gt; (
+    <span class="t1">let</span> whole := div n <span class="t3">10000</span>;
+    <span class="t1">let</span> part := mod n <span class="t3">10000</span>;
+    <span class="t1">let</span> gap := zeros part;
+    <span class="t4">"</span>${sign}${whole}<span class="t4">.</span>${gap}${part}<span class="t4">"</span>
+  )
+
+<span class="t1">let</span> zeros : <span class="t2">u32</span> -&gt; <span class="t2">str</span> :=
+  | n <span class="t1">when</span> n &lt; <span class="t3">10</span> -&gt; <span class="t4">"000"</span>
+  | n <span class="t1">when</span> n &lt; <span class="t3">100</span> -&gt; <span class="t4">"00"</span>
+  | n <span class="t1">when</span> n &lt; <span class="t3">1000</span> -&gt; <span class="t4">"0"</span>
+  | _ -&gt; <span class="t4">""</span></code></pre></details>
+<details class="lib"><summary>lib/ml/la.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.ml.la: vec に行優先で置いた f32 の線形代数。データはオフセットで指定する。</span>
+<span class="t5">//</span>
+<span class="t5">// 行列積は 1 種類だけで、C += X Y (X[m x k]、Y[k x n]、C[m x n])。それぞれ行優先で、</span>
+<span class="t5">// 先頭オフセットと行の間隔(ストライド)を個別に持つ。内側のループは 8 個の和をレジスタに置き、</span>
+<span class="t5">// 1 コアで約 3.5〜4 GFLOP/s 出る(vec の要素を素直に回すループは約 1 GFLOP/s)。</span>
+<span class="t5">// 転置が要るオペランドは、先に `transpose` か `transpose_in` でコピーする。</span>
+<span class="t5">//</span>
+<span class="t5">// 内側のループにストライドの引数を増やさないこと。y[p + j + j + j] のような番地計算があると、</span>
+<span class="t5">// lyr build は何も言わずにプログラム全体を最適化なしにする(約 3 倍遅くなる)。</span>
+<span class="t1">let</span> env.core.(
+  array.(<span class="t2">vec</span>),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom),
+  mem.(alloc, mut, <span class="t2">ref</span>),
+  num.(<span class="t2">f32</span>, <span class="t2">u32</span>),
+)
+<span class="t1">let</span> env.std.<span class="t2">vec</span>
+
+<span class="t5">// 大きさ m x n と内側の長さ k、続けて X、Y、C の先頭と行ストライド。</span>
+<span class="t1">let</span> {pub} mm := (
+  m : <span class="t2">u32</span>, n : <span class="t2">u32</span>, k : <span class="t2">u32</span>,
+  xo : <span class="t2">u32</span>, xr : <span class="t2">u32</span>,
+  yo : <span class="t2">u32</span>, yk : <span class="t2">u32</span>,
+  co : <span class="t2">u32</span>, cr : <span class="t2">u32</span>,
+)
+
+<span class="t5">// 連続した 3 つの行列の積。引数は m n k、続けて X、Y、C の先頭オフセット。</span>
+<span class="t1">let</span> {pub} nn : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mm :=
+  | m n k xo yo co -&gt; mm (m := m, n := n, k := k, xo := xo, xr := k,
+      yo := yo, yk := n, co := co, cr := n)
+
+<span class="t5">// 積のうち 2 行 4 列ぶんを、内側 `count` ステップだけ計算する。</span>
+<span class="t1">let</span> micro :
+  <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt;
+  <span class="t2">f32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">f32</span> -&gt;
+  <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; (<span class="t2">f32</span>, <span class="t2">f32</span>, <span class="t2">f32</span>, <span class="t2">f32</span>, <span class="t2">f32</span>, <span class="t2">f32</span>, <span class="t2">f32</span>, <span class="t2">f32</span>) / fail bounds, diverge :=
+  | count px py xr yk s0 s1 s2 s3 s4 s5 s6 s7 x y <span class="t1">when</span> <span class="t3">0</span> &lt; count -&gt; (
+    <span class="t1">let</span> a0 := x[px];
+    <span class="t1">let</span> a1 := x[px + xr];
+    <span class="t1">let</span> b0 := y[py];
+    <span class="t1">let</span> b1 := y[py + <span class="t3">1</span>];
+    <span class="t1">let</span> b2 := y[py + <span class="t3">2</span>];
+    <span class="t1">let</span> b3 := y[py + <span class="t3">3</span>];
+    micro (count - <span class="t3">1</span>) (px + <span class="t3">1</span>) (py + yk) xr yk
+      (s0 + a0 * b0) (s1 + a0 * b1) (s2 + a0 * b2) (s3 + a0 * b3)
+      (s4 + a1 * b0) (s5 + a1 * b1) (s6 + a1 * b2) (s7 + a1 * b3) x y
+  )
+  | _ _ _ _ _ s0 s1 s2 s3 s4 s5 s6 s7 _ _ -&gt; (s0, s1, s2, s3, s4, s5, s6, s7)
+
+<span class="t5">// 1 列だけの版。n を 4 で割った余りの列に使う。</span>
+<span class="t1">let</span> micro1 :
+  <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; (<span class="t2">f32</span>, <span class="t2">f32</span>) / fail bounds, diverge :=
+  | count px py xr yk s0 s4 x y <span class="t1">when</span> <span class="t3">0</span> &lt; count -&gt; (
+    <span class="t1">let</span> b0 := y[py];
+    micro1 (count - <span class="t3">1</span>) (px + <span class="t3">1</span>) (py + yk) xr yk (s0 + x[px] * b0) (s4 + x[px + xr] * b0) x y
+  )
+  | _ _ _ _ _ s0 s4 _ _ -&gt; (s0, s4)
+
+<span class="t5">// 内側の長さはブロックに分け、1 ブロックが読む Y の行がキャッシュに残るようにする。</span>
+<span class="t1">let</span> block : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | left <span class="t1">when</span> <span class="t3">256</span> &lt; left -&gt; <span class="t3">256</span>
+  | left -&gt; left
+
+<span class="t1">let</span> add_at : <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state :=
+  | p v c -&gt; (
+    c[p] := c[p] + v;
+    ()
+  )
+
+<span class="t5">// ---- 別々の vec: X は x、Y は y、C は c ----</span>
+
+<span class="t5">// x y を c に足し込む。</span>
+<span class="t1">let</span> {pub} gemm : <span class="t2">ref</span> mm -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | d x y c -&gt; g_blocks <span class="t3">0</span> d x y c
+
+<span class="t1">let</span> g_blocks : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> mm -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | l d x y c <span class="t1">when</span> l &lt; d.k -&gt; (
+    <span class="t1">let</span> len := block (d.k - l);
+    g_rows <span class="t3">0</span> l len d x y c;
+    g_blocks (l + len) d x y c
+  )
+  | _ _ _ _ _ -&gt; ()
+
+<span class="t5">// 行数が奇数のときの最後の行は、2 行の組の両方として計算し、1 回だけ書き込む。</span>
+<span class="t1">let</span> g_rows : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> mm -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | i l len d x y c <span class="t1">when</span> i &lt; d.m -&gt; (
+    g_cols <span class="t3">0</span> i l len d x y c;
+    g_rows (i + <span class="t3">2</span>) l len d x y c
+  )
+  | _ _ _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> g_cols : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> mm -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | j i l len d x y c <span class="t1">when</span> j + <span class="t3">4</span> &lt;= d.n -&gt; (
+    <span class="t1">let</span> xr := second_row i d.m d.xr;
+    <span class="t1">let</span> z := <span class="t2">f32</span> <span class="t3">0</span>;
+    <span class="t1">match</span> micro len (d.xo + i * d.xr + l) (d.yo + l * d.yk + j) xr d.yk z z z z z z z z x y <span class="t1">with</span>
+      | (s0, s1, s2, s3, s4, s5, s6, s7) -&gt; (
+        <span class="t1">let</span> p := d.co + i * d.cr + j;
+        add_at p s0 c;
+        add_at (p + <span class="t3">1</span>) s1 c;
+        add_at (p + <span class="t3">2</span>) s2 c;
+        add_at (p + <span class="t3">3</span>) s3 c;
+        if_second i d.m (p + d.cr) s4 s5 s6 s7 c
+      );
+    g_cols (j + <span class="t3">4</span>) i l len d x y c
+  )
+  | j i l len d x y c <span class="t1">when</span> j &lt; d.n -&gt; (
+    <span class="t1">let</span> xr := second_row i d.m d.xr;
+    <span class="t1">let</span> z := <span class="t2">f32</span> <span class="t3">0</span>;
+    <span class="t1">match</span> micro1 len (d.xo + i * d.xr + l) (d.yo + l * d.yk + j) xr d.yk z z x y <span class="t1">with</span>
+      | (s0, s4) -&gt; (
+        <span class="t1">let</span> p := d.co + i * d.cr + j;
+        add_at p s0 c;
+        if_second_one i d.m (p + d.cr) s4 c
+      );
+    g_cols (j + <span class="t3">1</span>) i l len d x y c
+  )
+  | _ _ _ _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> second_row : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | i m xr <span class="t1">when</span> i + <span class="t3">1</span> &lt; m -&gt; xr
+  | _ _ _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> if_second : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">f32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state :=
+  | i m p s4 s5 s6 s7 c <span class="t1">when</span> i + <span class="t3">1</span> &lt; m -&gt; (
+    add_at p s4 c;
+    add_at (p + <span class="t3">1</span>) s5 c;
+    add_at (p + <span class="t3">2</span>) s6 c;
+    add_at (p + <span class="t3">3</span>) s7 c
+  )
+  | _ _ _ _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> if_second_one : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state :=
+  | i m p s c <span class="t1">when</span> i + <span class="t3">1</span> &lt; m -&gt; add_at p s c
+  | _ _ _ _ _ -&gt; ()
+
+<span class="t5">// ---- X と C が同じ vec (buf)、Y は別(逆伝播でも使う) ----</span>
+
+<span class="t1">let</span> {pub} gemm_x : <span class="t2">ref</span> mm -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | d y buf -&gt; x_blocks <span class="t3">0</span> d y buf
+
+<span class="t1">let</span> x_blocks : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> mm -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | l d y buf <span class="t1">when</span> l &lt; d.k -&gt; (
+    <span class="t1">let</span> len := block (d.k - l);
+    x_rows <span class="t3">0</span> l len d y buf;
+    x_blocks (l + len) d y buf
+  )
+  | _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> x_rows : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> mm -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | i l len d y buf <span class="t1">when</span> i &lt; d.m -&gt; (
+    x_cols <span class="t3">0</span> i l len d y buf;
+    x_rows (i + <span class="t3">2</span>) l len d y buf
+  )
+  | _ _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> x_cols : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> mm -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | j i l len d y buf <span class="t1">when</span> j + <span class="t3">4</span> &lt;= d.n -&gt; (
+    <span class="t1">let</span> xr := second_row i d.m d.xr;
+    <span class="t1">let</span> z := <span class="t2">f32</span> <span class="t3">0</span>;
+    <span class="t1">match</span> micro len (d.xo + i * d.xr + l) (d.yo + l * d.yk + j) xr d.yk z z z z z z z z buf y <span class="t1">with</span>
+      | (s0, s1, s2, s3, s4, s5, s6, s7) -&gt; (
+        <span class="t1">let</span> p := d.co + i * d.cr + j;
+        add_at p s0 buf;
+        add_at (p + <span class="t3">1</span>) s1 buf;
+        add_at (p + <span class="t3">2</span>) s2 buf;
+        add_at (p + <span class="t3">3</span>) s3 buf;
+        if_second i d.m (p + d.cr) s4 s5 s6 s7 buf
+      );
+    x_cols (j + <span class="t3">4</span>) i l len d y buf
+  )
+  | j i l len d y buf <span class="t1">when</span> j &lt; d.n -&gt; (
+    <span class="t1">let</span> xr := second_row i d.m d.xr;
+    <span class="t1">let</span> z := <span class="t2">f32</span> <span class="t3">0</span>;
+    <span class="t1">match</span> micro1 len (d.xo + i * d.xr + l) (d.yo + l * d.yk + j) xr d.yk z z buf y <span class="t1">with</span>
+      | (s0, s4) -&gt; (
+        <span class="t1">let</span> p := d.co + i * d.cr + j;
+        add_at p s0 buf;
+        if_second_one i d.m (p + d.cr) s4 buf
+      );
+    x_cols (j + <span class="t3">1</span>) i l len d y buf
+  )
+  | _ _ _ _ _ _ _ -&gt; ()
+
+<span class="t5">// ---- Y と C が同じ vec (buf)、X は別 ----</span>
+
+<span class="t1">let</span> {pub} gemm_y : <span class="t2">ref</span> mm -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | d x buf -&gt; y_blocks <span class="t3">0</span> d x buf
+
+<span class="t1">let</span> y_blocks : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> mm -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | l d x buf <span class="t1">when</span> l &lt; d.k -&gt; (
+    <span class="t1">let</span> len := block (d.k - l);
+    y_rows <span class="t3">0</span> l len d x buf;
+    y_blocks (l + len) d x buf
+  )
+  | _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> y_rows : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> mm -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | i l len d x buf <span class="t1">when</span> i &lt; d.m -&gt; (
+    y_cols <span class="t3">0</span> i l len d x buf;
+    y_rows (i + <span class="t3">2</span>) l len d x buf
+  )
+  | _ _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> y_cols : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> mm -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | j i l len d x buf <span class="t1">when</span> j + <span class="t3">4</span> &lt;= d.n -&gt; (
+    <span class="t1">let</span> xr := second_row i d.m d.xr;
+    <span class="t1">let</span> z := <span class="t2">f32</span> <span class="t3">0</span>;
+    <span class="t1">match</span> micro len (d.xo + i * d.xr + l) (d.yo + l * d.yk + j) xr d.yk z z z z z z z z x buf <span class="t1">with</span>
+      | (s0, s1, s2, s3, s4, s5, s6, s7) -&gt; (
+        <span class="t1">let</span> p := d.co + i * d.cr + j;
+        add_at p s0 buf;
+        add_at (p + <span class="t3">1</span>) s1 buf;
+        add_at (p + <span class="t3">2</span>) s2 buf;
+        add_at (p + <span class="t3">3</span>) s3 buf;
+        if_second i d.m (p + d.cr) s4 s5 s6 s7 buf
+      );
+    y_cols (j + <span class="t3">4</span>) i l len d x buf
+  )
+  | j i l len d x buf <span class="t1">when</span> j &lt; d.n -&gt; (
+    <span class="t1">let</span> xr := second_row i d.m d.xr;
+    <span class="t1">let</span> z := <span class="t2">f32</span> <span class="t3">0</span>;
+    <span class="t1">match</span> micro1 len (d.xo + i * d.xr + l) (d.yo + l * d.yk + j) xr d.yk z z x buf <span class="t1">with</span>
+      | (s0, s4) -&gt; (
+        <span class="t1">let</span> p := d.co + i * d.cr + j;
+        add_at p s0 buf;
+        if_second_one i d.m (p + d.cr) s4 buf
+      );
+    y_cols (j + <span class="t3">1</span>) i l len d x buf
+  )
+  | _ _ _ _ _ _ _ -&gt; ()
+
+<span class="t5">// ---- X、Y、C がすべて 1 つの vec ----</span>
+
+<span class="t1">let</span> {pub} gemm_in : <span class="t2">ref</span> mm -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | d buf -&gt; in_blocks <span class="t3">0</span> d buf
+
+<span class="t1">let</span> in_blocks : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> mm -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | l d buf <span class="t1">when</span> l &lt; d.k -&gt; (
+    <span class="t1">let</span> len := block (d.k - l);
+    in_rows <span class="t3">0</span> l len d buf;
+    in_blocks (l + len) d buf
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t1">let</span> in_rows : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> mm -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | i l len d buf <span class="t1">when</span> i &lt; d.m -&gt; (
+    in_cols <span class="t3">0</span> i l len d buf;
+    in_rows (i + <span class="t3">2</span>) l len d buf
+  )
+  | _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> in_cols : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> mm -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | j i l len d buf <span class="t1">when</span> j + <span class="t3">4</span> &lt;= d.n -&gt; (
+    <span class="t1">let</span> xr := second_row i d.m d.xr;
+    <span class="t1">let</span> z := <span class="t2">f32</span> <span class="t3">0</span>;
+    <span class="t1">match</span> micro len (d.xo + i * d.xr + l) (d.yo + l * d.yk + j) xr d.yk z z z z z z z z buf buf <span class="t1">with</span>
+      | (s0, s1, s2, s3, s4, s5, s6, s7) -&gt; (
+        <span class="t1">let</span> p := d.co + i * d.cr + j;
+        add_at p s0 buf;
+        add_at (p + <span class="t3">1</span>) s1 buf;
+        add_at (p + <span class="t3">2</span>) s2 buf;
+        add_at (p + <span class="t3">3</span>) s3 buf;
+        if_second i d.m (p + d.cr) s4 s5 s6 s7 buf
+      );
+    in_cols (j + <span class="t3">4</span>) i l len d buf
+  )
+  | j i l len d buf <span class="t1">when</span> j &lt; d.n -&gt; (
+    <span class="t1">let</span> xr := second_row i d.m d.xr;
+    <span class="t1">let</span> z := <span class="t2">f32</span> <span class="t3">0</span>;
+    <span class="t1">match</span> micro1 len (d.xo + i * d.xr + l) (d.yo + l * d.yk + j) xr d.yk z z buf buf <span class="t1">with</span>
+      | (s0, s4) -&gt; (
+        <span class="t1">let</span> p := d.co + i * d.cr + j;
+        add_at p s0 buf;
+        if_second_one i d.m (p + d.cr) s4 buf
+      );
+    in_cols (j + <span class="t3">1</span>) i l len d buf
+  )
+  | _ _ _ _ _ _ -&gt; ()
+
+<span class="t5">// ---- 転置とベクトル ----</span>
+
+<span class="t5">// src[at..] にある r x c 行列(行ストライド = c)の転置を out の末尾に追加する。</span>
+<span class="t1">let</span> {pub} transpose : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | r c at src out -&gt; t_cols <span class="t3">0</span> r c at src out
+
+<span class="t1">let</span> t_cols : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | j r c at src out <span class="t1">when</span> j &lt; c -&gt; (
+    push_stride r (at + j) c src out;
+    t_cols (j + <span class="t3">1</span>) r c at src out
+  )
+  | _ _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> push_stride : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | n at step src out <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    <span class="t1">let</span> _ := vec.push src[at] out;
+    push_stride (n - <span class="t3">1</span>) (at + step) step src out
+  )
+  | _ _ _ _ _ -&gt; ()
+
+<span class="t5">// 1 つの vec の中で行う版。buf[at..] の転置を buf の末尾に追加し、その先頭オフセットを返す。</span>
+<span class="t1">let</span> {pub} transpose_in : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">u32</span> / alloc, fail oom, fail bounds, state, diverge :=
+  | r c at buf -&gt; (
+    <span class="t1">let</span> to := vec.len buf;
+    ti_cols <span class="t3">0</span> r c at buf;
+    to
+  )
+
+<span class="t1">let</span> ti_cols : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | j r c at buf <span class="t1">when</span> j &lt; c -&gt; (
+    push_self r (at + j) c buf;
+    ti_cols (j + <span class="t3">1</span>) r c at buf
+  )
+  | _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> push_self : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | n at step buf <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    <span class="t1">let</span> v := buf[at];
+    <span class="t1">let</span> _ := vec.push v buf;
+    push_self (n - <span class="t3">1</span>) (at + step) step buf
+  )
+  | _ _ _ _ -&gt; ()
+
+
+<span class="t5">// v を n 個追加する。</span>
+<span class="t1">let</span> {pub} push_n : <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | n v xs <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    <span class="t1">let</span> _ := vec.push v xs;
+    push_n (n - <span class="t3">1</span>) v xs
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t5">// buf[at..at+n] を v にする。</span>
+<span class="t1">let</span> {pub} fill : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | n at v buf <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    buf[at] := v;
+    fill (n - <span class="t3">1</span>) (at + <span class="t3">1</span>) v buf
+  )
+  | _ _ _ _ -&gt; ()
+
+<span class="t5">// y[yo..] += a * x[xo..] (2 つの vec)。</span>
+<span class="t1">let</span> {pub} axpy : <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | n a xo x yo y <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    y[yo] := y[yo] + a * x[xo];
+    axpy (n - <span class="t3">1</span>) a (xo + <span class="t3">1</span>) x (yo + <span class="t3">1</span>) y
+  )
+  | _ _ _ _ _ _ -&gt; ()
+
+<span class="t5">// 同じ計算を 1 つの vec の中で行う。</span>
+<span class="t1">let</span> {pub} axpy_in : <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | n a xo yo buf <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    <span class="t1">let</span> v := buf[xo];
+    buf[yo] := buf[yo] + a * v;
+    axpy_in (n - <span class="t3">1</span>) a (xo + <span class="t3">1</span>) (yo + <span class="t3">1</span>) buf
+  )
+  | _ _ _ _ _ -&gt; ()
+
+<span class="t5">// x[xo..xo+n] と y[yo..yo+n] の内積。`acc` は 0 から始める。</span>
+<span class="t1">let</span> {pub} dot : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">f32</span> -&gt; <span class="t2">f32</span> / fail bounds, diverge :=
+  | n xo x yo y acc <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; dot (n - <span class="t3">1</span>) (xo + <span class="t3">1</span>) x (yo + <span class="t3">1</span>) y (acc + x[xo] * y[yo])
+  | _ _ _ _ _ acc -&gt; acc
+
+<span class="t5">// src[at..at+n] を out の末尾に追加する。</span>
+<span class="t1">let</span> {pub} push_range : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | n at src out <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    <span class="t1">let</span> _ := vec.push src[at] out;
+    push_range (n - <span class="t3">1</span>) (at + <span class="t3">1</span>) src out
+  )
+  | _ _ _ _ -&gt; ()</code></pre></details>
+<details class="lib"><summary>lib/ml/safetensors.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.ml.safetensors: safetensors 形式の重みを逐次読み込みで f32 に取り出す。</span>
+<span class="t5">//</span>
+<span class="t5">// 形式は「8 バイトのヘッダ長 n、n バイトの JSON、生のリトルエンディアンのデータ」。</span>
+<span class="t5">// ファイル全体は持たず 64 KiB ずつ読むので、大きなモデルでも使える。F32、F16、BF16 に対応する。</span>
+<span class="t5">//</span>
+<span class="t5">//   let st := mut (safetensors.new ());</span>
+<span class="t5">//   let w := mut (vec.empty_in r ());                        // 読み込み先 (f32)</span>
+<span class="t5">//   match safetensors.header (ref path) st with ...          // ヘッダだけ読む</span>
+<span class="t5">//   safetensors.want "name" st w      // w の末尾に場所を確保して添字を返す (option u32)</span>
+<span class="t5">//   safetensors.want_t "name" st w    // 同じだが [r x c] を [c x r] に転置して置く</span>
+<span class="t5">//   safetensors.place "name" at 0 st  // 既にある場所 (w[at..]) に置く。第3引数 1 で転置</span>
+<span class="t5">//   safetensors.fill (ref path) st w  // 予約したテンソルを 1 回の走査でまとめて読む</span>
+<span class="t5">//   safetensors.clear st             // 予約を取り消して、別の vec 向けに予約し直す</span>
+<span class="t5">//</span>
+<span class="t5">// `want` した順に w に並ぶ(ファイル内の順とは無関係)。2 次元のテンソルは行優先のまま、</span>
+<span class="t5">// 1 次元は 1 x n、3 次元以上は 先頭の次元 x 残りの積 として扱う。</span>
+<span class="t1">let</span> env.core.(
+  arith.(bits, div, mod),
+  array.(slice, <span class="t2">vec</span>),
+  bool.(<span class="t2">bool</span>, <span class="t3">false</span>, <span class="t3">true</span>),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, <span class="t2">ref</span>),
+  num.(<span class="t2">f32</span>, <span class="t2">u32</span>, <span class="t2">u64</span>, <span class="t2">u8</span>),
+  option.(none, <span class="t2">option</span>, some),
+  result.(err, ok, <span class="t2">result</span>),
+  text.(<span class="t2">str</span>, <span class="t2">string</span>),
+)
+<span class="t1">let</span> env.std.(fs, host.(io_error), text, <span class="t2">vec</span>)
+
+<span class="t1">let</span> r := arena <span class="t3">4000000000</span>
+
+<span class="t1">let</span> {pub} archive := (
+  names  : <span class="t2">vec</span> <span class="t2">string</span>,
+  kinds  : <span class="t2">vec</span> <span class="t2">u32</span>,    <span class="t5">// 1 F32、2 F16、3 BF16、0 その他(読めない)</span>
+  rows   : <span class="t2">vec</span> <span class="t2">u32</span>,
+  cols   : <span class="t2">vec</span> <span class="t2">u32</span>,
+  begins : <span class="t2">vec</span> <span class="t2">u64</span>,    <span class="t5">// データ部の先頭から数えたバイト位置</span>
+  dest   : <span class="t2">vec</span> <span class="t2">u32</span>,    <span class="t5">// 書き込み先の添字。予約がなければ 4294967295</span>
+  flip   : <span class="t2">vec</span> <span class="t2">u32</span>,    <span class="t5">// 1 なら転置して置く</span>
+  data_at : <span class="t2">u64</span>,       <span class="t5">// ファイル先頭から数えたデータ部の位置</span>
+)
+
+<span class="t1">let</span> {pub} <span class="t1">new</span> : () -&gt; archive / alloc, fail oom :=
+  | () -&gt; archive (names := vec.empty_in r (), kinds := vec.empty_in r (), rows := vec.empty_in r (),
+      cols := vec.empty_in r (), begins := vec.empty_in r (), dest := vec.empty_in r (),
+      flip := vec.empty_in r (), data_at := <span class="t3">0</span>)
+
+<span class="t5">// ---- ヘッダ ----</span>
+
+<span class="t5">// ヘッダを読んでテンソルの一覧を作り、その個数を返す。</span>
+<span class="t1">let</span> {pub} header : <span class="t2">ref</span> <span class="t2">string</span> -&gt; mut archive -&gt; <span class="t2">result</span> <span class="t2">u32</span> io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | path st -&gt; (
+    <span class="t1">let</span> raw := mut (vec.empty_in r ());
+    <span class="t1">match</span> fs.open path (head_body raw) <span class="t1">with</span>
+      | err e -&gt; err e
+      | ok () -&gt; (
+        parse_header raw st;
+        ok (vec.len st.names)
+      )
+  )
+
+<span class="t1">let</span> head_body : mut (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">ref</span> fs.handle -&gt; <span class="t2">result</span> () io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | raw file -&gt; fill_header raw file
+
+<span class="t5">// 8 + n バイトがそろうまで読み足す。</span>
+<span class="t1">let</span> fill_header : mut (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">ref</span> fs.handle -&gt; <span class="t2">result</span> () io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | raw file -&gt; <span class="t1">match</span> fs.read_from file <span class="t3">65536</span> raw <span class="t1">with</span>
+    | err e -&gt; err e
+    | ok <span class="t3">0</span> -&gt; ok ()
+    | ok _ -&gt; <span class="t1">match</span> header_complete raw <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; ok ()
+      | <span class="t3">false</span> -&gt; fill_header raw file
+
+<span class="t1">let</span> header_length : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">u32</span> / fail bounds :=
+  | raw <span class="t1">when</span> <span class="t3">8</span> &lt;= vec.len raw -&gt; u32_at <span class="t3">0</span> raw
+  | _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> header_complete : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">bool</span> / fail bounds :=
+  | raw <span class="t1">when</span> <span class="t3">8</span> &lt;= vec.len raw -&gt; (
+    <span class="t1">let</span> n := header_length raw;
+    decide_ready n (vec.len raw)
+  )
+  | _ -&gt; <span class="t3">false</span>
+
+<span class="t1">let</span> decide_ready : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">bool</span> :=
+  | n len <span class="t1">when</span> <span class="t3">8</span> &lt;= len &amp;&amp; n &lt;= len - <span class="t3">8</span> -&gt; <span class="t3">true</span>
+  | _ _ -&gt; <span class="t3">false</span>
+
+<span class="t1">let</span> u32_at : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">u32</span> / fail bounds :=
+  | i raw -&gt; (<span class="t2">u32</span> raw[i] | (<span class="t2">u32</span> raw[i + <span class="t3">1</span>] &lt;&lt; <span class="t3">8</span>) | (<span class="t2">u32</span> raw[i + <span class="t3">2</span>] &lt;&lt; <span class="t3">16</span>) | (<span class="t2">u32</span> raw[i + <span class="t3">3</span>] &lt;&lt; <span class="t3">24</span>))
+
+<span class="t1">let</span> parse_header : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut archive -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | raw st -&gt; (
+    <span class="t1">let</span> n := header_length raw;
+    st.data_at := <span class="t3">8</span> + <span class="t2">u64</span> n;
+    <span class="t5">// 先頭の '{' の次から各テンソルを読む。</span>
+    <span class="t1">let</span> first := seek <span class="t3">123</span> <span class="t3">8</span> raw;
+    tensors (first + <span class="t3">1</span>) raw st
+  )
+
+<span class="t5">// i 以降で最初のバイト c の位置(なければ長さ)。</span>
+<span class="t1">let</span> seek : <span class="t2">u8</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">u32</span> / diverge :=
+  | c i raw <span class="t1">when</span> i &lt; vec.len raw -&gt; (
+    <span class="t1">match</span> raw[i] <span class="t1">with</span>
+      | x <span class="t1">when</span> x = c -&gt; i
+      | _ -&gt; seek c (i + <span class="t3">1</span>) raw
+  )
+  | _ i _ -&gt; i
+
+<span class="t5">// 空白、':'、',' を飛ばす。</span>
+<span class="t1">let</span> gap : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">u32</span> / diverge :=
+  | i raw <span class="t1">when</span> i &lt; vec.len raw -&gt; (
+    <span class="t1">match</span> raw[i] <span class="t1">with</span>
+      | <span class="t3">32</span> -&gt; gap (i + <span class="t3">1</span>) raw
+      | <span class="t3">10</span> -&gt; gap (i + <span class="t3">1</span>) raw
+      | <span class="t3">13</span> -&gt; gap (i + <span class="t3">1</span>) raw
+      | <span class="t3">9</span> -&gt; gap (i + <span class="t3">1</span>) raw
+      | <span class="t3">58</span> -&gt; gap (i + <span class="t3">1</span>) raw
+      | <span class="t3">44</span> -&gt; gap (i + <span class="t3">1</span>) raw
+      | _ -&gt; i
+  )
+  | i _ -&gt; i
+
+<span class="t1">let</span> byte_at : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">u8</span> :=
+  | i raw <span class="t1">when</span> i &lt; vec.len raw -&gt; raw[i]
+  | _ _ -&gt; <span class="t3">0</span>
+
+<span class="t5">// i が '"' を指すとき、対応する閉じ '"' の位置。</span>
+<span class="t1">let</span> closing : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">u32</span> / diverge :=
+  | i raw <span class="t1">when</span> i &lt; vec.len raw -&gt; (
+    <span class="t1">match</span> raw[i] <span class="t1">with</span>
+      | <span class="t3">34</span> -&gt; i
+      | <span class="t3">92</span> -&gt; closing (i + <span class="t3">2</span>) raw
+      | _ -&gt; closing (i + <span class="t3">1</span>) raw
+  )
+  | i _ -&gt; i
+
+<span class="t5">// 文字列のバイト範囲を比べる。</span>
+<span class="t1">let</span> span_is : <span class="t2">str</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">bool</span> / fail bounds, diverge :=
+  | want from to raw <span class="t1">when</span> from &lt;= to &amp;&amp; to &lt;= vec.len raw -&gt; (
+    <span class="t1">match</span> str.from_utf8 (vec.view raw)[from..to] <span class="t1">with</span>
+      | ok s -&gt; text.equal want s
+      | err _ -&gt; <span class="t3">false</span>
+  )
+  | _ _ _ _ -&gt; <span class="t3">false</span>
+
+<span class="t5">// 入れ子の {...} を飛ばし、閉じ括弧の次の位置を返す。i は '{' を指す。</span>
+<span class="t1">let</span> skip_object : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">u32</span> / diverge :=
+  | i depth raw <span class="t1">when</span> i &lt; vec.len raw -&gt; (
+    <span class="t1">match</span> raw[i] <span class="t1">with</span>
+      | <span class="t3">123</span> -&gt; skip_object (i + <span class="t3">1</span>) (depth + <span class="t3">1</span>) raw
+      | <span class="t3">125</span> -&gt; close_object i depth raw
+      | <span class="t3">34</span> -&gt; skip_object (closing (i + <span class="t3">1</span>) raw + <span class="t3">1</span>) depth raw
+      | _ -&gt; skip_object (i + <span class="t3">1</span>) depth raw
+  )
+  | i _ _ -&gt; i
+
+<span class="t1">let</span> close_object : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">u32</span> / diverge :=
+  | i depth raw <span class="t1">when</span> <span class="t3">1</span> &lt; depth -&gt; skip_object (i + <span class="t3">1</span>) (depth - <span class="t3">1</span>) raw
+  | i _ _ -&gt; i + <span class="t3">1</span>
+
+<span class="t1">let</span> tensors : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut archive -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | i raw st -&gt; (
+    <span class="t1">let</span> j := gap i raw;
+    <span class="t1">match</span> byte_at j raw <span class="t1">with</span>
+      | <span class="t3">34</span> -&gt; (
+        <span class="t1">let</span> e := closing (j + <span class="t3">1</span>) raw;
+        <span class="t1">let</span> k := gap (e + <span class="t3">1</span>) raw;
+        <span class="t1">let</span> next := one_tensor (j + <span class="t3">1</span>) e k raw st;
+        tensors next raw st
+      )
+      | _ -&gt; ()
+  )
+
+<span class="t5">// 名前 [from, to) と値の '{' の位置 k から 1 件を取り込み、次の位置を返す。</span>
+<span class="t1">let</span> one_tensor : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut archive -&gt; <span class="t2">u32</span> / alloc, fail oom, fail bounds, state, diverge :=
+  | from to k raw st -&gt; <span class="t1">match</span> span_is <span class="t4">"__metadata__"</span> from to raw <span class="t1">with</span>
+    | <span class="t3">true</span> -&gt; skip_object k <span class="t3">0</span> raw
+    | <span class="t3">false</span> -&gt; (
+      push_name from to raw st;
+      <span class="t1">let</span> _ := vec.push <span class="t3">0</span> st.kinds;
+      <span class="t1">let</span> _ := vec.push <span class="t3">1</span> st.rows;
+      <span class="t1">let</span> _ := vec.push <span class="t3">1</span> st.cols;
+      <span class="t1">let</span> _ := vec.push <span class="t3">0</span> st.begins;
+      <span class="t1">let</span> _ := vec.push <span class="t3">4294967295</span> st.dest;
+      <span class="t1">let</span> _ := vec.push <span class="t3">0</span> st.flip;
+      fields (k + <span class="t3">1</span>) raw st
+    )
+
+<span class="t1">let</span> push_name : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut archive -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | from to raw st <span class="t1">when</span> from &lt;= to &amp;&amp; to &lt;= vec.len raw -&gt; (
+    <span class="t1">match</span> str.from_utf8 (vec.view raw)[from..to] <span class="t1">with</span>
+      | ok s -&gt; (<span class="t1">let</span> _ := vec.push <span class="t4">"</span>${s}<span class="t4">"</span> st.names; ())
+      | err _ -&gt; (<span class="t1">let</span> _ := vec.push <span class="t4">"?"</span> st.names; ())
+  )
+  | _ _ _ st -&gt; (<span class="t1">let</span> _ := vec.push <span class="t4">"?"</span> st.names; ())
+
+<span class="t5">// テンソル 1 件の中身を読み、'}' の次の位置を返す。</span>
+<span class="t1">let</span> fields : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut archive -&gt; <span class="t2">u32</span> / fail bounds, state, diverge :=
+  | i raw st -&gt; (
+    <span class="t1">let</span> j := gap i raw;
+    <span class="t1">match</span> byte_at j raw <span class="t1">with</span>
+      | <span class="t3">34</span> -&gt; (
+        <span class="t1">let</span> e := closing (j + <span class="t3">1</span>) raw;
+        <span class="t1">let</span> v := gap (e + <span class="t3">1</span>) raw;
+        <span class="t1">let</span> next := field (j + <span class="t3">1</span>) e v raw st;
+        fields next raw st
+      )
+      | _ -&gt; j + <span class="t3">1</span>
+  )
+
+<span class="t1">let</span> field : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut archive -&gt; <span class="t2">u32</span> / fail bounds, state, diverge :=
+  | from to v raw st <span class="t1">when</span> <span class="t3">0</span> &lt; vec.len st.kinds -&gt; (
+    <span class="t1">let</span> last := vec.len st.kinds - <span class="t3">1</span>;
+    <span class="t1">match</span> span_is <span class="t4">"dtype"</span> from to raw <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; (
+        <span class="t1">let</span> e := closing (v + <span class="t3">1</span>) raw;
+        set_u32 last (kind_of (v + <span class="t3">1</span>) e raw) st.kinds;
+        e + <span class="t3">1</span>
+      )
+      | <span class="t3">false</span> -&gt; <span class="t1">match</span> span_is <span class="t4">"shape"</span> from to raw <span class="t1">with</span>
+        | <span class="t3">true</span> -&gt; shape (v + <span class="t3">1</span>) <span class="t3">0</span> <span class="t3">1</span> <span class="t3">1</span> last raw st
+        | <span class="t3">false</span> -&gt; offsets (v + <span class="t3">1</span>) last raw st
+  )
+  | _ _ v _ _ -&gt; v + <span class="t3">1</span>
+
+<span class="t1">let</span> kind_of : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">u32</span> / fail bounds, diverge :=
+  | from to raw -&gt; <span class="t1">match</span> span_is <span class="t4">"F32"</span> from to raw <span class="t1">with</span>
+    | <span class="t3">true</span> -&gt; <span class="t3">1</span>
+    | <span class="t3">false</span> -&gt; <span class="t1">match</span> span_is <span class="t4">"F16"</span> from to raw <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; <span class="t3">2</span>
+      | <span class="t3">false</span> -&gt; <span class="t1">match</span> span_is <span class="t4">"BF16"</span> from to raw <span class="t1">with</span>
+        | <span class="t3">true</span> -&gt; <span class="t3">3</span>
+        | <span class="t3">false</span> -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> set_u32 : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / state :=
+  | i v xs <span class="t1">when</span> i &lt; vec.len xs -&gt; (xs[i] := v; ())
+  | _ _ _ -&gt; ()
+
+<span class="t1">let</span> digit : <span class="t2">u8</span> -&gt; <span class="t2">bool</span> :=
+  | c <span class="t1">when</span> <span class="t3">48</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">57</span> -&gt; <span class="t3">true</span>
+  | _ -&gt; <span class="t3">false</span>
+
+<span class="t5">// 数字列の値と次の位置。</span>
+<span class="t1">let</span> natural : <span class="t2">u32</span> -&gt; <span class="t2">u64</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; (<span class="t2">u64</span>, <span class="t2">u32</span>) / diverge :=
+  | i acc raw <span class="t1">when</span> i &lt; vec.len raw -&gt; (
+    <span class="t1">match</span> raw[i] <span class="t1">with</span>
+      | c <span class="t1">when</span> <span class="t3">48</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">57</span> -&gt; natural (i + <span class="t3">1</span>) (acc * <span class="t3">10</span> + <span class="t2">u64</span> (c - <span class="t3">48</span>)) raw
+      | _ -&gt; (acc, i)
+  )
+  | i acc _ -&gt; (acc, i)
+
+<span class="t1">let</span> narrow : <span class="t2">u64</span> -&gt; <span class="t2">u32</span> :=
+  | v <span class="t1">when</span> v &lt;= <span class="t3">4294967294</span> -&gt; <span class="t2">u32</span> v
+  | _ -&gt; <span class="t3">0</span>
+
+<span class="t5">// shape の配列。count は次元数、first は最初の次元、rest は残りの積。</span>
+<span class="t1">let</span> shape : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut archive -&gt; <span class="t2">u32</span> / fail bounds, state, diverge :=
+  | i count first rest last raw st -&gt; (
+    <span class="t1">let</span> j := gap i raw;
+    <span class="t1">match</span> digit (byte_at j raw) <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; (
+        <span class="t1">match</span> natural j <span class="t3">0</span> raw <span class="t1">with</span>
+          | (v, next) -&gt; (
+            <span class="t1">let</span> d := narrow v;
+            <span class="t1">match</span> count <span class="t1">with</span>
+              | <span class="t3">0</span> -&gt; shape next <span class="t3">1</span> d rest last raw st
+              | _ -&gt; shape next (count + <span class="t3">1</span>) first (rest * d) last raw st
+          )
+      )
+      | <span class="t3">false</span> -&gt; (
+        store_shape count first rest last st;
+        j + <span class="t3">1</span>
+      )
+  )
+
+<span class="t1">let</span> store_shape : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut archive -&gt; () / state :=
+  | <span class="t3">1</span> first _ last st -&gt; (
+    set_u32 last <span class="t3">1</span> st.rows;
+    set_u32 last first st.cols
+  )
+  | <span class="t3">0</span> _ _ _ _ -&gt; ()
+  | _ first rest last st -&gt; (
+    set_u32 last first st.rows;
+    set_u32 last rest st.cols
+  )
+
+<span class="t5">// data_offsets の配列。開始位置だけを使う。</span>
+<span class="t1">let</span> offsets : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut archive -&gt; <span class="t2">u32</span> / fail bounds, state, diverge :=
+  | i last raw st -&gt; (
+    <span class="t1">match</span> natural (gap i raw) <span class="t3">0</span> raw <span class="t1">with</span>
+      | (from, next) -&gt; (
+        <span class="t1">match</span> natural (gap next raw) <span class="t3">0</span> raw <span class="t1">with</span>
+          | (_, after) -&gt; (
+            set_u64 last from st.begins;
+            seek <span class="t3">93</span> after raw + <span class="t3">1</span>
+          )
+      )
+  )
+
+<span class="t1">let</span> set_u64 : <span class="t2">u32</span> -&gt; <span class="t2">u64</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u64</span>) -&gt; () / state :=
+  | i v xs <span class="t1">when</span> i &lt; vec.len xs -&gt; (xs[i] := v; ())
+  | _ _ _ -&gt; ()
+
+<span class="t5">// ---- 予約 ----</span>
+
+<span class="t1">let</span> {pub} find : <span class="t2">str</span> -&gt; <span class="t2">ref</span> archive -&gt; <span class="t2">option</span> <span class="t2">u32</span> / diverge :=
+  | name st -&gt; find_from <span class="t3">0</span> name st
+
+<span class="t1">let</span> find_from : <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">ref</span> archive -&gt; <span class="t2">option</span> <span class="t2">u32</span> / diverge :=
+  | i name st <span class="t1">when</span> i &lt; vec.len st.names -&gt; (
+    <span class="t1">match</span> text.equal name (string.view st.names[i]) <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; some i
+      | <span class="t3">false</span> -&gt; find_from (i + <span class="t3">1</span>) name st
+  )
+  | _ _ _ -&gt; none
+
+<span class="t5">// テンソル i の行数、列数、要素数。</span>
+<span class="t1">let</span> {pub} rows_of : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> archive -&gt; <span class="t2">u32</span> :=
+  | i st <span class="t1">when</span> i &lt; vec.len st.rows -&gt; st.rows[i]
+  | _ _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> {pub} cols_of : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> archive -&gt; <span class="t2">u32</span> :=
+  | i st <span class="t1">when</span> i &lt; vec.len st.cols -&gt; st.cols[i]
+  | _ _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> {pub} count_of : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> archive -&gt; <span class="t2">u32</span> :=
+  | i st -&gt; rows_of i st * cols_of i st
+
+<span class="t5">// 名前のテンソルを既存の場所 at へ置くよう予約する。flip が 1 なら転置。無ければ false。</span>
+<span class="t1">let</span> {pub} place : <span class="t2">str</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut archive -&gt; <span class="t2">bool</span> / state, diverge :=
+  | name at flip st -&gt; <span class="t1">match</span> find name st <span class="t1">with</span>
+    | some i -&gt; (
+      set_u32 i at st.dest;
+      set_u32 i flip st.flip;
+      <span class="t3">true</span>
+    )
+    | none -&gt; <span class="t3">false</span>
+
+<span class="t1">let</span> zeros : <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | n out <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    <span class="t1">let</span> _ := vec.push (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span>) out;
+    zeros (n - <span class="t3">1</span>) out
+  )
+  | _ _ -&gt; ()
+
+<span class="t1">let</span> reserve : <span class="t2">str</span> -&gt; <span class="t2">u32</span> -&gt; mut archive -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">option</span> <span class="t2">u32</span> / alloc, fail oom, state, diverge :=
+  | name flip st out -&gt; <span class="t1">match</span> find name st <span class="t1">with</span>
+    | some i -&gt; (
+      <span class="t1">let</span> at := vec.len out;
+      zeros (count_of i st) out;
+      set_u32 i at st.dest;
+      set_u32 i flip st.flip;
+      some at
+    )
+    | none -&gt; none
+
+<span class="t1">let</span> {pub} want : <span class="t2">str</span> -&gt; mut archive -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">option</span> <span class="t2">u32</span> / alloc, fail oom, state, diverge :=
+  | name st out -&gt; reserve name <span class="t3">0</span> st out
+
+<span class="t1">let</span> {pub} want_t : <span class="t2">str</span> -&gt; mut archive -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">option</span> <span class="t2">u32</span> / alloc, fail oom, state, diverge :=
+  | name st out -&gt; reserve name <span class="t3">1</span> st out
+
+<span class="t5">// 予約をすべて取り消す。大きなモデルを何本かの vec に分けて読むときに、</span>
+<span class="t5">// 「予約 -&gt; fill -&gt; clear」を繰り返す(1 本の vec は 1600 万要素くらいまでが扱いやすい)。</span>
+<span class="t1">let</span> {pub} clear : mut archive -&gt; () / state, diverge :=
+  | st -&gt; clear_from <span class="t3">0</span> st
+
+<span class="t1">let</span> clear_from : <span class="t2">u32</span> -&gt; mut archive -&gt; () / state, diverge :=
+  | i st <span class="t1">when</span> i &lt; vec.len st.dest -&gt; (
+    set_u32 i <span class="t3">4294967295</span> st.dest;
+    clear_from (i + <span class="t3">1</span>) st
+  )
+  | _ _ -&gt; ()
+
+<span class="t5">// ---- 本体の読み込み ----</span>
+
+<span class="t5">// 予約されたテンソルをファイル内の位置の順に並べた添字列。</span>
+<span class="t1">let</span> ordered : <span class="t2">u32</span> -&gt; <span class="t2">u64</span> -&gt; <span class="t2">ref</span> archive -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | left floor st out <span class="t1">when</span> <span class="t3">0</span> &lt; left -&gt; (
+    <span class="t1">let</span> best := pick <span class="t3">0</span> floor <span class="t3">4294967295</span> st;
+    <span class="t1">match</span> best &lt; vec.len st.begins <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; (
+        <span class="t1">let</span> _ := vec.push best out;
+        ordered (left - <span class="t3">1</span>) (st.begins[best] + <span class="t3">1</span>) st out
+      )
+      | <span class="t3">false</span> -&gt; ()
+  )
+  | _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> pick : <span class="t2">u32</span> -&gt; <span class="t2">u64</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> archive -&gt; <span class="t2">u32</span> / fail bounds, diverge :=
+  | i floor best st <span class="t1">when</span> i &lt; vec.len st.begins -&gt; (
+    pick (i + <span class="t3">1</span>) floor (better i floor best st) st
+  )
+  | _ _ best _ -&gt; best
+
+<span class="t1">let</span> better : <span class="t2">u32</span> -&gt; <span class="t2">u64</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> archive -&gt; <span class="t2">u32</span> / fail bounds :=
+  | i floor best st -&gt; <span class="t1">match</span> st.dest[i] <span class="t1">with</span>
+    | <span class="t3">4294967295</span> -&gt; best
+    | _ -&gt; (
+      <span class="t1">let</span> b := st.begins[i];
+      <span class="t1">match</span> floor &lt;= b <span class="t1">with</span>
+        | <span class="t3">true</span> -&gt; sooner i b best st
+        | <span class="t3">false</span> -&gt; best
+    )
+
+<span class="t1">let</span> sooner : <span class="t2">u32</span> -&gt; <span class="t2">u64</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> archive -&gt; <span class="t2">u32</span> / fail bounds :=
+  | i b best st <span class="t1">when</span> best &lt; vec.len st.begins -&gt; smaller i b best st.begins[best]
+  | i _ _ _ -&gt; i
+
+<span class="t1">let</span> smaller : <span class="t2">u32</span> -&gt; <span class="t2">u64</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u64</span> -&gt; <span class="t2">u32</span> :=
+  | i b _ other <span class="t1">when</span> b &lt; other -&gt; i
+  | _ _ best _ -&gt; best
+
+<span class="t1">let</span> size_of : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | <span class="t3">1</span> -&gt; <span class="t3">4</span>
+  | _ -&gt; <span class="t3">2</span>
+
+<span class="t5">// 予約したテンソルをすべて out に書き込み、書き込んだ要素の総数を返す。</span>
+<span class="t1">let</span> {pub} fill : <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">ref</span> archive -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">result</span> <span class="t2">u32</span> io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | path st out -&gt; (
+    <span class="t1">let</span> order := mut (vec.empty_in r ());
+    ordered (vec.len st.begins) <span class="t3">0</span> st order;
+    <span class="t1">let</span> raw := mut (vec.empty_in r ());
+    <span class="t1">match</span> fs.open path (fill_body st order raw out) <span class="t1">with</span>
+      | ok n -&gt; ok n
+      | err e -&gt; err e
+  )
+
+<span class="t1">let</span> fill_body : <span class="t2">ref</span> archive -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">ref</span> fs.handle -&gt; <span class="t2">result</span> <span class="t2">u32</span> io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | st order raw out file -&gt; chunk <span class="t3">0</span> <span class="t3">0</span> <span class="t3">0</span> <span class="t3">0</span> st order raw out file
+
+<span class="t5">// pos は raw[0] のファイル内位置、k は order の何番目か、done は現テンソルの書き込み済み要素数。</span>
+<span class="t1">let</span> chunk : <span class="t2">u64</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> archive -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">ref</span> fs.handle -&gt; <span class="t2">result</span> <span class="t2">u32</span> io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | pos k done total st order raw out file <span class="t1">when</span> k &lt; vec.len order -&gt; (
+    <span class="t1">match</span> fs.read_from file <span class="t3">65536</span> raw <span class="t1">with</span>
+      | err e -&gt; err e
+      | ok <span class="t3">0</span> -&gt; ok total
+      | ok _ -&gt; (
+        <span class="t1">match</span> consume pos k done total st order raw out <span class="t1">with</span>
+          | (used, k2, done2, total2) -&gt; (
+            vec.rotate used raw;
+            vec.truncate (vec.len raw - used) raw;
+            chunk (pos + <span class="t2">u64</span> used) k2 done2 total2 st order raw out file
+          )
+      )
+  )
+  | _ _ _ total _ _ _ _ _ -&gt; ok total
+
+<span class="t5">// raw にある分だけ書き込む。消費したバイト数、次の k、done、total を返す。</span>
+<span class="t1">let</span> consume : <span class="t2">u64</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> archive -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; (<span class="t2">u32</span>, <span class="t2">u32</span>, <span class="t2">u32</span>, <span class="t2">u32</span>) / fail bounds, state, diverge :=
+  | pos k done total st order raw out <span class="t1">when</span> k &lt; vec.len order -&gt; (
+    <span class="t1">let</span> i := order[k];
+    <span class="t1">let</span> size := size_of (st.kinds[i]);
+    <span class="t1">let</span> start := st.data_at + st.begins[i] + <span class="t2">u64</span> done * <span class="t2">u64</span> size;
+    <span class="t1">let</span> len := vec.len raw;
+    <span class="t1">match</span> start &lt; pos + <span class="t2">u64</span> len <span class="t1">with</span>
+      | <span class="t3">false</span> -&gt; (len, k, done, total)
+      | <span class="t3">true</span> -&gt; (
+        <span class="t1">let</span> off := offset_in start pos;
+        <span class="t1">let</span> count := count_of i st;
+        <span class="t1">let</span> fit := fitting off len size;
+        <span class="t1">let</span> m := least fit (count - done);
+        decode m off done i st raw out;
+        <span class="t1">let</span> done2 := done + m;
+        <span class="t1">match</span> done2 &lt; count <span class="t1">with</span>
+          | <span class="t3">true</span> -&gt; (off + m * size, k, done2, total + m)
+          | <span class="t3">false</span> -&gt; consume pos (k + <span class="t3">1</span>) <span class="t3">0</span> (total + m) st order raw out
+      )
+  )
+  | _ k done total _ _ raw _ -&gt; (vec.len raw, k, done, total)
+
+<span class="t1">let</span> offset_in : <span class="t2">u64</span> -&gt; <span class="t2">u64</span> -&gt; <span class="t2">u32</span> :=
+  | start pos <span class="t1">when</span> pos &lt;= start -&gt; narrow (start - pos)
+  | _ _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> fitting : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | off len size <span class="t1">when</span> off &lt;= len &amp;&amp; <span class="t3">0</span> &lt; size -&gt; div (len - off) size
+  | _ _ _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> least : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | a b <span class="t1">when</span> a &lt; b -&gt; a
+  | _ b -&gt; b
+
+<span class="t5">// off から m 個を復号し、k0 番目の要素以降として置く。</span>
+<span class="t1">let</span> decode : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> archive -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | m off k0 i st raw out -&gt; (
+    <span class="t1">let</span> kind := st.kinds[i];
+    <span class="t1">let</span> at := st.dest[i];
+    <span class="t1">let</span> turned := st.flip[i];
+    <span class="t1">let</span> nr := st.rows[i];
+    <span class="t1">let</span> nc := st.cols[i];
+    <span class="t1">match</span> turned <span class="t1">with</span>
+      | <span class="t3">0</span> -&gt; straight m off (at + k0) kind raw out
+      | _ -&gt; flipped m off k0 at nr nc kind raw out
+  )
+
+<span class="t1">let</span> straight : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | m off to kind raw out <span class="t1">when</span> <span class="t3">0</span> &lt; m -&gt; (
+    out[to] := number kind off raw;
+    straight (m - <span class="t3">1</span>) (off + size_of kind) (to + <span class="t3">1</span>) kind raw out
+  )
+  | _ _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> flipped : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / fail bounds, state, diverge :=
+  | m off k at nr nc kind raw out <span class="t1">when</span> <span class="t3">0</span> &lt; m &amp;&amp; <span class="t3">0</span> &lt; nc -&gt; (
+    <span class="t1">let</span> row := div k nc;
+    <span class="t1">let</span> col := mod k nc;
+    out[at + col * nr + row] := number kind off raw;
+    flipped (m - <span class="t3">1</span>) (off + size_of kind) (k + <span class="t3">1</span>) at nr nc kind raw out
+  )
+  | _ _ _ _ _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> number : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">f32</span> / fail bounds :=
+  | <span class="t3">1</span> off raw -&gt; bits.<span class="t2">f32</span> (u32_at off raw)
+  | <span class="t3">2</span> off raw -&gt; half (u16_at off raw)
+  | <span class="t3">3</span> off raw -&gt; bits.<span class="t2">f32</span> (u16_at off raw &lt;&lt; <span class="t3">16</span>)
+  | _ _ _ -&gt; <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span>
+
+<span class="t1">let</span> u16_at : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">u32</span> / fail bounds :=
+  | i raw -&gt; (<span class="t2">u32</span> raw[i] | (<span class="t2">u32</span> raw[i + <span class="t3">1</span>] &lt;&lt; <span class="t3">8</span>))
+
+<span class="t5">// IEEE 半精度を単精度にする。</span>
+<span class="t1">let</span> half : <span class="t2">u32</span> -&gt; <span class="t2">f32</span> :=
+  | h -&gt; (
+    <span class="t1">let</span> sign := (h &gt;&gt; <span class="t3">15</span>) &lt;&lt; <span class="t3">31</span>;
+    <span class="t1">let</span> e := (h &gt;&gt; <span class="t3">10</span>) &amp; <span class="t3">31</span>;
+    <span class="t1">let</span> man := h &amp; <span class="t3">1023</span>;
+    <span class="t1">match</span> e <span class="t1">with</span>
+      | <span class="t3">0</span> -&gt; with_sign sign (bits.<span class="t2">f32</span> (man + <span class="t3">1258291200</span>) - <span class="t2">f32</span> <span class="t3">8388608</span>.<span class="t3">0</span>)
+      | <span class="t3">31</span> -&gt; bits.<span class="t2">f32</span> (sign | <span class="t3">2139095040</span> | (man &lt;&lt; <span class="t3">13</span>))
+      | _ -&gt; bits.<span class="t2">f32</span> (sign | ((e + <span class="t3">112</span>) &lt;&lt; <span class="t3">23</span>) | (man &lt;&lt; <span class="t3">13</span>))
+  )
+
+<span class="t5">// 非正規化数は man * 2^-24。</span>
+<span class="t1">let</span> with_sign : <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">f32</span> :=
+  | sign v -&gt; bits.<span class="t2">f32</span> (sign | bits.<span class="t2">u32</span> (v * <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">000000059604644775390625</span>))</code></pre></details>
+<details class="lib"><summary>lib/util/keys.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.util.keys: 文字列キーのハッシュ関数と等値判定。env.std.hash_map と</span>
+<span class="t5">// env.std.hash_set で使う。</span>
+<span class="t1">let</span> env.core.(
+  bool.(<span class="t2">bool</span>, decide_bool),
+  mem.(<span class="t2">ref</span>),
+  num.(<span class="t2">u64</span>),
+  text.(<span class="t2">string</span>),
+)
+<span class="t1">let</span> env.std.hash
+
+<span class="t1">let</span> {pub} hash_of : <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">u64</span> :=
+  | s -&gt; hash.text (string.view s) hash.start
+
+<span class="t1">let</span> {pub} same : <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">bool</span> :=
+  | x y -&gt; decide_bool (string.view x = string.view y)</code></pre></details>
+<h2 id="実行結果">実行結果</h2>
+<!-- output -->
+<pre class="ox-highlight css-variables" style="background-color:var(--octc-syntax-background, #0d1117);color:var(--octc-syntax-foreground, #e6edf3)" tabindex="0" data-language="text"><code class="language-text" data-language="text"><span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">$ lyr run --memory 1024 src/ch09/p84.lyr</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">文1: fun / 文2: excitement / 文3: crap / 文4: rubbish</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">文1 - 文2: 0.9568</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">文1 - 文3: 0.8490</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">文1 - 文4: 0.8169</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">文2 - 文3: 0.8352</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">文2 - 文4: 0.7938</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">文3 - 文4: 0.9226</span></span>
+<span class="line"></span></code></pre>
+<!-- /output -->
+
+      </article>
+
+      <nav class="pager" aria-label="Pagination">
+
+        <a class="pager-link pager-link--prev" rel="prev" href="/lyren-nlp100/ch09/83/index.html">
+          <span class="pager-label">Previous</span>
+          <span class="pager-title">83. CLSトークンによる文ベクトル</span>
+        </a>
+
+
+        <a class="pager-link pager-link--next" rel="next" href="/lyren-nlp100/ch09/85/index.html">
+          <span class="pager-label">Next</span>
+          <span class="pager-title">85. データセットの準備</span>
+        </a>
+
+      </nav>
+
+
+
+
+
+
+<footer class="site-footer">
+  
+  <p class="footer-message">問題文は <a href="https://nlp100.github.io/2025/ja/">言語処理100本ノック 2025</a> (岡崎直観) より引用。<a href="https://creativecommons.org/licenses/by/4.0/deed.ja">CC BY 4.0</a>。</p>
+   
+  <p class="footer-copyright">解答: Lyren による実装</p>
+  
+</footer>
+
+
+    </main>
+
+    <aside class="toc" aria-label="On this page">
+      <div class="toc-title">On this page</div>
+      <ul class="toc-list">
+        <li class="toc-item"><a href="#84-平均による文ベクトル" class="toc-link toc-link--depth-1">84. 平均による文ベクトル</a></li>
+        <li class="toc-item"><a href="#問題" class="toc-link toc-link--depth-2">問題</a></li>
+        <li class="toc-item"><a href="#方針" class="toc-link toc-link--depth-2">方針</a></li>
+        <li class="toc-item"><a href="#コード" class="toc-link toc-link--depth-2">コード</a></li>
+        <li class="toc-item"><a href="#実行結果" class="toc-link toc-link--depth-2">実行結果</a></li>
+
+      </ul>
+    </aside>
+
+  </div>
+  <footer class="mobile-footer">
+    <button class="mobile-footer-btn" aria-label="Menu" aria-controls="ox-sidebar" aria-expanded="false" data-mobile-menu>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M3 12h18M3 6h18M3 18h18"/>
+      </svg>
+      <span class="mobile-footer-label">Menu</span>
+    </button>
+    <button class="mobile-footer-btn" aria-label="Search" data-mobile-search>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+      </svg>
+      <span class="mobile-footer-label">Search</span>
+    </button>
+    <button class="mobile-footer-btn" aria-label="Theme" data-mobile-theme>
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+      </svg>
+      <span class="mobile-footer-label">Theme</span>
+    </button>
+
+  </footer>
+  <script defer src="/lyren-nlp100/assets/ox-content-core-1f2aad8635.js"></script>
+</body>
+</html>

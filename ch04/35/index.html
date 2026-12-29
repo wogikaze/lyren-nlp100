@@ -1,0 +1,2066 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>(() => {
+  const root = document.documentElement;
+  let stored = null;
+
+  try {
+    stored = localStorage.getItem("theme");
+  } catch {
+    // Storage may be unavailable in privacy modes. The system scheme remains usable.
+  }
+
+  if (stored === "light" || stored === "dark") {
+    root.setAttribute("data-theme", stored);
+  } else {
+    root.removeAttribute("data-theme");
+  }
+})();
+</script>
+  <title>35. 係り受け木 - 言語処理100本ノック 2025 in Lyren</title>
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="35. 係り受け木 - 言語処理100本ノック 2025 in Lyren">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="35. 係り受け木 - 言語処理100本ノック 2025 in Lyren">
+  <link rel="stylesheet" href="/lyren-nlp100/assets/ox-content-core-6f11c0b92f.css">
+  <style>@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  /* The page background is propagated to the canvas, so it is painted outside
+     the root element and never lands in the `root` snapshot. Anything the
+     snapshots leave transparent therefore falls through the pseudo tree to
+     whatever the compositor has behind it, which is not the page. The UA
+     cross-fade hides that — `plus-lighter` is chosen precisely so the outgoing
+     and incoming alphas sum back to one — but only while it is running.
+     Painting the page color on the overlay itself removes the dependency, so a
+     browser whose blend arrives late, or a transition that is skipped partway,
+     still has the page color behind it rather than a black or white gap. */
+  ::view-transition {
+    background-color: var(--ox-content-mpa-navigation-bg, var(--octc-color-bg, Canvas));
+  }
+}</style>
+  <style>:root {
+  --octc-color-primary: #4f6fae;
+  --octc-color-primary-hover: #425f96;
+  --octc-color-bg: #ffffff;
+  --octc-color-bg-alt: #f5f7fb;
+  --octc-color-text: #131a30;
+  --octc-color-text-muted: #4f607b;
+  --octc-color-border: #d2dbea;
+  --octc-color-code-bg: #101a31;
+  --octc-color-code-bg-top: #18264a;
+  --octc-color-code-text: #edf3ff;
+}
+[data-theme="dark"] {
+  --octc-color-primary: #86a4da;
+  --octc-color-primary-hover: #a3bbe8;
+  --octc-color-bg: #060816;
+  --octc-color-bg-alt: #0d1528;
+  --octc-color-text: #ebf2ff;
+  --octc-color-text-muted: #8ea0bf;
+  --octc-color-border: #223252;
+  --octc-color-code-bg: #0a1020;
+  --octc-color-code-bg-top: #0a1020;
+  --octc-color-code-text: #e7f0ff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --octc-color-primary: #86a4da;
+    --octc-color-primary-hover: #a3bbe8;
+    --octc-color-bg: #060816;
+    --octc-color-bg-alt: #0d1528;
+    --octc-color-text: #ebf2ff;
+    --octc-color-text-muted: #8ea0bf;
+    --octc-color-border: #223252;
+    --octc-color-code-bg: #0a1020;
+    --octc-color-code-bg-top: #0a1020;
+    --octc-color-code-text: #e7f0ff;
+  }
+}
+:root {
+  --octc-sidebar-width: 260px;
+  --octc-header-height: 60px;
+  --octc-max-content-width: 960px;
+}
+:root {
+  --octc-font-sans: "IBM Plex Sans", "Avenir Next", "Segoe UI Variable", "Segoe UI", sans-serif;
+  --octc-font-mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+}
+.content pre.lyren { background: #14172b; color: #edf2fe; }
+.content pre.lyren code { display: block; background: transparent; }
+pre.lyren .t1 { color: #bbaaef; }
+pre.lyren .t2 { color: #82ddd5; }
+pre.lyren .t3 { color: #ffd397; }
+pre.lyren .t4 { color: #b4e5af; }
+pre.lyren .t5 { color: #a19fae; }
+.content details.lib { margin: 0.5rem 0; }
+.content details.lib > summary { cursor: pointer; font-family: monospace; padding: 0.25rem 0; }
+.content details.lib > pre { margin-top: 0.25rem; }</style>
+  
+</head>
+<body>
+
+  <header class="header">
+    <button class="menu-toggle" aria-label="Toggle menu" aria-controls="ox-sidebar-panel" popovertarget="ox-sidebar-panel">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round">
+        <path d="M3 12h18M3 6h18M3 18h18"/>
+      </svg>
+    </button>
+    <a href="/lyren-nlp100/index.html" class="header-title" aria-label="言語処理100本ノック 2025 in Lyren">
+
+
+
+
+      言語処理100本ノック 2025 in Lyren
+
+    </a>
+    <div class="header-actions">
+      <button class="search-button" aria-label="Search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <span>Search</span>
+        <kbd>&#8984;K</kbd>
+      </button>
+      <button class="theme-toggle" aria-label="Toggle theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="search-modal-overlay" role="dialog" aria-modal="true" aria-label="Search documentation">
+    <div class="search-modal">
+      <div class="search-header">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <input type="text" class="search-input" placeholder="Search documentation..." />
+        <button type="button" class="search-close">Esc</button>
+      </div>
+      <div class="search-results"></div>
+      <div class="search-footer">
+        <span><kbd>&#8593;</kbd><kbd>&#8595;</kbd> to navigate</span>
+        <span><kbd>Enter</kbd> to select</span>
+        <span><kbd>Esc</kbd> to close</span>
+      </div>
+    </div>
+  </div>
+  <div class="overlay"></div>
+  <div class="layout">
+
+    <div id="ox-sidebar-panel" class="sidebar-panel" popover="auto">
+    <aside id="ox-sidebar" class="sidebar">
+
+      <nav>
+<div class="nav-section">
+  <div class="nav-title">第1章: 準備運動</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/00/index.html" class="nav-link">00. パタトクカシーー</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/01/index.html" class="nav-link">01. タクシー</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/02/index.html" class="nav-link">02. 文字列の逆順</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/03/index.html" class="nav-link">03. 円周率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/04/index.html" class="nav-link">04. 元素記号</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/05/index.html" class="nav-link">05. n-gram</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/06/index.html" class="nav-link">06. 集合</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/07/index.html" class="nav-link">07. テンプレートによる文生成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/08/index.html" class="nav-link">08. 暗号文</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/09/index.html" class="nav-link">09. Typoglycemia</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第2章: UNIXコマンド</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/10/index.html" class="nav-link">10. 行数のカウント</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/11/index.html" class="nav-link">11. 先頭からN行を出力</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/12/index.html" class="nav-link">12. 末尾のN行を出力</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/13/index.html" class="nav-link">13. タブをスペースに置換</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/14/index.html" class="nav-link">14. 1列目を出力</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/15/index.html" class="nav-link">15. ファイルをN分割する</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/16/index.html" class="nav-link">16. ランダムに各行を並び替える</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/17/index.html" class="nav-link">17. １列目の文字列の異なり</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/18/index.html" class="nav-link">18. 各行の1列目の文字列の出現頻度を求め、出現頻度の高い順に並べる</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/19/index.html" class="nav-link">19. 3列目の数値の降順に各行を並び替える</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第3章: 正規表現</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/20/index.html" class="nav-link">20. JSONデータの読み込み</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/21/index.html" class="nav-link">21. カテゴリ名を含む行を抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/22/index.html" class="nav-link">22. カテゴリ名の抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/23/index.html" class="nav-link">23. セクション構造</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/24/index.html" class="nav-link">24. ファイル参照の抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/25/index.html" class="nav-link">25. テンプレートの抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/26/index.html" class="nav-link">26. 強調マークアップの除去</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/27/index.html" class="nav-link">27. 内部リンクの除去</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/28/index.html" class="nav-link">28. MediaWikiマークアップの除去</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/29/index.html" class="nav-link">29. 国旗画像のURLを取得する</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第4章: 言語解析</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/30/index.html" class="nav-link">30. 動詞</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/31/index.html" class="nav-link">31. 動詞の原型</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/32/index.html" class="nav-link">32. 「AのB」</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/33/index.html" class="nav-link">33. 係り受け解析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/34/index.html" class="nav-link">34. 主述の関係</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/35/index.html" class="nav-link active">35. 係り受け木</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/36/index.html" class="nav-link">36. 単語の出現頻度</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/37/index.html" class="nav-link">37. 名詞の出現頻度</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/38/index.html" class="nav-link">38. TF・IDF</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/39/index.html" class="nav-link">39. Zipfの法則</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第5章: 大規模言語モデル</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/40/index.html" class="nav-link">40. Zero-Shot推論</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/41/index.html" class="nav-link">41. Few-Shot推論</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/42/index.html" class="nav-link">42. 多肢選択問題の正解率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/43/index.html" class="nav-link">43. 応答のバイアス</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/44/index.html" class="nav-link">44. 対話</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/45/index.html" class="nav-link">45. マルチターン対話</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/46/index.html" class="nav-link">46. 川柳の生成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/47/index.html" class="nav-link">47. LLMによる評価</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/48/index.html" class="nav-link">48. LLMによる評価の頑健性</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/49/index.html" class="nav-link">49. トークン化</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第6章: 単語ベクトル</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/50/index.html" class="nav-link">50. 単語ベクトルの読み込みと表示</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/51/index.html" class="nav-link">51. 単語の類似度</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/52/index.html" class="nav-link">52. 類似度の高い単語10件</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/53/index.html" class="nav-link">53. 加法構成性によるアナロジー</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/54/index.html" class="nav-link">54. アナロジーデータでの実験</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/55/index.html" class="nav-link">55. アナロジータスクでの正解率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/56/index.html" class="nav-link">56. WordSimilarity-353での評価</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/57/index.html" class="nav-link">57. k-meansクラスタリング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/58/index.html" class="nav-link">58. Ward法によるクラスタリング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/59/index.html" class="nav-link">59. t-SNEによる可視化</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第7章: 機械学習</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/60/index.html" class="nav-link">60. データの入手・整形</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/61/index.html" class="nav-link">61. 特徴ベクトル</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/62/index.html" class="nav-link">62. 学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/63/index.html" class="nav-link">63. 予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/64/index.html" class="nav-link">64. 条件付き確率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/65/index.html" class="nav-link">65. テキストのポジネガの予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/66/index.html" class="nav-link">66. 混同行列の作成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/67/index.html" class="nav-link">67. 精度の計測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/68/index.html" class="nav-link">68. 特徴量の重みの確認</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/69/index.html" class="nav-link">69. 正則化パラメータの変更</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第8章: ニューラルネット</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/70/index.html" class="nav-link">70. 単語埋め込みの読み込み</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/71/index.html" class="nav-link">71. データセットの読み込み</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/72/index.html" class="nav-link">72. Bag of wordsモデルの構築</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/73/index.html" class="nav-link">73. モデルの学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/74/index.html" class="nav-link">74. モデルの評価</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/75/index.html" class="nav-link">75. パディング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/76/index.html" class="nav-link">76. ミニバッチ学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/77/index.html" class="nav-link">77. GPU上での学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/78/index.html" class="nav-link">78. 単語埋め込みのファインチューニング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/79/index.html" class="nav-link">79. アーキテクチャの変更</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第9章: 事前学習済み言語モデル（BERT型）</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/80/index.html" class="nav-link">80. トークン化</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/81/index.html" class="nav-link">81. マスクの予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/82/index.html" class="nav-link">82. マスクのtop-k予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/83/index.html" class="nav-link">83. CLSトークンによる文ベクトル</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/84/index.html" class="nav-link">84. 平均による文ベクトル</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/85/index.html" class="nav-link">85. データセットの準備</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/86/index.html" class="nav-link">86. ミニバッチの作成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/87/index.html" class="nav-link">87. ファインチューニング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/88/index.html" class="nav-link">88. 極性分析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/89/index.html" class="nav-link">89. アーキテクチャの変更</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第10章: 事前学習済み言語モデル（GPT型）</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/90/index.html" class="nav-link">90. 次単語予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/91/index.html" class="nav-link">91. 続きのテキストの予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/92/index.html" class="nav-link">92. 予測されたテキストの確率を計算</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/93/index.html" class="nav-link">93. パープレキシティ</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/94/index.html" class="nav-link">94. チャットテンプレート</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/95/index.html" class="nav-link">95. マルチターンのチャット</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/96/index.html" class="nav-link">96. プロンプトによる感情分析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/97/index.html" class="nav-link">97. 埋め込みに基づく感情分析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/98/index.html" class="nav-link">98. ファインチューニング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/99/index.html" class="nav-link">99. 選好チューニング</a></li>
+  </ul>
+</div>
+
+      </nav>
+
+    </aside>
+    </div>
+    <script>(() => {
+  const sidebar = document.getElementById("ox-sidebar");
+  if (!sidebar) return;
+
+  const read = (storage, key) => {
+    try {
+      return window[storage].getItem(key);
+    } catch {
+      return null;
+    }
+  };
+
+  sidebar.querySelectorAll("details[data-ox-nav-state-key]").forEach((details) => {
+    const key = details.getAttribute("data-ox-nav-state-key");
+    const state = read("localStorage", "ox-content:nav:/lyren-nlp100/:" + key);
+    if (state === "open") {
+      details.open = true;
+    } else if (state === "closed") {
+      details.open = false;
+    }
+  });
+
+  const saved = parseInt(read("sessionStorage", "sidebarScroll") ?? "", 10);
+  if (saved > 0) sidebar.scrollTop = saved;
+
+  const active = sidebar.querySelector(".nav-link.active");
+  const view = sidebar.clientHeight;
+  if (!active || !view || !active.getClientRects().length) return;
+  const top =
+    active.getBoundingClientRect().top - sidebar.getBoundingClientRect().top + sidebar.scrollTop;
+  if (top < sidebar.scrollTop || top + active.offsetHeight > sidebar.scrollTop + view) {
+    sidebar.scrollTop = Math.max(0, top - view / 3);
+  }
+})();
+</script>
+
+    <main class="main main--with-toc">
+
+
+      <nav class="ox-breadcrumbs" aria-label="Breadcrumb">
+        <ol class="ox-breadcrumbs-list">
+
+          <li class="ox-breadcrumbs-item">
+
+
+            <a class="ox-breadcrumbs-link" href="/lyren-nlp100/index.html">言語処理100本ノック 2025 in Lyren</a>
+
+
+          </li>
+
+          <li class="ox-breadcrumbs-item">
+
+
+            <span class="ox-breadcrumbs-text">第4章: 言語解析</span>
+
+
+          </li>
+
+          <li class="ox-breadcrumbs-item">
+
+            <span class="ox-breadcrumbs-current" aria-current="page">35. 係り受け木</span>
+
+          </li>
+
+        </ol>
+      </nav>
+
+<article class="content">
+<h1 id="35-係り受け木">35. 係り受け木</h1>
+<h2 id="問題">問題</h2>
+<blockquote>
+<p>「メロスは激怒した。」の係り受け木を可視化せよ。</p>
+</blockquote>
+<p>出典: <a href="https://nlp100.github.io/2025/ja/ch04.html" target="_blank" rel="noopener noreferrer">言語処理100本ノック 2025</a>（岡崎直観）より引用、<a href="https://creativecommons.org/licenses/by/4.0/deed.ja" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p>
+<h2 id="方針">方針</h2>
+<p>文節を左から語順に並べ、根からの深さを高さにして、係り元から係り先へ矢印(先端の丸)を引いた SVG を
+Lyren で書き出す。箱の中の「/」は形態素の区切り。指定の文は 2 文節だけなので、参考に本文の 2 文目も描いた。</p>
+<h2 id="図">図</h2>
+<p>「メロスは激怒した。」の係り受け木:</p>
+<p><img src="../35.svg" alt="メロスは激怒した。の係り受け木"></p>
+<p>参考: 2 文目の係り受け木:</p>
+<p><img src="../35b.svg" alt="必ず、かの邪智暴虐の王を除かなければならぬと決意した。の係り受け木"></p>
+<h2 id="コード">コード</h2>
+<!-- code: src/ch04/p35.lyr -->
+<pre class="lyren"><code class="language-lyren"><span class="t5">// 35. 係り受け木: 「メロスは激怒した。」の係り受け木を SVG で描く。文節は</span>
+<span class="t5">// 左から右へ順に並べ、係り先より 1 段下に置き、係り先へ向かう矢印を引く。</span>
+<span class="t5">// テキストの 2 つ目の長い文も描く。</span>
+<span class="t1">let</span> env.core.(
+  array.(<span class="t2">vec</span>),
+  bool.(<span class="t3">false</span>, <span class="t3">true</span>),
+  effect.(diverge, fail, log, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, <span class="t2">ref</span>),
+  num.(<span class="t2">u32</span>),
+  result.(err, ok),
+  text.(<span class="t2">str</span>, <span class="t2">string</span>),
+)
+<span class="t1">let</span> env.deps.nlp.ja.dep
+<span class="t1">let</span> env.deps.nlp.ja.kakari
+<span class="t1">let</span> env.deps.nlp.ja.melos
+<span class="t1">let</span> env.deps.nlp.ja.morph
+<span class="t1">let</span> env.std.(fs, host.(success), io.(println), text, text.builder, text.builder.(builder), text.utf8, <span class="t2">vec</span>)
+
+<span class="t1">let</span> r := arena <span class="t3">4000000000</span>
+
+<span class="t1">let</span> value : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | v i <span class="t1">when</span> i &lt; vec.len v -&gt; v[i]
+  | _ _ -&gt; <span class="t3">0</span>
+
+<span class="t5">// 文節 b から根までの段数。</span>
+<span class="t1">let</span> depth : <span class="t2">ref</span> kakari.parser -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> / diverge :=
+  | p b n -&gt; (
+    <span class="t1">let</span> h := kakari.head p b;
+    <span class="t1">match</span> h &lt; b || b &lt; h <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; depth p h (n + <span class="t3">1</span>)
+      | <span class="t3">false</span> -&gt; n
+  )
+
+<span class="t5">// 文節 b の単語を " / " で区切って並べる。</span>
+<span class="t1">let</span> label : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> kakari.parser -&gt; mut builder -&gt; () / alloc, fail oom, state, diverge :=
+  | i stop p out <span class="t1">when</span> i &lt; stop -&gt; (
+    <span class="t1">match</span> builder.len out <span class="t1">with</span>
+      | <span class="t3">0</span> -&gt; ()
+      | _ -&gt; builder.add <span class="t4">" / "</span> out;
+    builder.add (dep.form p.words i) out;
+    label (i + <span class="t3">1</span>) stop p out
+  )
+  | _ _ _ _ -&gt; ()
+
+<span class="t5">// 文節ごとに 3 つの数: 左端、箱の幅 (文字数で決める)、深さ。</span>
+<span class="t5">// 図全体の幅は末尾に入る。</span>
+<span class="t1">let</span> layout : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> kakari.parser -&gt; mut builder -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | b left p text out <span class="t1">when</span> b &lt; kakari.count p -&gt; (
+    builder.clear text;
+    label (kakari.start p b) (kakari.stop p b) p text;
+    <span class="t1">let</span> width := <span class="t3">16</span> * utf8.count (builder.view text) + <span class="t3">16</span>;
+    <span class="t1">let</span> _ := vec.push left out;
+    <span class="t1">let</span> _ := vec.push width out;
+    <span class="t1">let</span> _ := vec.push (depth p b <span class="t3">0</span>) out;
+    layout (b + <span class="t3">1</span>) (left + width + <span class="t3">24</span>) p text out
+  )
+  | _ left _ _ out -&gt; (<span class="t1">let</span> _ := vec.push left out; ())
+
+<span class="t1">let</span> deepest : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> / diverge :=
+  | b v top <span class="t1">when</span> <span class="t3">3</span> * b + <span class="t3">2</span> &lt; vec.len v -&gt; (
+    <span class="t1">match</span> top &lt; value v (<span class="t3">3</span> * b + <span class="t3">2</span>) <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; deepest (b + <span class="t3">1</span>) v (value v (<span class="t3">3</span> * b + <span class="t3">2</span>))
+      | <span class="t3">false</span> -&gt; deepest (b + <span class="t3">1</span>) v top
+  )
+  | _ _ top -&gt; top
+
+<span class="t1">let</span> top_of : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | d -&gt; <span class="t3">16</span> + <span class="t3">80</span> * d
+
+<span class="t1">let</span> middle : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | v b -&gt; value v (<span class="t3">3</span> * b) + (value v (<span class="t3">3</span> * b + <span class="t3">1</span>) &gt;&gt; <span class="t3">1</span>)
+
+<span class="t1">let</span> add : <span class="t2">string</span> -&gt; mut builder -&gt; () / alloc, fail oom, state :=
+  | s out -&gt; builder.add (string.view s) out
+
+<span class="t5">// 文節 b の箱と、その上端から係り先の下端への矢印。</span>
+<span class="t1">let</span> box : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> kakari.parser -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; mut builder -&gt; mut builder -&gt; () / alloc, fail oom, state, diverge :=
+  | b p v text out -&gt; (
+    <span class="t1">let</span> x := value v (<span class="t3">3</span> * b);
+    <span class="t1">let</span> w := value v (<span class="t3">3</span> * b + <span class="t3">1</span>);
+    <span class="t1">let</span> y := top_of (value v (<span class="t3">3</span> * b + <span class="t3">2</span>));
+    add <span class="t4">"&lt;rect x=\"</span>${x}<span class="t4">\" y=\"</span>${y}<span class="t4">\" width=\"</span>${w}<span class="t4">\" height=\"30\" rx=\"4\" fill=\"none\" stroke=\"#4269d0\"/&gt;\n"</span> out;
+    builder.clear text;
+    label (kakari.start p b) (kakari.stop p b) p text;
+    <span class="t1">let</span> m := middle v b;
+    <span class="t1">let</span> base := y + <span class="t3">20</span>;
+    add <span class="t4">"&lt;text x=\"</span>${m}<span class="t4">\" y=\"</span>${base}<span class="t4">\" text-anchor=\"middle\"&gt;"</span> out;
+    builder.add (builder.view text) out;
+    builder.add <span class="t4">"&lt;/text&gt;\n"</span> out;
+    <span class="t1">let</span> h := kakari.head p b;
+    <span class="t1">match</span> h &lt; b || b &lt; h <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; arrow m y (middle v h) (top_of (value v (<span class="t3">3</span> * h + <span class="t3">2</span>)) + <span class="t3">30</span>) out
+      | <span class="t3">false</span> -&gt; ()
+  )
+
+<span class="t1">let</span> arrow : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut builder -&gt; () / alloc, fail oom, state :=
+  | x1 y1 x2 y2 out -&gt; (
+    add <span class="t4">"&lt;line x1=\"</span>${x1}<span class="t4">\" y1=\"</span>${y1}<span class="t4">\" x2=\"</span>${x2}<span class="t4">\" y2=\"</span>${y2}<span class="t4">\" stroke=\"#555555\"/&gt;\n"</span> out;
+    add <span class="t4">"&lt;circle cx=\"</span>${x2}<span class="t4">\" cy=\"</span>${y2}<span class="t4">\" r=\"4\" fill=\"#555555\"/&gt;\n"</span> out
+  )
+
+<span class="t1">let</span> draw : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> kakari.parser -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; mut builder -&gt; mut builder -&gt; () / alloc, fail oom, state, diverge :=
+  | b p v text out <span class="t1">when</span> b &lt; kakari.count p -&gt; (
+    box b p v text out;
+    draw (b + <span class="t3">1</span>) p v text out
+  )
+  | _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> width_of : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">u32</span> :=
+  | v <span class="t1">when</span> <span class="t3">0</span> &lt; vec.len v -&gt; value v (vec.len v - <span class="t3">1</span>)
+  | _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> write : <span class="t2">str</span> -&gt; <span class="t2">ref</span> builder -&gt; () / alloc, fail oom, fs.write, log, state :=
+  | name c -&gt; (
+    <span class="t1">let</span> path := <span class="t4">"public/ch04/</span>${name}<span class="t4">"</span>;
+    <span class="t1">let</span> body := builder.text c;
+    <span class="t1">match</span> fs.write_text (<span class="t2">ref</span> path) (<span class="t2">ref</span> body) <span class="t1">with</span>
+      | ok () -&gt; println <span class="t4">"wrote public/ch04/</span>${name}<span class="t4">"</span>
+      | err _ -&gt; println <span class="t4">"cannot write public/ch04/</span>${name}<span class="t4">"</span>
+  )
+
+<span class="t1">let</span> printed : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> kakari.parser -&gt; mut builder -&gt; mut builder -&gt; () / alloc, fail oom, log, state, diverge :=
+  | b p left right <span class="t1">when</span> b &lt; kakari.count p -&gt; (
+    <span class="t1">let</span> h := kakari.head p b;
+    builder.clear left;
+    label (kakari.start p b) (kakari.stop p b) p left;
+    builder.clear right;
+    <span class="t1">match</span> h &lt; b || b &lt; h <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; label (kakari.start p h) (kakari.stop p h) p right
+      | <span class="t3">false</span> -&gt; builder.add <span class="t4">"ROOT"</span> right;
+    <span class="t1">let</span> s := <span class="t4">"  [</span>${builder.view left}<span class="t4">] -&gt; [</span>${builder.view right}<span class="t4">]"</span>;
+    println s;
+    printed (b + <span class="t3">1</span>) p left right
+  )
+  | _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> tree : <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; mut morph.tagger -&gt; mut kakari.parser -&gt; () / alloc, fail oom, fs.write, log, state, diverge :=
+  | name sentence t p -&gt; (
+    kakari.run sentence t p;
+    kakari.link p;
+    println <span class="t4">"</span>${sentence}<span class="t4">"</span>;
+    <span class="t1">let</span> text := mut (builder.empty_in r);
+    <span class="t1">let</span> other := mut (builder.empty_in r);
+    printed <span class="t3">0</span> p text other;
+    <span class="t1">let</span> v := mut (vec.empty_in r ());
+    layout <span class="t3">0</span> <span class="t3">16</span> p text v;
+    <span class="t1">let</span> out := mut (builder.empty_in r);
+    <span class="t1">let</span> width := width_of v;
+    <span class="t1">let</span> height := top_of (deepest <span class="t3">0</span> v <span class="t3">0</span>) + <span class="t3">46</span>;
+    add <span class="t4">"&lt;svg xmlns=\"http://www.w3.org/2000/svg\" width=\"</span>${width}<span class="t4">\" height=\"</span>${height}<span class="t4">\" font-family=\"sans-serif\" font-size=\"14\"&gt;\n"</span> out;
+    add <span class="t4">"&lt;rect width=\"</span>${width}<span class="t4">\" height=\"</span>${height}<span class="t4">\" fill=\"#ffffff\"/&gt;\n"</span> out;
+    draw <span class="t3">0</span> p v text out;
+    builder.add <span class="t4">"&lt;/svg&gt;\n"</span> out;
+    write name out
+  )
+
+<span class="t5">// テキストの 0 行目と 1 行目。</span>
+<span class="t1">let</span> trees : <span class="t2">u32</span> -&gt; mut morph.tagger -&gt; mut kakari.parser -&gt; () / alloc, fail oom, fs.write, log, state, diverge :=
+  | i t p <span class="t1">when</span> i &lt; <span class="t3">2</span> -&gt; (
+    <span class="t1">let</span> name := <span class="t1">match</span> i <span class="t1">with</span>
+      | <span class="t3">0</span> -&gt; <span class="t4">"35.svg"</span>
+      | _ -&gt; <span class="t4">"35b.svg"</span>;
+    tree name (melos.line i) t p;
+    trees (i + <span class="t3">1</span>) t p
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t1">let</span> main :=
+  | () -&gt; (
+    <span class="t1">let</span> t := mut (morph.load ());
+    <span class="t1">let</span> p := mut (kakari.load ());
+    trees <span class="t3">0</span> t p;
+    success
+  )
+</code></pre>
+<!-- /code -->
+<details class="lib"><summary>lib/ja/dep.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.ja.dep: CaboCha 方式の、文節を単位とする日本語係り受け解析器。</span>
+<span class="t5">//   1. チャンカ: 単語ごとに、そこから文節が始まるかをロジスティック回帰で判定する</span>
+<span class="t5">//   2. パーサ: 対数線形モデルが j &gt; i について「文節 i が文節 j に係る」を採点し</span>
+<span class="t5">//      (日本語は主辞後置)、動的計画法で係り受けが交差しない</span>
+<span class="t5">//      最良の木を求める</span>
+<span class="t5">// どちらも UD_Japanese-GSD 上で AdaGrad により学習する (src/ch04/train.lyr)。単語は</span>
+<span class="t5">// 表層形と、GSD の XPOS 列と同じ書式の品詞タグ (UniDic) で表す。</span>
+<span class="t1">let</span> env.core.(
+  arith.(bits),
+  array.(slice, <span class="t2">vec</span>),
+  bool.(<span class="t2">bool</span>, <span class="t3">false</span>, <span class="t3">true</span>),
+  effect.(diverge, fail, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, <span class="t2">ref</span>),
+  num.(<span class="t2">f32</span>, <span class="t2">f64</span>, <span class="t2">u32</span>, <span class="t2">u64</span>, <span class="t2">u8</span>),
+  option.(none, <span class="t2">option</span>, some),
+  result.(err, ok, <span class="t2">result</span>),
+  text.(<span class="t2">str</span>, <span class="t2">string</span>),
+)
+<span class="t1">let</span> env.std.(fs, hash, host.(io_error), math, num.<span class="t2">f64</span>, text, <span class="t2">vec</span>)
+
+<span class="t1">let</span> r := arena <span class="t3">4000000000</span>
+
+<span class="t1">let</span> {pub} features : <span class="t2">u32</span> := <span class="t3">2097152</span>
+
+<span class="t1">let</span> {pub} doc := (
+  forms : <span class="t2">vec</span> <span class="t2">string</span>,
+  tags  : <span class="t2">vec</span> <span class="t2">string</span>,
+)
+
+<span class="t1">let</span> {pub} empty_doc : () -&gt; doc :=
+  | () -&gt; doc (forms := vec.empty_in r (), tags := vec.empty_in r ())
+
+<span class="t1">let</span> {pub} clear : mut doc -&gt; () / state :=
+  | d -&gt; (
+    vec.truncate <span class="t3">0</span> d.forms;
+    vec.truncate <span class="t3">0</span> d.tags;
+  )
+
+<span class="t1">let</span> {pub} push_word : <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; mut doc -&gt; () / alloc, fail oom, state :=
+  | form tag d -&gt; (
+    <span class="t1">let</span> _ := vec.push <span class="t4">"</span>${form}<span class="t4">"</span> d.forms;
+    <span class="t1">let</span> _ := vec.push <span class="t4">"</span>${tag}<span class="t4">"</span> d.tags;
+    ()
+  )
+
+<span class="t1">let</span> {pub} form : <span class="t2">ref</span> doc -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> :=
+  | d i <span class="t1">when</span> i &lt; vec.len d.forms -&gt; string.view d.forms[i]
+  | _ _ -&gt; <span class="t4">""</span>
+
+<span class="t1">let</span> {pub} tag : <span class="t2">ref</span> doc -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> :=
+  | d i <span class="t1">when</span> i &lt; vec.len d.tags -&gt; string.view d.tags[i]
+  | _ _ -&gt; <span class="t4">""</span>
+
+<span class="t5">// タグの最初の部分: 名詞-普通名詞-一般 なら 名詞。</span>
+<span class="t1">let</span> {pub} major : <span class="t2">str</span> -&gt; <span class="t2">str</span> :=
+  | t -&gt; <span class="t1">match</span> text.cut <span class="t4">"-"</span> t <span class="t1">with</span>
+    | some (a, _) -&gt; a
+    | none -&gt; t
+
+<span class="t5">// 最初の 2 つの部分。</span>
+<span class="t1">let</span> minor : <span class="t2">str</span> -&gt; (<span class="t2">str</span>, <span class="t2">str</span>) :=
+  | t -&gt; <span class="t1">match</span> text.cut <span class="t4">"-"</span> t <span class="t1">with</span>
+    | some (a, rest) -&gt; (
+      <span class="t1">match</span> text.cut <span class="t4">"-"</span> rest <span class="t1">with</span>
+        | some (b, _) -&gt; (a, b)
+        | none -&gt; (a, rest)
+    )
+    | none -&gt; (t, <span class="t4">""</span>)
+
+<span class="t5">// ----- 素性 -----</span>
+
+<span class="t1">let</span> mixed : <span class="t2">str</span> -&gt; <span class="t2">u64</span> -&gt; <span class="t2">u64</span> :=
+  | s h -&gt; hash.byte <span class="t3">31</span> (hash.text s h)
+
+<span class="t1">let</span> push : <span class="t2">u64</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state :=
+  | h out -&gt; (
+    <span class="t1">let</span> _ := vec.push (low (hash.mix h)) out;
+    ()
+  )
+
+<span class="t1">let</span> low : <span class="t2">u64</span> -&gt; <span class="t2">u32</span> :=
+  | h -&gt; <span class="t2">u32</span> (h &amp; <span class="t3">2097151</span>)
+
+<span class="t1">let</span> one : <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state :=
+  | name a out -&gt; push (hash.start |&gt; mixed name |&gt; mixed a) out
+
+<span class="t1">let</span> two : <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state :=
+  | name a b out -&gt; push (hash.start |&gt; mixed name |&gt; mixed a |&gt; mixed b) out
+
+<span class="t1">let</span> three : <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state :=
+  | name a b c out -&gt; push (hash.start |&gt; mixed name |&gt; mixed a |&gt; mixed b |&gt; mixed c) out
+
+<span class="t5">// 単語 lo..hi の文における「単語 i から文節が始まる」の素性。</span>
+<span class="t1">let</span> {pub} chunk_features : <span class="t2">ref</span> doc -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state :=
+  | d lo i hi out -&gt; (
+    <span class="t1">let</span> t0 := tag d i;
+    <span class="t1">let</span> t1 := tag d (before lo i <span class="t3">1</span>);
+    <span class="t1">let</span> t2 := tag d (before lo i <span class="t3">2</span>);
+    <span class="t1">let</span> f0 := form d i;
+    <span class="t1">let</span> f1 := form d (before lo i <span class="t3">1</span>);
+    <span class="t1">let</span> n := after hi i;
+    <span class="t1">let</span> tn := tag d n;
+    one <span class="t4">"c-bias"</span> <span class="t4">""</span> out;
+    one <span class="t4">"c-t0"</span> t0 out;
+    one <span class="t4">"c-t1"</span> t1 out;
+    one <span class="t4">"c-f0"</span> f0 out;
+    one <span class="t4">"c-f1"</span> f1 out;
+    two <span class="t4">"c-t10"</span> t1 t0 out;
+    two <span class="t4">"c-f0t1"</span> f0 t1 out;
+    two <span class="t4">"c-f1t0"</span> f1 t0 out;
+    two <span class="t4">"c-f10"</span> f1 f0 out;
+    three <span class="t4">"c-t210"</span> t2 t1 t0 out;
+    two <span class="t4">"c-t0n"</span> t0 tn out;
+    two <span class="t4">"c-t1m"</span> (major t1) (major t0) out
+  )
+
+<span class="t5">// 文より前の単語番号にはタグがない。vec.len はわざと範囲外の値にしている。</span>
+<span class="t1">let</span> before : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | lo i k <span class="t1">when</span> lo &lt;= i &amp;&amp; k &lt;= i - lo -&gt; i - k
+  | _ _ _ -&gt; <span class="t3">4294967295</span>
+
+<span class="t1">let</span> after : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | hi i <span class="t1">when</span> i &lt; hi &amp;&amp; <span class="t3">1</span> &lt; hi - i -&gt; i + <span class="t3">1</span>
+  | _ _ -&gt; <span class="t3">4294967295</span>
+
+<span class="t5">// ----- 文節 -----</span>
+
+<span class="t5">// 文節ごとに 6 つの数: 先頭の単語、末尾の次の単語、主辞の単語、機能語、</span>
+<span class="t5">// フラグ (1 読点、2 句点、4 括弧)、未使用。</span>
+<span class="t1">let</span> {pub} unit_size : <span class="t2">u32</span> := <span class="t3">6</span>
+
+<span class="t1">let</span> {pub} units_in : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">u32</span> :=
+  | u -&gt; vec.len u &gt;&gt; <span class="t3">2</span>
+
+<span class="t1">let</span> at : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | v i <span class="t1">when</span> i &lt; vec.len v -&gt; v[i]
+  | _ _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> {pub} unit_start : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | u b -&gt; at u (<span class="t3">4</span> * b)
+
+<span class="t1">let</span> {pub} unit_stop : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | u b -&gt; at u (<span class="t3">4</span> * b + <span class="t3">1</span>)
+
+<span class="t1">let</span> head_word : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | u b -&gt; at u (<span class="t3">4</span> * b + <span class="t3">2</span>)
+
+<span class="t1">let</span> func_word : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | u b -&gt; at u (<span class="t3">4</span> * b + <span class="t3">3</span>) &amp; <span class="t3">16777215</span>
+
+<span class="t1">let</span> flags : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | u b -&gt; at u (<span class="t3">4</span> * b + <span class="t3">3</span>) &gt;&gt; <span class="t3">24</span>
+
+<span class="t1">let</span> function_like : <span class="t2">str</span> -&gt; <span class="t2">bool</span> :=
+  | m -&gt; text.equal m <span class="t4">"助詞"</span> || text.equal m <span class="t4">"助動詞"</span> || text.equal m <span class="t4">"補助記号"</span> || text.equal m <span class="t4">"空白"</span>
+
+<span class="t5">// s から e の中で、助詞・助動詞・記号でない最後の単語。なければ s。</span>
+<span class="t1">let</span> content : <span class="t2">ref</span> doc -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> / diverge :=
+  | d s e <span class="t1">when</span> s &lt; e &amp;&amp; <span class="t3">0</span> &lt; e -&gt; (
+    <span class="t1">let</span> j := e - <span class="t3">1</span>;
+    <span class="t1">match</span> function_like (major (tag d j)) <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; content d s j
+      | <span class="t3">false</span> -&gt; j
+  )
+  | _ s _ -&gt; s
+
+<span class="t1">let</span> last_word : <span class="t2">ref</span> doc -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> / diverge :=
+  | d s e <span class="t1">when</span> s &lt; e &amp;&amp; <span class="t3">0</span> &lt; e -&gt; (
+    <span class="t1">let</span> j := e - <span class="t3">1</span>;
+    <span class="t1">match</span> text.equal (major (tag d j)) <span class="t4">"補助記号"</span> <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; last_word d s j
+      | <span class="t3">false</span> -&gt; j
+  )
+  | _ s _ -&gt; s
+
+<span class="t1">let</span> marks : <span class="t2">ref</span> doc -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> / diverge :=
+  | d s e bits <span class="t1">when</span> s &lt; e -&gt; marks d (s + <span class="t3">1</span>) e (bits | mark_of (tag d s))
+  | _ _ _ bits -&gt; bits
+
+<span class="t1">let</span> mark_of : <span class="t2">str</span> -&gt; <span class="t2">u32</span> :=
+  | t <span class="t1">when</span> text.has <span class="t4">"読点"</span> t -&gt; <span class="t3">1</span>
+  | t <span class="t1">when</span> text.has <span class="t4">"句点"</span> t -&gt; <span class="t3">2</span>
+  | t <span class="t1">when</span> text.has <span class="t4">"括弧"</span> t -&gt; <span class="t3">4</span>
+  | _ -&gt; <span class="t3">0</span>
+
+<span class="t5">// 単語 s..e からなる文節を追加する。</span>
+<span class="t1">let</span> {pub} add_unit : <span class="t2">ref</span> doc -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | d s e out -&gt; (
+    <span class="t1">let</span> h := content d s e;
+    <span class="t1">let</span> f := last_word d s e;
+    <span class="t1">let</span> m := marks d s e <span class="t3">0</span>;
+    <span class="t1">let</span> _ := vec.push s out;
+    <span class="t1">let</span> _ := vec.push e out;
+    <span class="t1">let</span> _ := vec.push h out;
+    <span class="t1">let</span> _ := vec.push ((f &amp; <span class="t3">16777215</span>) | (m &lt;&lt; <span class="t3">24</span>)) out;
+    ()
+  )
+
+<span class="t1">let</span> flag_text : <span class="t2">u32</span> -&gt; <span class="t2">str</span> :=
+  | <span class="t3">0</span> -&gt; <span class="t4">"0"</span>
+  | <span class="t3">1</span> -&gt; <span class="t4">"1"</span>
+  | <span class="t3">2</span> -&gt; <span class="t4">"2"</span>
+  | <span class="t3">3</span> -&gt; <span class="t4">"3"</span>
+  | <span class="t3">4</span> -&gt; <span class="t4">"4"</span>
+  | <span class="t3">5</span> -&gt; <span class="t4">"5"</span>
+  | <span class="t3">6</span> -&gt; <span class="t4">"6"</span>
+  | _ -&gt; <span class="t4">"7"</span>
+
+<span class="t1">let</span> distance : <span class="t2">u32</span> -&gt; <span class="t2">str</span> :=
+  | <span class="t3">1</span> -&gt; <span class="t4">"1"</span>
+  | <span class="t3">2</span> -&gt; <span class="t4">"2"</span>
+  | n <span class="t1">when</span> n &lt;= <span class="t3">4</span> -&gt; <span class="t4">"4"</span>
+  | n <span class="t1">when</span> n &lt;= <span class="t3">7</span> -&gt; <span class="t4">"7"</span>
+  | _ -&gt; <span class="t4">"8"</span>
+
+<span class="t1">let</span> small : <span class="t2">u32</span> -&gt; <span class="t2">str</span> :=
+  | <span class="t3">0</span> -&gt; <span class="t4">"0"</span>
+  | <span class="t3">1</span> -&gt; <span class="t4">"1"</span>
+  | _ -&gt; <span class="t4">"2"</span>
+
+<span class="t5">// 文節 i と j の間にあるもの: 読点。ビット 1 は i と同じ助詞を持つ別の文節。</span>
+<span class="t5">// bit 2: a は; bit 4: a verb.</span>
+<span class="t1">let</span> between : <span class="t2">ref</span> doc -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; (<span class="t2">u32</span>, <span class="t2">u32</span>) / diverge :=
+  | d u k j mine commas bits <span class="t1">when</span> k &lt; j -&gt; (
+    <span class="t1">let</span> f := form d (func_word u k);
+    <span class="t1">let</span> c := commas + (flags u k &amp; <span class="t3">1</span>);
+    <span class="t1">let</span> same := bit (text.equal f mine) <span class="t3">1</span>;
+    <span class="t1">let</span> topic := bit (text.equal f <span class="t4">"は"</span>) <span class="t3">2</span>;
+    <span class="t1">let</span> verb := bit (text.equal (major (tag d (head_word u k))) <span class="t4">"動詞"</span>) <span class="t3">4</span>;
+    between d u (k + <span class="t3">1</span>) j mine c (bits | same | topic | verb)
+  )
+  | _ _ _ _ _ commas bits -&gt; (commas, bits)
+
+<span class="t1">let</span> bit : <span class="t2">bool</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | <span class="t3">true</span> n -&gt; n
+  | <span class="t3">false</span> _ -&gt; <span class="t3">0</span>
+
+<span class="t5">// 「文節 i が文節 j に係る」の素性。ここで i &lt; j &lt; n。</span>
+<span class="t1">let</span> {pub} pair_features : <span class="t2">ref</span> doc -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | d u n i j out -&gt; (
+    <span class="t1">let</span> at_ := tag d (head_word u i);
+    <span class="t1">let</span> af := form d (head_word u i);
+    <span class="t1">let</span> bt := tag d (func_word u i);
+    <span class="t1">let</span> b := form d (func_word u i);
+    <span class="t1">let</span> ct := tag d (head_word u j);
+    <span class="t1">let</span> cf := form d (head_word u j);
+    <span class="t1">let</span> dt := tag d (func_word u j);
+    <span class="t1">let</span> df := form d (func_word u j);
+    <span class="t1">let</span> ds := distance (gap i j);
+    <span class="t1">let</span> ci := flag_text (flags u i);
+    <span class="t1">let</span> cj := flag_text (flags u j);
+    lexical at_ af bt b ct cf dt df out;
+    shape at_ bt b ct dt df ds ci cj out;
+    <span class="t1">let</span> nt := tag d (head_word u (i + <span class="t3">1</span>));
+    <span class="t1">let</span> nb := form d (func_word u (i + <span class="t3">1</span>));
+    <span class="t1">let</span> after_j := after_unit n j;
+    <span class="t1">let</span> jb := tag d (head_word u after_j);
+    <span class="t1">let</span> jf := form d (func_word u after_j);
+    around bt b ct nt nb jb jf ds df out;
+    <span class="t1">match</span> between d u (i + <span class="t3">1</span>) j b <span class="t3">0</span> <span class="t3">0</span> <span class="t1">with</span>
+      | (commas, bits) -&gt; context bt b ct ds (small commas) (flag_text bits) (flag_text (is_last n j)) out
+  )
+
+<span class="t5">// j の次の文節。j が最後の場合は存在しない番号になる。</span>
+<span class="t1">let</span> after_unit : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | n j <span class="t1">when</span> j &lt; n &amp;&amp; <span class="t3">1</span> &lt; n - j -&gt; j + <span class="t3">1</span>
+  | _ _ -&gt; <span class="t3">4294967295</span>
+
+<span class="t1">let</span> around : <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state :=
+  | bt b ct nt nb jb jf ds df out -&gt; (
+    two <span class="t4">"n-bn"</span> b nt out;
+    three <span class="t4">"n-bnc"</span> b nt ct out;
+    two <span class="t4">"n-bnb"</span> b nb out;
+    three <span class="t4">"n-btnd"</span> bt nb ds out;
+    two <span class="t4">"n-bj"</span> b jb out;
+    two <span class="t4">"n-bjf"</span> b jf out;
+    three <span class="t4">"n-bcj"</span> b ct jb out;
+    three <span class="t4">"n-bdfjf"</span> b df jf out
+  )
+
+<span class="t1">let</span> gap : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | i j <span class="t1">when</span> i &lt;= j -&gt; j - i
+  | _ _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> is_last : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | n j <span class="t1">when</span> j &lt; n &amp;&amp; (n - j = <span class="t3">1</span>) -&gt; <span class="t3">1</span>
+  | _ _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> lexical : <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state :=
+  | at_ af bt b ct cf dt df out -&gt; (
+    one <span class="t4">"p-b"</span> b out;
+    one <span class="t4">"p-bt"</span> bt out;
+    one <span class="t4">"p-a"</span> at_ out;
+    one <span class="t4">"p-c"</span> ct out;
+    one <span class="t4">"p-cf"</span> cf out;
+    one <span class="t4">"p-af"</span> af out;
+    two <span class="t4">"p-bcf"</span> b cf out;
+    two <span class="t4">"p-afcf"</span> af cf out;
+    two <span class="t4">"p-afc"</span> af ct out;
+    two <span class="t4">"p-acf"</span> at_ cf out;
+    two <span class="t4">"p-bdf"</span> b df out;
+    two <span class="t4">"p-bc"</span> b ct out;
+    two <span class="t4">"p-ac"</span> at_ ct out
+  )
+
+<span class="t1">let</span> shape : <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state :=
+  | at_ bt b ct dt df ds ci cj out -&gt; (
+    one <span class="t4">"p-d"</span> ds out;
+    two <span class="t4">"p-bd"</span> b ds out;
+    two <span class="t4">"p-btd"</span> bt ds out;
+    two <span class="t4">"p-bci"</span> b ci out;
+    two <span class="t4">"p-cid"</span> ci ds out;
+    two <span class="t4">"p-cjd"</span> cj ds out;
+    two <span class="t4">"p-bcj"</span> b cj out;
+    three <span class="t4">"p-bcd"</span> b ct ds out;
+    three <span class="t4">"p-btcci"</span> bt ct ci out;
+    three <span class="t4">"p-bdci"</span> b ds ci out;
+    three <span class="t4">"p-acd"</span> at_ ct ds out;
+    three <span class="t4">"p-bdfd"</span> b df ds out;
+    three <span class="t4">"p-btdtd"</span> bt dt ds out;
+    two <span class="t4">"p-btct"</span> bt ct out;
+    two <span class="t4">"p-btdt"</span> bt dt out;
+    two <span class="t4">"p-major"</span> (major at_) (major ct) out
+  )
+
+<span class="t1">let</span> context : <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state :=
+  | bt b ct ds commas bits last out -&gt; (
+    two <span class="t4">"p-bk"</span> b commas out;
+    two <span class="t4">"p-bm"</span> b bits out;
+    three <span class="t4">"p-bmc"</span> b bits ct out;
+    three <span class="t4">"p-btkd"</span> bt commas ds out;
+    three <span class="t4">"p-blc"</span> b last ct out;
+    two <span class="t4">"p-kd"</span> commas ds out;
+    two <span class="t4">"p-btm"</span> bt bits out
+  )
+
+<span class="t5">// ----- モデル -----</span>
+
+<span class="t5">// w: 重み。g: 勾配の二乗和 (読み込んだ後は空)。</span>
+<span class="t1">let</span> {pub} model := (
+  w : <span class="t2">vec</span> <span class="t2">f32</span>,
+  g : <span class="t2">vec</span> <span class="t2">f32</span>,
+)
+
+<span class="t1">let</span> nothing : <span class="t2">u32</span> -&gt; <span class="t2">f32</span> :=
+  | _ -&gt; <span class="t2">f32</span> <span class="t3">0</span>
+
+<span class="t1">let</span> none_yet : <span class="t2">u32</span> -&gt; <span class="t2">f64</span> :=
+  | _ -&gt; <span class="t3">0</span>.<span class="t3">0</span>
+
+<span class="t1">let</span> {pub} empty_model : () -&gt; model / alloc, fail oom, state, diverge :=
+  | () -&gt; (
+    <span class="t1">let</span> m := mut (model (w := vec.empty_in r (), g := vec.empty_in r ()));
+    vec.grow features nothing m.w;
+    vec.grow features nothing m.g;
+    m
+  )
+
+<span class="t1">let</span> weight : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f64</span> :=
+  | w i <span class="t1">when</span> i &lt; vec.len w -&gt; f64.of_f32 w[i]
+  | _ _ -&gt; <span class="t3">0</span>
+
+<span class="t5">// リストの from..to の素性の重みの和。</span>
+<span class="t1">let</span> {pub} score : <span class="t2">ref</span> model -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f64</span> -&gt; <span class="t2">f64</span> / diverge :=
+  | m fs from to acc <span class="t1">when</span> from &lt; to &amp;&amp; from &lt; vec.len fs -&gt; score m fs (from + <span class="t3">1</span>) to (acc + weight m.w fs[from])
+  | _ _ _ _ acc -&gt; acc
+
+<span class="t5">// 素性 from..to に対し、勾配 `grad` で大きさ 0.1 の AdaGrad を 1 ステップ実行する。</span>
+<span class="t1">let</span> {pub} update : mut model -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f64</span> -&gt; () / state, diverge :=
+  | m fs from to grad <span class="t1">when</span> from &lt; to &amp;&amp; from &lt; vec.len fs -&gt; (
+    <span class="t1">let</span> k := fs[from];
+    learn k grad m;
+    update m fs (from + <span class="t3">1</span>) to grad
+  )
+  | _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> learn : <span class="t2">u32</span> -&gt; <span class="t2">f64</span> -&gt; mut model -&gt; () / state :=
+  | k grad m <span class="t1">when</span> k &lt; vec.len m.w &amp;&amp; k &lt; vec.len m.g -&gt; (
+    <span class="t1">let</span> total := f64.of_f32 m.g[k] + grad * grad;
+    m.g[k] := f64.to_f32 total;
+    <span class="t1">let</span> step := <span class="t3">0</span>.<span class="t3">05</span> * grad / math.sqrt (total + <span class="t3">0</span>.<span class="t3">000001</span>);
+    <span class="t1">let</span> next := f64.of_f32 m.w[k] - step;
+    m.w[k] := f64.to_f32 next;
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t1">let</span> {pub} save : <span class="t2">str</span> -&gt; <span class="t2">ref</span> model -&gt; () / alloc, fail oom, fs.write, state, diverge :=
+  | name m -&gt; (
+    <span class="t1">let</span> out := mut (vec.empty_in r ());
+    bytes_of <span class="t3">0</span> m.w out;
+    <span class="t1">let</span> path := <span class="t4">"</span>${name}<span class="t4">"</span>;
+    <span class="t1">let</span> _ := fs.write (<span class="t2">ref</span> path) (vec.view out);
+    ()
+  )
+
+<span class="t1">let</span> bytes_of : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | i w out <span class="t1">when</span> i &lt; vec.len w -&gt; (
+    <span class="t1">let</span> x := bits.<span class="t2">u32</span> w[i];
+    <span class="t1">let</span> _ := vec.push (<span class="t2">u8</span> (x &amp; <span class="t3">255</span>)) out;
+    <span class="t1">let</span> _ := vec.push (<span class="t2">u8</span> ((x &gt;&gt; <span class="t3">8</span>) &amp; <span class="t3">255</span>)) out;
+    <span class="t1">let</span> _ := vec.push (<span class="t2">u8</span> ((x &gt;&gt; <span class="t3">16</span>) &amp; <span class="t3">255</span>)) out;
+    <span class="t1">let</span> _ := vec.push (<span class="t2">u8</span> (x &gt;&gt; <span class="t3">24</span>)) out;
+    bytes_of (i + <span class="t3">1</span>) w out
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t1">let</span> floats_of : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | i raw out <span class="t1">when</span> i &lt; vec.len raw &amp;&amp; <span class="t3">4</span> &lt;= vec.len raw - i -&gt; (
+    <span class="t1">let</span> x := <span class="t2">u32</span> raw[i] | (<span class="t2">u32</span> raw[i + <span class="t3">1</span>] &lt;&lt; <span class="t3">8</span>) | (<span class="t2">u32</span> raw[i + <span class="t3">2</span>] &lt;&lt; <span class="t3">16</span>) | (<span class="t2">u32</span> raw[i + <span class="t3">3</span>] &lt;&lt; <span class="t3">24</span>);
+    <span class="t1">let</span> _ := vec.push (bits.<span class="t2">f32</span> x) out;
+    floats_of (i + <span class="t3">4</span>) raw out
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t1">let</span> {pub} bare_model : () -&gt; model :=
+  | () -&gt; model (w := vec.empty_in r (), g := vec.empty_in r ())
+
+<span class="t5">// `save` が書き出した重みを読み込む。</span>
+<span class="t1">let</span> {pub} load_into : <span class="t2">str</span> -&gt; mut model -&gt; () / alloc, fail oom, fs.read, state, diverge :=
+  | name m -&gt; (
+    <span class="t1">let</span> raw := mut (vec.empty_in r ());
+    <span class="t1">let</span> path := <span class="t4">"</span>${name}<span class="t4">"</span>;
+    <span class="t1">let</span> _ := fs.read_into (<span class="t2">ref</span> path) raw;
+    floats_of <span class="t3">0</span> raw m.w
+  )
+
+<span class="t5">// ----- 復号 -----</span>
+
+<span class="t5">// 作業領域: 全候補の素性とその開始位置、スコア、動的計画法の表。</span>
+<span class="t1">let</span> {pub} scratch := (
+  feats  : <span class="t2">vec</span> <span class="t2">u32</span>,
+  starts : <span class="t2">vec</span> <span class="t2">u32</span>,
+  table  : <span class="t2">vec</span> <span class="t2">f64</span>,
+  best   : <span class="t2">vec</span> <span class="t2">f64</span>,
+  back   : <span class="t2">vec</span> <span class="t2">u32</span>,
+)
+
+<span class="t1">let</span> {pub} empty_scratch : () -&gt; scratch :=
+  | () -&gt; scratch (
+    feats := vec.empty_in r (), starts := vec.empty_in r (), table := vec.empty_in r (),
+    best := vec.empty_in r (), back := vec.empty_in r ()
+  )
+
+<span class="t1">let</span> {pub} reset : mut scratch -&gt; () / state :=
+  | s -&gt; (
+    vec.truncate <span class="t3">0</span> s.feats;
+    vec.truncate <span class="t3">0</span> s.starts;
+  )
+
+<span class="t5">// 単語 lo..hi を文節に分割する。</span>
+<span class="t1">let</span> {pub} chunk : <span class="t2">ref</span> model -&gt; <span class="t2">ref</span> doc -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut scratch -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | m d lo hi s out -&gt; (
+    vec.truncate <span class="t3">0</span> out;
+    chunk_from m d lo lo (lo + <span class="t3">1</span>) hi s out
+  )
+
+<span class="t1">let</span> chunk_from : <span class="t2">ref</span> model -&gt; <span class="t2">ref</span> doc -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut scratch -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | m d lo start i hi s out <span class="t1">when</span> i &lt; hi -&gt; (
+    reset s;
+    chunk_features d lo i hi s.feats;
+    <span class="t1">let</span> n := vec.len s.feats;
+    <span class="t1">match</span> <span class="t3">0</span> &lt; score m s.feats <span class="t3">0</span> n <span class="t3">0</span> <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; (
+        add_unit d start i out;
+        chunk_from m d lo i (i + <span class="t3">1</span>) hi s out
+      )
+      | <span class="t3">false</span> -&gt; chunk_from m d lo start (i + <span class="t3">1</span>) hi s out
+  )
+  | _ d _ start _ hi _ out <span class="t1">when</span> start &lt; hi -&gt; add_unit d start hi out
+  | _ _ _ _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> zeros : <span class="t2">u32</span> -&gt; mut scratch -&gt; () / alloc, fail oom, state, diverge :=
+  | n s -&gt; (
+    vec.truncate <span class="t3">0</span> s.table;
+    vec.truncate <span class="t3">0</span> s.best;
+    vec.truncate <span class="t3">0</span> s.back;
+    vec.grow n none_yet s.table;
+    vec.grow n none_yet s.best;
+    <span class="t1">let</span> zero : <span class="t2">u32</span> := <span class="t3">0</span>;
+    vec.fill zero n s.back;
+  )
+
+<span class="t1">let</span> get : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f64</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f64</span> :=
+  | v i <span class="t1">when</span> i &lt; vec.len v -&gt; v[i]
+  | _ _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> set : <span class="t2">u32</span> -&gt; <span class="t2">f64</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f64</span>) -&gt; () / state :=
+  | i x v <span class="t1">when</span> i &lt; vec.len v -&gt; (
+    v[i] := x;
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t1">let</span> note : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / state :=
+  | i x v <span class="t1">when</span> i &lt; vec.len v -&gt; (
+    v[i] := x;
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t5">// table[i*n+j]: 「i が j に係る」のスコア。</span>
+<span class="t1">let</span> fill_row : <span class="t2">ref</span> model -&gt; <span class="t2">ref</span> doc -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut scratch -&gt; () / alloc, fail oom, state, diverge :=
+  | m d u n i j s <span class="t1">when</span> j &lt; n -&gt; (
+    reset s;
+    pair_features d u n i j s.feats;
+    <span class="t1">let</span> len := vec.len s.feats;
+    set (i * n + j) (score m s.feats <span class="t3">0</span> len <span class="t3">0</span>) s.table;
+    fill_row m d u n i (j + <span class="t3">1</span>) s
+  )
+  | _ _ _ _ _ _ _ -&gt; ()
+
+<span class="t5">// どの木も文節 i から出る辺はちょうど 1 本なので、i の行のスコアを対数確率に</span>
+<span class="t5">// 正規化しても最良の木は変わらない。そのため生のスコアを使う。</span>
+<span class="t1">let</span> fill_rows : <span class="t2">ref</span> model -&gt; <span class="t2">ref</span> doc -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut scratch -&gt; () / alloc, fail oom, state, diverge :=
+  | m d u n i s <span class="t1">when</span> i + <span class="t3">1</span> &lt; n -&gt; (
+    fill_row m d u n i (i + <span class="t3">1</span>) s;
+    fill_rows m d u n (i + <span class="t3">1</span>) s
+  )
+  | _ _ _ _ _ _ -&gt; ()
+
+<span class="t5">// best[i*n+j] (i &lt;= j): 単語 i..j がすべて直接または間接に j に係るときの</span>
+<span class="t5">// 最良スコア (j 自身の辺は含まない)。back: j の直接の子のうち最も左の k。</span>
+<span class="t1">let</span> split : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f64</span> -&gt; <span class="t2">u32</span> -&gt; mut scratch -&gt; () / state, diverge :=
+  | n i j k top arg s <span class="t1">when</span> k &lt; j -&gt; (
+    <span class="t1">let</span> x := get s.best (i * n + k) + get s.table (k * n + j) + get s.best ((k + <span class="t3">1</span>) * n + j);
+    <span class="t1">match</span> top &lt; x <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; split n i j (k + <span class="t3">1</span>) x k s
+      | <span class="t3">false</span> -&gt; split n i j (k + <span class="t3">1</span>) top arg s
+  )
+  | n i j _ top arg s -&gt; (
+    set (i * n + j) top s.best;
+    note (i * n + j) arg s.back
+  )
+
+<span class="t1">let</span> spans : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut scratch -&gt; () / state, diverge :=
+  | n width i s <span class="t1">when</span> width &lt; n &amp;&amp; i + width &lt; n -&gt; (
+    split n i (i + width) i (<span class="t3">0</span> - <span class="t3">100000000</span>.<span class="t3">0</span>) i s;
+    spans n width (i + <span class="t3">1</span>) s
+  )
+  | n width _ s <span class="t1">when</span> width + <span class="t3">1</span> &lt; n -&gt; spans n (width + <span class="t3">1</span>) <span class="t3">0</span> s
+  | _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> trace : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / state, diverge :=
+  | n i j back heads <span class="t1">when</span> i &lt; j -&gt; (
+    <span class="t1">let</span> k := at back (i * n + j);
+    note k j heads;
+    trace n i k back heads;
+    trace n (k + <span class="t3">1</span>) j back heads
+  )
+  | _ _ _ _ _ -&gt; ()
+
+<span class="t5">// u の各文節の係り先。最後の文節が根で、自分自身の番号を持つ。</span>
+<span class="t1">let</span> {pub} parse_units : <span class="t2">ref</span> model -&gt; <span class="t2">ref</span> doc -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; mut scratch -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | m d u s heads -&gt; (
+    <span class="t1">let</span> n := units_in u;
+    vec.truncate <span class="t3">0</span> heads;
+    <span class="t1">let</span> zero : <span class="t2">u32</span> := <span class="t3">0</span>;
+    vec.fill zero n heads;
+    <span class="t1">match</span> <span class="t3">1</span> &lt; n <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; (
+        zeros (n * n) s;
+        fill_rows m d u n <span class="t3">0</span> s;
+        spans n <span class="t3">1</span> <span class="t3">0</span> s;
+        trace n <span class="t3">0</span> (n - <span class="t3">1</span>) s.back heads;
+        note (n - <span class="t3">1</span>) (n - <span class="t3">1</span>) heads
+      )
+      | <span class="t3">false</span> -&gt; ()
+  )</code></pre></details>
+<details class="lib"><summary>lib/ja/kakari.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.ja.kakari: 日本語の 1 行 -&gt; 単語 (lib/ja/morph.lyr) -&gt; 文節とその</span>
+<span class="t5">// 係り受け (lib/ja/dep.lyr と、src/ch04/train.lyr が書き出した重み)。</span>
+<span class="t1">let</span> env.core.(
+  array.(<span class="t2">vec</span>),
+  bool.(<span class="t2">bool</span>, <span class="t3">false</span>, <span class="t3">true</span>),
+  effect.(diverge, fail, log, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, <span class="t2">ref</span>),
+  num.(<span class="t2">u32</span>),
+  option.(none, <span class="t2">option</span>, some),
+  text.(<span class="t2">str</span>, <span class="t2">string</span>),
+)
+<span class="t1">let</span> env.deps.nlp.ja.dep
+<span class="t1">let</span> env.deps.nlp.ja.morph
+<span class="t1">let</span> env.std.(fs, text, text.builder, text.builder.(builder), <span class="t2">vec</span>)
+
+<span class="t1">let</span> r := arena <span class="t3">4000000000</span>
+
+<span class="t5">// lib/ja/morph.lyr の形態素解析器は別に持つ。両方を 1 つのレコードにまとめると、</span>
+<span class="t5">// コンパイラのフレームに対して大きすぎる。</span>
+<span class="t1">let</span> {pub} parser := (
+  chunker : dep.model,
+  linker  : dep.model,
+  words   : dep.doc,
+  units   : <span class="t2">vec</span> <span class="t2">u32</span>,
+  <span class="t5">// 各文節の係り先。根は自分自身の番号を持つ</span>
+  heads   : <span class="t2">vec</span> <span class="t2">u32</span>,
+  scratch : dep.scratch,
+  pos     : builder,
+)
+
+<span class="t1">let</span> {pub} load : () -&gt; parser / alloc, fail oom, fs.read, log, state, diverge :=
+  | () -&gt; (
+    <span class="t1">let</span> p := mut (blank ());
+    dep.load_into <span class="t4">"data/ch04/chunk.bin"</span> p.chunker;
+    dep.load_into <span class="t4">"data/ch04/dep.bin"</span> p.linker;
+    p
+  )
+
+<span class="t1">let</span> blank : () -&gt; parser :=
+  | () -&gt; parser (
+    chunker := dep.bare_model (), linker := dep.bare_model (),
+    words := dep.empty_doc (), units := vec.empty_in r (), heads := vec.empty_in r (),
+    scratch := dep.empty_scratch (), pos := builder.empty_in r
+  )
+
+<span class="t5">// "名詞,普通名詞,一般,*,*,*" -&gt; "名詞-普通名詞-一般"。UD_Japanese-GSD の XPOS 列と同じ書式で、</span>
+<span class="t5">// 品詞の 4 階層と活用型からなる (空のものは除く)。</span>
+<span class="t1">let</span> xpos : <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; mut builder -&gt; () / alloc, fail oom, state, diverge :=
+  | left rest out <span class="t1">when</span> <span class="t3">0</span> &lt; left -&gt; (
+    <span class="t1">match</span> text.cut <span class="t4">","</span> rest <span class="t1">with</span>
+      | some (a, more) -&gt; (
+        add_level a out;
+        xpos (left - <span class="t3">1</span>) more out
+      )
+      | none -&gt; add_level rest out
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t1">let</span> add_level : <span class="t2">str</span> -&gt; mut builder -&gt; () / alloc, fail oom, state :=
+  | a out -&gt; (
+    <span class="t1">match</span> text.equal a <span class="t4">"*"</span> <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; ()
+      | <span class="t3">false</span> -&gt; (
+        <span class="t1">match</span> builder.len out <span class="t1">with</span>
+          | <span class="t3">0</span> -&gt; ()
+          | _ -&gt; builder.add <span class="t4">"-"</span> out;
+        builder.add a out
+      )
+  )
+
+<span class="t1">let</span> copy : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> morph.tagger -&gt; mut builder -&gt; mut dep.doc -&gt; () / alloc, fail oom, state, diverge :=
+  | i t b d <span class="t1">when</span> i &lt; morph.count t -&gt; (
+    builder.clear b;
+    xpos <span class="t3">5</span> (morph.pos t i) b;
+    dep.push_word (morph.surface t i) (builder.view b) d;
+    copy (i + <span class="t3">1</span>) t b d
+  )
+  | _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> {pub} run : <span class="t2">str</span> -&gt; mut morph.tagger -&gt; mut parser -&gt; () / alloc, fail oom, state, diverge :=
+  | line t p -&gt; (
+    morph.analyze line t;
+    dep.clear p.words;
+    copy <span class="t3">0</span> t p.pos p.words;
+    <span class="t1">let</span> n := morph.count t;
+    <span class="t1">match</span> <span class="t3">0</span> &lt; n <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; dep.chunk p.chunker p.words <span class="t3">0</span> n p.scratch p.units
+      | <span class="t3">false</span> -&gt; vec.truncate <span class="t3">0</span> p.units
+  )
+
+<span class="t5">// `run` が見つけた文節の係り受けを求める。`run` と 1 つの関数にすると</span>
+<span class="t5">// コンパイラの限界を超えるため、独立した段階にしている。</span>
+<span class="t1">let</span> {pub} link : mut parser -&gt; () / alloc, fail oom, state, diverge :=
+  | p -&gt; dep.parse_units p.linker p.words p.units p.scratch p.heads
+
+<span class="t5">// ----- 結果 -----</span>
+
+<span class="t1">let</span> {pub} count : <span class="t2">ref</span> parser -&gt; <span class="t2">u32</span> :=
+  | p -&gt; vec.len p.units &gt;&gt; <span class="t3">2</span>
+
+<span class="t1">let</span> {pub} head : <span class="t2">ref</span> parser -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | p b <span class="t1">when</span> b &lt; vec.len p.heads -&gt; p.heads[b]
+  | _ b -&gt; b
+
+<span class="t1">let</span> {pub} start : <span class="t2">ref</span> parser -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | p b -&gt; dep.unit_start p.units b
+
+<span class="t1">let</span> {pub} stop : <span class="t2">ref</span> parser -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | p b -&gt; dep.unit_stop p.units b
+
+<span class="t5">// from..to の単語を続けて書いたもの。`all` でなければ記号 (補助記号) は除く。</span>
+<span class="t1">let</span> {pub} words_text : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">bool</span> -&gt; <span class="t2">ref</span> parser -&gt; mut builder -&gt; () / alloc, fail oom, state, diverge :=
+  | i to all p out <span class="t1">when</span> i &lt; to -&gt; (
+    <span class="t1">let</span> major := dep.major (dep.tag p.words i);
+    <span class="t1">match</span> all || differs (text.equal major <span class="t4">"補助記号"</span>) <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; builder.add (dep.form p.words i) out
+      | <span class="t3">false</span> -&gt; ();
+    words_text (i + <span class="t3">1</span>) to all p out
+  )
+  | _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> differs : <span class="t2">bool</span> -&gt; <span class="t2">bool</span> :=
+  | <span class="t3">true</span> -&gt; <span class="t3">false</span>
+  | <span class="t3">false</span> -&gt; <span class="t3">true</span>
+
+<span class="t5">// 文節 b を、句読点を除いたテキストにする。</span>
+<span class="t1">let</span> {pub} phrase : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> parser -&gt; mut builder -&gt; () / alloc, fail oom, state, diverge :=
+  | b p out -&gt; (
+    builder.clear out;
+    words_text (start p b) (stop p b) <span class="t3">false</span> p out
+  )</code></pre></details>
+<details class="lib"><summary>lib/ja/melos.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.ja.melos: 第 4 章の問題 30-35 で使うテキスト (太宰治『走れメロス』の冒頭)。</span>
+<span class="t1">let</span> env.core.(
+  num.(<span class="t2">u32</span>),
+  text.(<span class="t2">str</span>),
+)
+
+<span class="t1">let</span> {pub} lines : <span class="t2">u32</span> := <span class="t3">6</span>
+
+<span class="t5">// テキストの i 行目 (0 始まり)。</span>
+<span class="t1">let</span> {pub} line : <span class="t2">u32</span> -&gt; <span class="t2">str</span> :=
+  | <span class="t3">0</span> -&gt; <span class="t4">"メロスは激怒した。"</span>
+  | <span class="t3">1</span> -&gt; <span class="t4">"必ず、かの邪智暴虐の王を除かなければならぬと決意した。"</span>
+  | <span class="t3">2</span> -&gt; <span class="t4">"メロスには政治がわからぬ。"</span>
+  | <span class="t3">3</span> -&gt; <span class="t4">"メロスは、村の牧人である。"</span>
+  | <span class="t3">4</span> -&gt; <span class="t4">"笛を吹き、羊と遊んで暮して来た。"</span>
+  | <span class="t3">5</span> -&gt; <span class="t4">"けれども邪悪に対しては、人一倍に敏感であった。"</span>
+  | _ -&gt; <span class="t4">""</span></code></pre></details>
+<details class="lib"><summary>lib/ja/morph.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.ja.morph: 日本語の形態素解析器。行に対して、辞書の全単語と未知語候補からなる</span>
+<span class="t5">// ラティスを作り、コスト (単語コストと連接コストの和。MeCab のモデル) が最小の経路を</span>
+<span class="t5">// Viterbi アルゴリズムで求める。</span>
+<span class="t5">// 辞書は UniDic 2.1.2 を scripts/build_dict.sh でバイナリ形式にしたもの。</span>
+<span class="t1">let</span> env.core.(
+  array.(slice, <span class="t2">vec</span>),
+  bool.(<span class="t2">bool</span>, decide_bool, <span class="t3">false</span>, <span class="t3">true</span>),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, <span class="t2">ref</span>),
+  num.(<span class="t2">i64</span>, <span class="t2">u32</span>, <span class="t2">u64</span>, <span class="t2">u8</span>),
+  option.(none, <span class="t2">option</span>, some),
+  result.(err, ok, <span class="t2">result</span>),
+  text.(<span class="t2">bytes</span>, <span class="t2">str</span>, <span class="t2">string</span>),
+)
+<span class="t1">let</span> env.std.(fs, host.(io_error), parse, text, text.scan, <span class="t2">vec</span>)
+
+<span class="t1">let</span> r := arena <span class="t3">4000000000</span>
+
+<span class="t1">let</span> {pub} token := (
+  start : <span class="t2">u32</span>,
+  stop  : <span class="t2">u32</span>,
+  entry : <span class="t2">u32</span>,
+)
+
+<span class="t1">let</span> {pub} tagger := (
+  surf    : <span class="t2">vec</span> <span class="t2">u8</span>,
+  soff    : <span class="t2">vec</span> <span class="t2">u32</span>,
+  first   : <span class="t2">vec</span> <span class="t2">u32</span>,
+  ent     : <span class="t2">vec</span> <span class="t2">u32</span>,
+  lemmas  : <span class="t2">vec</span> <span class="t2">u8</span>,
+  posblob : <span class="t2">vec</span> <span class="t2">u8</span>,
+  posoff  : <span class="t2">vec</span> <span class="t2">u32</span>,
+  matrix  : <span class="t2">vec</span> <span class="t2">u8</span>,
+  <span class="t5">// 文字カテゴリ: カテゴリごとに (invoke | group &lt;&lt; 1 | length &lt;&lt; 2)</span>
+  cats    : <span class="t2">vec</span> <span class="t2">u32</span>,
+  names   : <span class="t2">vec</span> <span class="t2">string</span>,
+  <span class="t5">// コードポイントの範囲: 開始、終了、カテゴリ、カテゴリのビット</span>
+  ranges  : <span class="t2">vec</span> <span class="t2">u32</span>,
+  <span class="t5">// 未知語: カテゴリ、左文脈 ID、右文脈 ID、コスト + 32768、品詞番号</span>
+  unk     : <span class="t2">vec</span> <span class="t2">u32</span>,
+  <span class="t5">// 解析中の行とそのラティス</span>
+  line    : <span class="t2">vec</span> <span class="t2">u8</span>,
+  heads   : <span class="t2">vec</span> <span class="t2">u32</span>,
+  <span class="t5">// ラティスのノード。1 個につき 6 つの数: 開始、終了、エントリ、右文脈 ID、直前のノード、同じ終了位置の次のノード</span>
+  nodes   : <span class="t2">vec</span> <span class="t2">u32</span>,
+  nbest   : <span class="t2">vec</span> <span class="t2">i64</span>,
+  tokens  : <span class="t2">vec</span> token,
+)
+
+<span class="t5">// これ以降のエントリは未知語: unknown + unk の添字。</span>
+<span class="t1">let</span> unknown : <span class="t2">u32</span> := <span class="t3">1073741824</span>
+<span class="t1">let</span> one : <span class="t2">u32</span> := <span class="t3">1</span>
+
+<span class="t1">let</span> bit_of : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | c -&gt; one &lt;&lt; (c &amp; <span class="t3">31</span>)
+<span class="t1">let</span> nil_node : <span class="t2">u32</span> := <span class="t3">4294967295</span>
+<span class="t1">let</span> size : <span class="t2">u32</span> := <span class="t3">5981</span>
+
+<span class="t5">// ----- 読み込み -----</span>
+
+<span class="t1">let</span> get : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | v i <span class="t1">when</span> i &lt; vec.len v -&gt; v[i]
+  | _ _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> byte : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | v i <span class="t1">when</span> i &lt; vec.len v -&gt; <span class="t2">u32</span> v[i]
+  | _ _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> words_of : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | i raw out <span class="t1">when</span> i &lt; vec.len raw -&gt; (
+    <span class="t1">let</span> w := byte raw i | (byte raw (i + <span class="t3">1</span>) &lt;&lt; <span class="t3">8</span>) | (byte raw (i + <span class="t3">2</span>) &lt;&lt; <span class="t3">16</span>) | (byte raw (i + <span class="t3">3</span>) &lt;&lt; <span class="t3">24</span>);
+    <span class="t1">let</span> _ := vec.push w out;
+    words_of (i + <span class="t3">4</span>) raw out
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t1">let</span> slurp : <span class="t2">str</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; () / alloc, fail oom, fs.read, log, state :=
+  | name out -&gt; (
+    <span class="t1">let</span> path := <span class="t4">"data/unidic/bin/</span>${name}<span class="t4">"</span>;
+    <span class="t1">match</span> fs.read_into (<span class="t2">ref</span> path) out <span class="t1">with</span>
+      | ok _ -&gt; ()
+      | err _ -&gt; log <span class="t4">"cannot read </span>${string.view path}<span class="t4"> (run scripts/build_dict.sh first)"</span>
+  )
+
+<span class="t1">let</span> numbers : <span class="t2">str</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, fs.read, log, state, diverge :=
+  | name out -&gt; (
+    <span class="t1">let</span> raw := mut (vec.empty_in r ());
+    slurp name raw;
+    words_of <span class="t3">0</span> raw out
+  )
+
+<span class="t1">let</span> line_starts : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | i blob out <span class="t1">when</span> i &lt; vec.len blob -&gt; (
+    <span class="t1">match</span> blob[i] <span class="t1">with</span>
+      | <span class="t3">10</span> -&gt; (<span class="t1">let</span> _ := vec.push (i + <span class="t3">1</span>) out; ())
+      | _ -&gt; ();
+    line_starts (i + <span class="t3">1</span>) blob out
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t5">// blob の `at` から次の行末までのテキスト。</span>
+<span class="t1">let</span> {pub} until_end : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> / diverge :=
+  | blob at <span class="t1">when</span> at &lt; vec.len blob -&gt; (
+    <span class="t1">let</span> stop := next_byte <span class="t3">10</span> blob at;
+    piece blob at stop
+  )
+  | _ _ -&gt; <span class="t4">""</span>
+
+<span class="t1">let</span> next_byte : <span class="t2">u8</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> / diverge :=
+  | b blob i <span class="t1">when</span> i &lt; vec.len blob -&gt; (
+    <span class="t1">match</span> decide_bool (blob[i] = b) <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; i
+      | <span class="t3">false</span> -&gt; next_byte b blob (i + <span class="t3">1</span>)
+  )
+  | _ _ i -&gt; i
+
+<span class="t5">// vec の from..to のバイト列をテキストにする。テキストにならない場合は ""。</span>
+<span class="t1">let</span> {pub} piece : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> :=
+  | blob from to -&gt; part (vec.view blob) from to
+
+<span class="t1">let</span> part : <span class="t2">bytes</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> :=
+  | all from to <span class="t1">when</span> from &lt;= to &amp;&amp; to &lt;= slice.len all -&gt; (
+    <span class="t1">match</span> str.from_utf8 all[from..to] <span class="t1">with</span>
+      | ok s -&gt; s
+      | err _ -&gt; <span class="t4">""</span>
+  )
+  | _ _ _ -&gt; <span class="t4">""</span>
+
+<span class="t1">let</span> natural : <span class="t2">str</span> -&gt; <span class="t2">u32</span> :=
+  | s -&gt; <span class="t1">match</span> parse.natural <span class="t3">100000000</span> s <span class="t1">with</span>
+    | ok n <span class="t1">when</span> n &lt;= <span class="t3">100000000</span> -&gt; <span class="t2">u32</span> n
+    | _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> shifted : <span class="t2">str</span> -&gt; <span class="t2">u32</span> :=
+  | s -&gt; <span class="t1">match</span> parse.whole (<span class="t3">0</span> - <span class="t3">32768</span>) <span class="t3">32767</span> s <span class="t1">with</span>
+    | ok n -&gt; biased (n + <span class="t3">32768</span>)
+    | err _ -&gt; <span class="t3">32768</span>
+
+<span class="t1">let</span> biased : <span class="t2">i64</span> -&gt; <span class="t2">u32</span> :=
+  | n <span class="t1">when</span> <span class="t3">0</span> &lt;= n &amp;&amp; n &lt;= <span class="t3">65535</span> -&gt; <span class="t2">u32</span> n
+  | _ -&gt; <span class="t3">32768</span>
+
+<span class="t1">let</span> hex_digit : <span class="t2">u8</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | c n <span class="t1">when</span> <span class="t3">48</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">57</span> -&gt; n * <span class="t3">16</span> + <span class="t2">u32</span> (c - <span class="t3">48</span>)
+  | c n <span class="t1">when</span> <span class="t3">65</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">70</span> -&gt; n * <span class="t3">16</span> + <span class="t2">u32</span> (c - <span class="t3">55</span>)
+  | _ n -&gt; n
+
+<span class="t1">let</span> hex : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">bytes</span> -&gt; <span class="t2">u32</span> / diverge :=
+  | i n s <span class="t1">when</span> i &lt; slice.len s -&gt; (
+    <span class="t1">match</span> n &lt; <span class="t3">1000000</span> <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; hex (i + <span class="t3">1</span>) (hex_digit s[i] n) s
+      | <span class="t3">false</span> -&gt; n
+  )
+  | _ n _ -&gt; n
+
+<span class="t1">let</span> code_of : <span class="t2">str</span> -&gt; <span class="t2">u32</span> / diverge :=
+  | s -&gt; <span class="t1">match</span> text.drop_start <span class="t4">"0x"</span> s <span class="t1">with</span>
+    | some digits -&gt; hex <span class="t3">0</span> <span class="t3">0</span> (str.<span class="t2">bytes</span> digits)
+    | none -&gt; <span class="t3">0</span>
+
+<span class="t5">// 空白区切りの次の単語と残り。コメントがあれば行はそこで終わる。</span>
+<span class="t1">let</span> word : <span class="t2">str</span> -&gt; (<span class="t2">str</span>, <span class="t2">str</span>) :=
+  | line -&gt; (
+    <span class="t1">let</span> t := text.trim_start line;
+    <span class="t1">match</span> text.cut <span class="t4">" "</span> t <span class="t1">with</span>
+      | some (a, b) -&gt; tabbed a b t
+      | none -&gt; <span class="t1">match</span> text.cut <span class="t4">"\t"</span> t <span class="t1">with</span>
+        | some (a, b) -&gt; (a, b)
+        | none -&gt; (t, <span class="t4">""</span>)
+  )
+
+<span class="t1">let</span> tabbed : <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; (<span class="t2">str</span>, <span class="t2">str</span>) :=
+  | a b t -&gt; <span class="t1">match</span> text.cut <span class="t4">"\t"</span> a <span class="t1">with</span>
+    | some (a1, _) -&gt; (a1, drop_to_tab t)
+    | none -&gt; (a, b)
+
+<span class="t1">let</span> drop_to_tab : <span class="t2">str</span> -&gt; <span class="t2">str</span> :=
+  | t -&gt; <span class="t1">match</span> text.cut <span class="t4">"\t"</span> t <span class="t1">with</span>
+    | some (_, b) -&gt; b
+    | none -&gt; <span class="t4">""</span>
+
+<span class="t1">let</span> cat_id : <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">string</span>) -&gt; <span class="t2">u32</span> / diverge :=
+  | i name names <span class="t1">when</span> i &lt; vec.len names -&gt; (
+    <span class="t1">match</span> text.equal (string.view names[i]) name <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; i
+      | <span class="t3">false</span> -&gt; cat_id (i + <span class="t3">1</span>) name names
+  )
+  | _ _ _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> compat_bits : <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">string</span>) -&gt; <span class="t2">u32</span> / diverge :=
+  | bits rest names -&gt; <span class="t1">match</span> word rest <span class="t1">with</span>
+    | (w, _) <span class="t1">when</span> str.len w = <span class="t3">0</span> -&gt; bits
+    | (w, _) <span class="t1">when</span> text.starts <span class="t4">"#"</span> w -&gt; bits
+    | (w, more) -&gt; (
+      <span class="t1">let</span> c := cat_id <span class="t3">0</span> w names;
+      compat_bits (bits | bit_of c) more names
+    )
+
+<span class="t1">let</span> char_line : mut tagger -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">u32</span> / alloc, fail oom, state, diverge :=
+  | t n line -&gt; (
+    <span class="t1">match</span> word line <span class="t1">with</span>
+      | (w, _) <span class="t1">when</span> str.len w = <span class="t3">0</span> -&gt; ()
+      | (w, _) <span class="t1">when</span> text.starts <span class="t4">"#"</span> w -&gt; ()
+      | (w, rest) <span class="t1">when</span> text.starts <span class="t4">"0x"</span> w -&gt; range_line t w rest
+      | (w, rest) -&gt; category_line t w rest;
+    n + <span class="t3">1</span>
+  )
+
+<span class="t1">let</span> category_line : mut tagger -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; () / alloc, fail oom, state, diverge :=
+  | t name rest -&gt; <span class="t1">match</span> word rest <span class="t1">with</span>
+    | (invoke, a) -&gt; <span class="t1">match</span> word a <span class="t1">with</span>
+      | (group, b) -&gt; <span class="t1">match</span> word b <span class="t1">with</span>
+        | (length, _) -&gt; (
+          <span class="t1">let</span> _ := vec.push <span class="t4">"</span>${name}<span class="t4">"</span> t.names;
+          <span class="t1">let</span> _ := vec.push (natural invoke | (natural group &lt;&lt; <span class="t3">1</span>) | (natural length &lt;&lt; <span class="t3">2</span>)) t.cats;
+          ()
+        )
+
+<span class="t1">let</span> range_line : mut tagger -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; () / alloc, fail oom, state, diverge :=
+  | t range rest -&gt; (
+    <span class="t1">match</span> text.cut <span class="t4">".."</span> range <span class="t1">with</span>
+      | some (a, b) -&gt; (
+        <span class="t1">let</span> _ := vec.push (code_of a) t.ranges;
+        <span class="t1">let</span> _ := vec.push (code_of b) t.ranges;
+        ()
+      )
+      | none -&gt; (
+        <span class="t1">let</span> _ := vec.push (code_of range) t.ranges;
+        <span class="t1">let</span> _ := vec.push (code_of range) t.ranges;
+        ()
+      );
+    <span class="t1">match</span> word rest <span class="t1">with</span>
+      | (name, more) -&gt; (
+        <span class="t1">let</span> c := cat_id <span class="t3">0</span> name t.names;
+        <span class="t1">let</span> _ := vec.push c t.ranges;
+        <span class="t1">let</span> _ := vec.push (compat_bits (bit_of c) more t.names) t.ranges;
+        ()
+      )
+  )
+
+<span class="t1">let</span> field : <span class="t2">str</span> -&gt; (<span class="t2">str</span>, <span class="t2">str</span>) :=
+  | line -&gt; <span class="t1">match</span> text.cut <span class="t4">","</span> line <span class="t1">with</span>
+    | some (a, b) -&gt; (a, b)
+    | none -&gt; (line, <span class="t4">""</span>)
+
+<span class="t5">// unk.def: CATEGORY,left,right,cost,pos1,..,pos6 の形式</span>
+<span class="t1">let</span> unk_line : mut tagger -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">u32</span> / alloc, fail oom, state, diverge :=
+  | t n line -&gt; (
+    <span class="t1">match</span> field line <span class="t1">with</span>
+      | (name, a) -&gt; <span class="t1">match</span> field a <span class="t1">with</span>
+        | (lid, b) -&gt; <span class="t1">match</span> field b <span class="t1">with</span>
+          | (rid, c) -&gt; <span class="t1">match</span> field c <span class="t1">with</span>
+            | (cost, pos) -&gt; (
+              <span class="t1">let</span> c := cat_id <span class="t3">0</span> name t.names;
+              <span class="t1">let</span> p := pos_number <span class="t3">0</span> pos t;
+              <span class="t1">let</span> _ := vec.push c t.unk;
+              <span class="t1">let</span> _ := vec.push (natural lid) t.unk;
+              <span class="t1">let</span> _ := vec.push (natural rid) t.unk;
+              <span class="t1">let</span> _ := vec.push (shifted cost) t.unk;
+              <span class="t1">let</span> _ := vec.push p t.unk;
+              ()
+            );
+    n + <span class="t3">1</span>
+  )
+
+<span class="t5">// 品詞の番号。辞書の単語にない品詞は追加する。</span>
+<span class="t1">let</span> pos_number : <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; mut tagger -&gt; <span class="t2">u32</span> / alloc, fail oom, state, diverge :=
+  | i pos t <span class="t1">when</span> i &lt; vec.len t.posoff -&gt; (
+    <span class="t1">match</span> pos_is i pos t <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; i
+      | <span class="t3">false</span> -&gt; pos_number (i + <span class="t3">1</span>) pos t
+  )
+  | i pos t -&gt; (
+    <span class="t1">let</span> _ := vec.push (vec.len t.posblob) t.posoff;
+    <span class="t1">let</span> _ := vec.append (str.<span class="t2">bytes</span> pos) t.posblob;
+    <span class="t1">let</span> _ := vec.push (<span class="t2">u8</span> <span class="t3">10</span>) t.posblob;
+    i
+  )
+
+<span class="t1">let</span> pos_is : <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">ref</span> tagger -&gt; <span class="t2">bool</span> / diverge :=
+  | i pos t -&gt; text.equal (until_end t.posblob (get t.posoff i)) pos
+
+<span class="t1">let</span> read_chars : mut tagger -&gt; () / alloc, fail oom, fs.read, log, state, diverge :=
+  | t -&gt; (
+    <span class="t1">let</span> raw := mut (vec.empty_in r ());
+    slurp <span class="t4">"char.def"</span> raw;
+    <span class="t1">let</span> _ := text.lines (char_line t) <span class="t3">0</span> (piece raw <span class="t3">0</span> (vec.len raw));
+    ()
+  )
+
+<span class="t1">let</span> read_unknowns : mut tagger -&gt; () / alloc, fail oom, fs.read, log, state, diverge :=
+  | t -&gt; (
+    <span class="t1">let</span> raw := mut (vec.empty_in r ());
+    slurp <span class="t4">"unk.def"</span> raw;
+    <span class="t1">let</span> _ := text.lines (unk_line t) <span class="t3">0</span> (piece raw <span class="t3">0</span> (vec.len raw));
+    ()
+  )
+
+<span class="t1">let</span> {pub} load : () -&gt; tagger / alloc, fail oom, fs.read, log, state, diverge :=
+  | () -&gt; (
+    <span class="t1">let</span> t := mut (blank ());
+    slurp <span class="t4">"surf"</span> t.surf;
+    numbers <span class="t4">"soff"</span> t.soff;
+    numbers <span class="t4">"first"</span> t.first;
+    numbers <span class="t4">"ent"</span> t.ent;
+    slurp <span class="t4">"lemma"</span> t.lemmas;
+    slurp <span class="t4">"pos"</span> t.posblob;
+    <span class="t1">let</span> _ := vec.push <span class="t3">0</span> t.posoff;
+    line_starts <span class="t3">0</span> t.posblob t.posoff;
+    <span class="t1">let</span> _ := vec.pop t.posoff;
+    slurp <span class="t4">"matrix"</span> t.matrix;
+    read_chars t;
+    read_unknowns t;
+    t
+  )
+
+<span class="t1">let</span> blank : () -&gt; tagger :=
+  | () -&gt; tagger (
+    surf := vec.empty_in r (), soff := vec.empty_in r (), first := vec.empty_in r (),
+    ent := vec.empty_in r (), lemmas := vec.empty_in r (), posblob := vec.empty_in r (),
+    posoff := vec.empty_in r (), matrix := vec.empty_in r (), cats := vec.empty_in r (),
+    names := vec.empty_in r (), ranges := vec.empty_in r (), unk := vec.empty_in r (),
+    line := vec.empty_in r (), heads := vec.empty_in r (), nodes := vec.empty_in r (),
+    nbest := vec.empty_in r (), tokens := vec.empty_in r ()
+  )
+
+<span class="t5">// ----- 文字 -----</span>
+
+<span class="t1">let</span> following : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | v i n -&gt; ((n &lt;&lt; <span class="t3">6</span>) | (byte v i &amp; <span class="t3">63</span>))
+
+<span class="t5">// 位置 i のコードポイントと、そのバイト数。</span>
+<span class="t1">let</span> decode : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; <span class="t2">u32</span> -&gt; (<span class="t2">u32</span>, <span class="t2">u32</span>) :=
+  | v i -&gt; (
+    <span class="t1">let</span> b := byte v i;
+    <span class="t1">match</span> b &lt; <span class="t3">128</span> <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; (b, <span class="t3">1</span>)
+      | <span class="t3">false</span> -&gt; <span class="t1">match</span> b &lt; <span class="t3">224</span> <span class="t1">with</span>
+        | <span class="t3">true</span> -&gt; (following v (i + <span class="t3">1</span>) (b &amp; <span class="t3">31</span>), <span class="t3">2</span>)
+        | <span class="t3">false</span> -&gt; <span class="t1">match</span> b &lt; <span class="t3">240</span> <span class="t1">with</span>
+          | <span class="t3">true</span> -&gt; (following v (i + <span class="t3">2</span>) (following v (i + <span class="t3">1</span>) (b &amp; <span class="t3">15</span>)), <span class="t3">3</span>)
+          | <span class="t3">false</span> -&gt; (following v (i + <span class="t3">3</span>) (following v (i + <span class="t3">2</span>) (following v (i + <span class="t3">1</span>) (b &amp; <span class="t3">7</span>))), <span class="t3">4</span>)
+  )
+
+<span class="t5">// コードポイントの (既定カテゴリ, 属する全カテゴリのビット)。</span>
+<span class="t1">let</span> kind_of : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> tagger -&gt; (<span class="t2">u32</span>, <span class="t2">u32</span>) / diverge :=
+  | code i t <span class="t1">when</span> <span class="t3">0</span> &lt; i -&gt; (
+    <span class="t1">let</span> j := i - <span class="t3">1</span>;
+    <span class="t1">match</span> get t.ranges (<span class="t3">4</span> * j) &lt;= code &amp;&amp; code &lt;= get t.ranges (<span class="t3">4</span> * j + <span class="t3">1</span>) <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; (get t.ranges (<span class="t3">4</span> * j + <span class="t3">2</span>), get t.ranges (<span class="t3">4</span> * j + <span class="t3">3</span>))
+      | <span class="t3">false</span> -&gt; kind_of code j t
+  )
+  | _ _ _ -&gt; (<span class="t3">0</span>, <span class="t3">1</span>)
+
+<span class="t1">let</span> kind : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> tagger -&gt; (<span class="t2">u32</span>, <span class="t2">u32</span>) / diverge :=
+  | at t -&gt; <span class="t1">match</span> decode t.line at <span class="t1">with</span>
+    | (code, _) -&gt; kind_of code (vec.len t.ranges &gt;&gt; <span class="t3">2</span>) t
+
+<span class="t5">// `at` の文字が、カテゴリ c の未知語を延長できるかどうか。</span>
+<span class="t1">let</span> joins : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> tagger -&gt; <span class="t2">bool</span> / diverge :=
+  | c at t <span class="t1">when</span> at &lt; vec.len t.line -&gt; (<span class="t1">match</span> kind at t <span class="t1">with</span>
+    | (_, bits) -&gt; meets bits (bit_of c))
+  | _ _ _ -&gt; <span class="t3">false</span>
+
+<span class="t1">let</span> meets : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">bool</span> :=
+  | x y <span class="t1">when</span> <span class="t3">0</span> &lt; (x &amp; y) -&gt; <span class="t3">true</span>
+  | _ _ -&gt; <span class="t3">false</span>
+
+<span class="t1">let</span> next_char : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> tagger -&gt; <span class="t2">u32</span> :=
+  | at t -&gt; <span class="t1">match</span> decode t.line at <span class="t1">with</span>
+    | (_, n) -&gt; at + n
+
+<span class="t5">// ----- ラティス -----</span>
+
+<span class="t1">let</span> link : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">i64</span> -&gt; <span class="t2">ref</span> tagger -&gt; <span class="t2">u32</span> -&gt; <span class="t2">i64</span> -&gt; (<span class="t2">u32</span>, <span class="t2">i64</span>) / diverge :=
+  | node left best t prev acc <span class="t1">when</span> node &lt; vec.len t.nbest -&gt; (
+    <span class="t1">let</span> right := get t.nodes (<span class="t3">6</span> * node + <span class="t3">3</span>);
+    <span class="t1">let</span> k := <span class="t3">2</span> * (right + size * left);
+    <span class="t1">let</span> c := byte t.matrix k | (byte t.matrix (k + <span class="t3">1</span>) &lt;&lt; <span class="t3">8</span>);
+    <span class="t1">let</span> total := get_cost t.nbest node + signed16 c + best;
+    <span class="t1">let</span> after := get t.nodes (<span class="t3">6</span> * node + <span class="t3">5</span>);
+    <span class="t1">match</span> total &lt; acc <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; link after left best t node total
+      | <span class="t3">false</span> -&gt; link after left best t prev acc
+  )
+  | _ _ _ _ prev acc -&gt; (prev, acc)
+
+<span class="t1">let</span> get_cost : <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">i64</span>) -&gt; <span class="t2">u32</span> -&gt; <span class="t2">i64</span> :=
+  | v i <span class="t1">when</span> i &lt; vec.len v -&gt; v[i]
+  | _ _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> signed16 : <span class="t2">u32</span> -&gt; <span class="t2">i64</span> :=
+  | c <span class="t1">when</span> c &lt; <span class="t3">32768</span> -&gt; <span class="t2">i64</span> c
+  | c -&gt; <span class="t2">i64</span> c - <span class="t3">65536</span>
+
+<span class="t1">let</span> far : <span class="t2">i64</span> := <span class="t3">1000000000000</span>
+
+<span class="t5">// 単語 from..to をラティスに追加し、`after` で終わる最小コストの単語につなぐ。</span>
+<span class="t1">let</span> add_node : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut tagger -&gt; () / alloc, fail oom, state, diverge :=
+  | after from to entry left right cost t -&gt; (
+    <span class="t1">match</span> link (get t.heads after) left (<span class="t2">i64</span> cost - <span class="t3">32768</span>) t nil_node far <span class="t1">with</span>
+      | (prev, best) -&gt; push_node from to entry right best prev t
+  )
+
+<span class="t1">let</span> push_node : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">i64</span> -&gt; <span class="t2">u32</span> -&gt; mut tagger -&gt; () / alloc, fail oom, state, diverge :=
+  | from to entry right best prev t -&gt; (
+    <span class="t1">let</span> n := vec.len t.nbest;
+    <span class="t1">let</span> _ := vec.push from t.nodes;
+    <span class="t1">let</span> _ := vec.push to t.nodes;
+    <span class="t1">let</span> _ := vec.push entry t.nodes;
+    <span class="t1">let</span> _ := vec.push right t.nodes;
+    <span class="t1">let</span> _ := vec.push prev t.nodes;
+    <span class="t1">let</span> _ := vec.push (get t.heads to) t.nodes;
+    <span class="t1">let</span> _ := vec.push best t.nbest;
+    set_head to n t
+  )
+
+<span class="t1">let</span> set_head : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut tagger -&gt; () / state :=
+  | at n t <span class="t1">when</span> at &lt; vec.len t.heads -&gt; (
+    t.heads[at] := n;
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t5">// 表層形 s の k バイト目。末尾より後ろは -1 (実際には他を 1 ずらして 0)。</span>
+<span class="t1">let</span> key_at : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> tagger -&gt; <span class="t2">u32</span> :=
+  | s k t -&gt; (
+    <span class="t1">let</span> from := get t.soff s;
+    <span class="t1">match</span> from + k &lt; get t.soff (s + <span class="t3">1</span>) <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; byte t.surf (from + k) + <span class="t3">1</span>
+      | <span class="t3">false</span> -&gt; <span class="t3">0</span>
+  )
+
+<span class="t5">// lo..hi の中で、k バイト目が c 以上である最初の表層形。</span>
+<span class="t1">let</span> lower : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> tagger -&gt; <span class="t2">u32</span> / diverge :=
+  | lo hi k c t <span class="t1">when</span> lo &lt; hi -&gt; (
+    <span class="t1">let</span> mid := lo + ((hi - lo) &gt;&gt; <span class="t3">1</span>);
+    <span class="t1">match</span> key_at mid k t &lt; c <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; lower (mid + <span class="t3">1</span>) hi k c t
+      | <span class="t3">false</span> -&gt; lower lo mid k c t
+  )
+  | lo _ _ _ _ -&gt; lo
+
+<span class="t1">let</span> entries : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut tagger -&gt; () / alloc, fail oom, state, diverge :=
+  | e stop after from to t <span class="t1">when</span> e &lt; stop -&gt; (
+    <span class="t1">let</span> lr := get t.ent (<span class="t3">4</span> * e);
+    add_node after from to e (lr &amp; <span class="t3">65535</span>) (lr &gt;&gt; <span class="t3">16</span>) (get t.ent (<span class="t3">4</span> * e + <span class="t3">1</span>)) t;
+    entries (e + <span class="t3">1</span>) stop after from to t
+  )
+  | _ _ _ _ _ _ -&gt; ()
+
+<span class="t5">// q から始まるすべての辞書単語。1 つでもあるかを返す。</span>
+<span class="t1">let</span> lookup : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">bool</span> -&gt; mut tagger -&gt; <span class="t2">bool</span> / alloc, fail oom, state, diverge :=
+  | lo hi k after q found t <span class="t1">when</span> q + k &lt; vec.len t.line -&gt; (
+    <span class="t1">let</span> c := byte t.line (q + k) + <span class="t3">1</span>;
+    <span class="t1">let</span> lo1 := lower lo hi k c t;
+    <span class="t1">let</span> hi1 := lower lo1 hi k (c + <span class="t3">1</span>) t;
+    <span class="t1">match</span> lo1 &lt; hi1 <span class="t1">with</span>
+      | <span class="t3">false</span> -&gt; found
+      | <span class="t3">true</span> -&gt; (
+        <span class="t1">match</span> decide_bool (get t.soff (lo1 + <span class="t3">1</span>) - get t.soff lo1 = k + <span class="t3">1</span>) <span class="t1">with</span>
+          | <span class="t3">true</span> -&gt; (
+            entries (get t.first lo1) (get t.first (lo1 + <span class="t3">1</span>)) after q (q + k + <span class="t3">1</span>) t;
+            lookup lo1 hi1 (k + <span class="t3">1</span>) after q <span class="t3">true</span> t
+          )
+          | <span class="t3">false</span> -&gt; lookup lo1 hi1 (k + <span class="t3">1</span>) after q found t
+      )
+  )
+  | _ _ _ _ _ found _ -&gt; found
+
+<span class="t5">// q から `to` までの、カテゴリ c の未知語。</span>
+<span class="t1">let</span> unk_words : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut tagger -&gt; () / alloc, fail oom, state, diverge :=
+  | i c after q to t <span class="t1">when</span> <span class="t3">5</span> * i &lt; vec.len t.unk -&gt; (
+    <span class="t1">match</span> decide_bool (get t.unk (<span class="t3">5</span> * i) = c) <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; add_node after q to (unknown + i) (get t.unk (<span class="t3">5</span> * i + <span class="t3">1</span>)) (get t.unk (<span class="t3">5</span> * i + <span class="t3">2</span>)) (get t.unk (<span class="t3">5</span> * i + <span class="t3">3</span>)) t
+      | <span class="t3">false</span> -&gt; ();
+    unk_words (i + <span class="t3">1</span>) c after q to t
+  )
+  | _ _ _ _ _ _ -&gt; ()
+
+<span class="t5">// カテゴリ c の文字の連続の終端 (最大 24 文字) と、その文字数。</span>
+<span class="t1">let</span> run_end : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> tagger -&gt; (<span class="t2">u32</span>, <span class="t2">u32</span>) / diverge :=
+  | c at n t <span class="t1">when</span> n &lt; <span class="t3">24</span> -&gt; (
+    <span class="t1">match</span> joins c at t <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; run_end c (next_char at t) (n + <span class="t3">1</span>) t
+      | <span class="t3">false</span> -&gt; (at, n)
+  )
+  | _ at n _ -&gt; (at, n)
+
+<span class="t5">// 1..length 文字の未知語を追加する。すでに追加した連続全体は除く。</span>
+<span class="t1">let</span> short_words : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut tagger -&gt; () / alloc, fail oom, state, diverge :=
+  | n length c after q at skip t <span class="t1">when</span> n &lt;= length &amp;&amp; at &lt; vec.len t.line -&gt; (
+    <span class="t1">match</span> decide_bool (n = <span class="t3">1</span>) || joins c at t <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; (
+        <span class="t1">let</span> to := next_char at t;
+        <span class="t1">match</span> decide_bool (n = skip) <span class="t1">with</span>
+          | <span class="t3">true</span> -&gt; ()
+          | <span class="t3">false</span> -&gt; unk_words <span class="t3">0</span> c after q to t;
+        short_words (n + <span class="t3">1</span>) length c after q to skip t
+      )
+      | <span class="t3">false</span> -&gt; ()
+  )
+  | _ _ _ _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> unknowns : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">bool</span> -&gt; mut tagger -&gt; () / alloc, fail oom, state, diverge :=
+  | after q found t -&gt; <span class="t1">match</span> kind q t <span class="t1">with</span>
+    | (c, _) -&gt; (
+      <span class="t1">let</span> info := get t.cats c;
+      <span class="t1">match</span> not_found found || decide_bool (info &amp; <span class="t3">1</span> = <span class="t3">1</span>) <span class="t1">with</span>
+        | <span class="t3">true</span> -&gt; candidates c info after q found t
+        | <span class="t3">false</span> -&gt; ()
+    )
+
+<span class="t1">let</span> not_found : <span class="t2">bool</span> -&gt; <span class="t2">bool</span> :=
+  | <span class="t3">true</span> -&gt; <span class="t3">false</span>
+  | <span class="t3">false</span> -&gt; <span class="t3">true</span>
+
+<span class="t1">let</span> candidates : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">bool</span> -&gt; mut tagger -&gt; () / alloc, fail oom, state, diverge :=
+  | c info after q found t -&gt; (
+    <span class="t1">let</span> before := vec.len t.nbest;
+    <span class="t1">let</span> grouped := grouping c info after q t;
+    short_words <span class="t3">1</span> (info &gt;&gt; <span class="t3">2</span>) c after q q grouped t;
+    <span class="t1">match</span> not_found found &amp;&amp; decide_bool (vec.len t.nbest = before) <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; unk_words <span class="t3">0</span> c after q (next_char q t) t
+      | <span class="t3">false</span> -&gt; ()
+  )
+
+<span class="t5">// カテゴリが group 指定なら連続全体を 1 単語として追加し、その文字数を返す。</span>
+<span class="t1">let</span> grouping : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut tagger -&gt; <span class="t2">u32</span> / alloc, fail oom, state, diverge :=
+  | c info after q t <span class="t1">when</span> info &amp; <span class="t3">2</span> = <span class="t3">2</span> -&gt; (<span class="t1">match</span> run_end c (next_char q t) <span class="t3">1</span> t <span class="t1">with</span>
+    | (to, n) -&gt; (
+      unk_words <span class="t3">0</span> c after q to t;
+      n
+    ))
+  | _ _ _ _ _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> blank_byte : <span class="t2">u32</span> -&gt; <span class="t2">bool</span> :=
+  | b -&gt; decide_bool (b = <span class="t3">32</span>) || decide_bool (b = <span class="t3">9</span>) || decide_bool (b = <span class="t3">10</span>) || decide_bool (b = <span class="t3">13</span>)
+
+<span class="t1">let</span> skip_blanks : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> tagger -&gt; <span class="t2">u32</span> / diverge :=
+  | p t <span class="t1">when</span> p &lt; vec.len t.line -&gt; (
+    <span class="t1">match</span> blank_byte (byte t.line p) <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; skip_blanks (p + <span class="t3">1</span>) t
+      | <span class="t3">false</span> -&gt; p
+  )
+  | p _ -&gt; p
+
+<span class="t5">// 最小コスト経路の最後の単語を返す。</span>
+<span class="t1">let</span> forward : <span class="t2">u32</span> -&gt; mut tagger -&gt; <span class="t2">u32</span> / alloc, fail oom, state, diverge :=
+  | p t <span class="t1">when</span> p &lt;= vec.len t.line -&gt; (
+    <span class="t1">match</span> decide_bool (get t.heads p = nil_node) <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; forward (p + <span class="t3">1</span>) t
+      | <span class="t3">false</span> -&gt; (
+        <span class="t1">let</span> q := skip_blanks p t;
+        <span class="t1">match</span> q &lt; vec.len t.line <span class="t1">with</span>
+          | <span class="t3">true</span> -&gt; (
+            <span class="t1">let</span> found := lookup <span class="t3">0</span> (vec.len t.first - <span class="t3">1</span>) <span class="t3">0</span> p q <span class="t3">false</span> t;
+            unknowns p q found t;
+            forward (p + <span class="t3">1</span>) t
+          )
+          | <span class="t3">false</span> -&gt; finish p t
+      )
+  )
+  | _ _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> finish : <span class="t2">u32</span> -&gt; mut tagger -&gt; <span class="t2">u32</span> / diverge :=
+  | p t -&gt; <span class="t1">match</span> link (get t.heads p) <span class="t3">0</span> <span class="t3">0</span> t nil_node far <span class="t1">with</span>
+    | (prev, _) -&gt; prev
+
+<span class="t1">let</span> backtrace : <span class="t2">u32</span> -&gt; mut tagger -&gt; () / alloc, fail oom, state, diverge :=
+  | node t <span class="t1">when</span> <span class="t3">0</span> &lt; node &amp;&amp; node &lt; vec.len t.nbest -&gt; (
+    <span class="t1">let</span> w := token (start := get t.nodes (<span class="t3">6</span> * node), stop := get t.nodes (<span class="t3">6</span> * node + <span class="t3">1</span>), entry := get t.nodes (<span class="t3">6</span> * node + <span class="t3">2</span>));
+    <span class="t1">let</span> _ := vec.push w t.tokens;
+    backtrace (get t.nodes (<span class="t3">6</span> * node + <span class="t3">4</span>)) t
+  )
+  | _ _ -&gt; ()
+
+<span class="t1">let</span> fill : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | n x out <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    <span class="t1">let</span> _ := vec.push x out;
+    fill (n - <span class="t3">1</span>) x out
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t1">let</span> reset : <span class="t2">str</span> -&gt; mut tagger -&gt; () / alloc, fail oom, state, diverge :=
+  | input t -&gt; (
+    vec.truncate <span class="t3">0</span> t.line;
+    vec.truncate <span class="t3">0</span> t.heads;
+    vec.truncate <span class="t3">0</span> t.nodes;
+    vec.truncate <span class="t3">0</span> t.nbest;
+    vec.truncate <span class="t3">0</span> t.tokens;
+    <span class="t1">let</span> _ := vec.append (str.<span class="t2">bytes</span> input) t.line;
+    fill (vec.len t.line + <span class="t3">1</span>) nil_node t.heads
+  )
+
+<span class="t5">// 1 行を解析する。単語は t.tokens に先頭から順に入る。</span>
+<span class="t1">let</span> {pub} analyze : <span class="t2">str</span> -&gt; mut tagger -&gt; () / alloc, fail oom, state, diverge :=
+  | input t -&gt; (
+    reset input t;
+    <span class="t5">// 文頭はノード 0 で、右文脈 ID 0、コスト 0</span>
+    push_node <span class="t3">0</span> <span class="t3">0</span> <span class="t3">0</span> <span class="t3">0</span> <span class="t3">0</span> nil_node t;
+    <span class="t1">let</span> last := forward <span class="t3">0</span> t;
+    backtrace last t;
+    vec.reverse t.tokens
+  )
+
+<span class="t5">// ----- 直前に解析した行の単語 -----</span>
+
+<span class="t1">let</span> {pub} count : <span class="t2">ref</span> tagger -&gt; <span class="t2">u32</span> :=
+  | t -&gt; vec.len t.tokens
+
+<span class="t1">let</span> start_of : <span class="t2">ref</span> tagger -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | t i <span class="t1">when</span> i &lt; vec.len t.tokens -&gt; t.tokens[i].start
+  | _ _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> stop_of : <span class="t2">ref</span> tagger -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | t i <span class="t1">when</span> i &lt; vec.len t.tokens -&gt; t.tokens[i].stop
+  | _ _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> entry_of : <span class="t2">ref</span> tagger -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | t i <span class="t1">when</span> i &lt; vec.len t.tokens -&gt; t.tokens[i].entry
+  | _ _ -&gt; <span class="t3">0</span>
+
+<span class="t5">// 行の中に現れるままの単語。</span>
+<span class="t1">let</span> {pub} surface : <span class="t2">ref</span> tagger -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> :=
+  | t i -&gt; piece t.line (start_of t i) (stop_of t i)
+
+<span class="t1">let</span> pos_index : <span class="t2">ref</span> tagger -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | t e <span class="t1">when</span> e &lt; unknown -&gt; get t.ent (<span class="t3">4</span> * e + <span class="t3">2</span>)
+  | t e -&gt; get t.unk (<span class="t3">5</span> * (e - unknown) + <span class="t3">4</span>)
+
+<span class="t5">// "pos1,pos2,pos3,pos4,cType,cForm" の形式</span>
+<span class="t1">let</span> {pub} pos : <span class="t2">ref</span> tagger -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> / diverge :=
+  | t i -&gt; until_end t.posblob (get t.posoff (pos_index t (entry_of t i)))
+
+<span class="t1">let</span> tagged : <span class="t2">ref</span> tagger -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> / diverge :=
+  | t e -&gt; until_end t.lemmas (get t.ent (<span class="t3">4</span> * e + <span class="t3">3</span>))
+
+<span class="t5">// 単語の語彙素。未知語の場合は表層形。</span>
+<span class="t1">let</span> {pub} lemma : <span class="t2">ref</span> tagger -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> / diverge :=
+  | t i <span class="t1">when</span> entry_of t i &lt; unknown -&gt; (<span class="t1">match</span> text.cut <span class="t4">"\t"</span> (tagged t (entry_of t i)) <span class="t1">with</span>
+    | some (a, _) -&gt; a
+    | none -&gt; surface t i)
+  | t i -&gt; surface t i
+
+<span class="t5">// 単語の辞書形 (書字形基本形)。未知語の場合は表層形。</span>
+<span class="t1">let</span> {pub} base : <span class="t2">ref</span> tagger -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> / diverge :=
+  | t i <span class="t1">when</span> entry_of t i &lt; unknown -&gt; (<span class="t1">match</span> text.cut <span class="t4">"\t"</span> (tagged t (entry_of t i)) <span class="t1">with</span>
+    | some (_, b) <span class="t1">when</span> <span class="t3">0</span> &lt; str.len b -&gt; b
+    | _ -&gt; surface t i)
+  | t i -&gt; surface t i
+
+<span class="t1">let</span> {pub} is_unknown : <span class="t2">ref</span> tagger -&gt; <span class="t2">u32</span> -&gt; <span class="t2">bool</span> :=
+  | t i -&gt; added_entry (entry_of t i)
+
+<span class="t1">let</span> added_entry : <span class="t2">u32</span> -&gt; <span class="t2">bool</span> :=
+  | e <span class="t1">when</span> unknown &lt;= e -&gt; <span class="t3">true</span>
+  | _ -&gt; <span class="t3">false</span>
+
+<span class="t5">// 単語 i の第 1 品詞フィールドが `name` ("名詞" など) かどうか。</span>
+<span class="t1">let</span> {pub} is : <span class="t2">str</span> -&gt; <span class="t2">ref</span> tagger -&gt; <span class="t2">u32</span> -&gt; <span class="t2">bool</span> / diverge :=
+  | name t i -&gt; (
+    <span class="t1">let</span> p := pos t i;
+    <span class="t1">match</span> text.cut <span class="t4">","</span> p <span class="t1">with</span>
+      | some (a, _) -&gt; text.equal a name
+      | none -&gt; text.equal p name
+  )</code></pre></details>
+<h2 id="実行結果">実行結果</h2>
+<!-- output -->
+<pre class="ox-highlight css-variables" style="background-color:var(--octc-syntax-background, #0d1117);color:var(--octc-syntax-foreground, #e6edf3)" tabindex="0" data-language="text"><code class="language-text" data-language="text"><span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">$ lyr run --memory 1024 src/ch04/p35.lyr</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">メロスは激怒した。</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  [メロス / は] -&gt; [激怒 / し / た / 。]</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  [激怒 / し / た / 。] -&gt; [ROOT]</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">wrote public/ch04/35.svg</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">必ず、かの邪智暴虐の王を除かなければならぬと決意した。</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  [必ず / 、] -&gt; [決意 / し / た / 。]</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  [かの] -&gt; [王 / を]</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  [邪智 / 暴虐 / の] -&gt; [王 / を]</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  [王 / を] -&gt; [除か / なけれ / ば / なら / ぬ / と]</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  [除か / なけれ / ば / なら / ぬ / と] -&gt; [決意 / し / た / 。]</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  [決意 / し / た / 。] -&gt; [ROOT]</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">wrote public/ch04/35b.svg</span></span>
+<span class="line"></span></code></pre>
+<!-- /output -->
+
+      </article>
+
+      <nav class="pager" aria-label="Pagination">
+
+        <a class="pager-link pager-link--prev" rel="prev" href="/lyren-nlp100/ch04/34/index.html">
+          <span class="pager-label">Previous</span>
+          <span class="pager-title">34. 主述の関係</span>
+        </a>
+
+
+        <a class="pager-link pager-link--next" rel="next" href="/lyren-nlp100/ch04/36/index.html">
+          <span class="pager-label">Next</span>
+          <span class="pager-title">36. 単語の出現頻度</span>
+        </a>
+
+      </nav>
+
+
+
+
+
+
+<footer class="site-footer">
+  
+  <p class="footer-message">問題文は <a href="https://nlp100.github.io/2025/ja/">言語処理100本ノック 2025</a> (岡崎直観) より引用。<a href="https://creativecommons.org/licenses/by/4.0/deed.ja">CC BY 4.0</a>。</p>
+   
+  <p class="footer-copyright">解答: Lyren による実装</p>
+  
+</footer>
+
+
+    </main>
+
+    <aside class="toc" aria-label="On this page">
+      <div class="toc-title">On this page</div>
+      <ul class="toc-list">
+        <li class="toc-item"><a href="#35-係り受け木" class="toc-link toc-link--depth-1">35. 係り受け木</a></li>
+        <li class="toc-item"><a href="#問題" class="toc-link toc-link--depth-2">問題</a></li>
+        <li class="toc-item"><a href="#方針" class="toc-link toc-link--depth-2">方針</a></li>
+        <li class="toc-item"><a href="#図" class="toc-link toc-link--depth-2">図</a></li>
+        <li class="toc-item"><a href="#コード" class="toc-link toc-link--depth-2">コード</a></li>
+        <li class="toc-item"><a href="#実行結果" class="toc-link toc-link--depth-2">実行結果</a></li>
+
+      </ul>
+    </aside>
+
+  </div>
+  <footer class="mobile-footer">
+    <button class="mobile-footer-btn" aria-label="Menu" aria-controls="ox-sidebar" aria-expanded="false" data-mobile-menu>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M3 12h18M3 6h18M3 18h18"/>
+      </svg>
+      <span class="mobile-footer-label">Menu</span>
+    </button>
+    <button class="mobile-footer-btn" aria-label="Search" data-mobile-search>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+      </svg>
+      <span class="mobile-footer-label">Search</span>
+    </button>
+    <button class="mobile-footer-btn" aria-label="Theme" data-mobile-theme>
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+      </svg>
+      <span class="mobile-footer-label">Theme</span>
+    </button>
+
+  </footer>
+  <script defer src="/lyren-nlp100/assets/ox-content-core-1f2aad8635.js"></script>
+</body>
+</html>

@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>(() => {
+  const root = document.documentElement;
+  let stored = null;
+
+  try {
+    stored = localStorage.getItem("theme");
+  } catch {
+    // Storage may be unavailable in privacy modes. The system scheme remains usable.
+  }
+
+  if (stored === "light" || stored === "dark") {
+    root.setAttribute("data-theme", stored);
+  } else {
+    root.removeAttribute("data-theme");
+  }
+})();
+</script>
+  <title>68. 特徴量の重みの確認 - 言語処理100本ノック 2025 in Lyren</title>
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="68. 特徴量の重みの確認 - 言語処理100本ノック 2025 in Lyren">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="68. 特徴量の重みの確認 - 言語処理100本ノック 2025 in Lyren">
+  <link rel="stylesheet" href="/lyren-nlp100/assets/ox-content-core-6f11c0b92f.css">
+  <style>@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  /* The page background is propagated to the canvas, so it is painted outside
+     the root element and never lands in the `root` snapshot. Anything the
+     snapshots leave transparent therefore falls through the pseudo tree to
+     whatever the compositor has behind it, which is not the page. The UA
+     cross-fade hides that — `plus-lighter` is chosen precisely so the outgoing
+     and incoming alphas sum back to one — but only while it is running.
+     Painting the page color on the overlay itself removes the dependency, so a
+     browser whose blend arrives late, or a transition that is skipped partway,
+     still has the page color behind it rather than a black or white gap. */
+  ::view-transition {
+    background-color: var(--ox-content-mpa-navigation-bg, var(--octc-color-bg, Canvas));
+  }
+}</style>
+  <style>:root {
+  --octc-color-primary: #4f6fae;
+  --octc-color-primary-hover: #425f96;
+  --octc-color-bg: #ffffff;
+  --octc-color-bg-alt: #f5f7fb;
+  --octc-color-text: #131a30;
+  --octc-color-text-muted: #4f607b;
+  --octc-color-border: #d2dbea;
+  --octc-color-code-bg: #101a31;
+  --octc-color-code-bg-top: #18264a;
+  --octc-color-code-text: #edf3ff;
+}
+[data-theme="dark"] {
+  --octc-color-primary: #86a4da;
+  --octc-color-primary-hover: #a3bbe8;
+  --octc-color-bg: #060816;
+  --octc-color-bg-alt: #0d1528;
+  --octc-color-text: #ebf2ff;
+  --octc-color-text-muted: #8ea0bf;
+  --octc-color-border: #223252;
+  --octc-color-code-bg: #0a1020;
+  --octc-color-code-bg-top: #0a1020;
+  --octc-color-code-text: #e7f0ff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --octc-color-primary: #86a4da;
+    --octc-color-primary-hover: #a3bbe8;
+    --octc-color-bg: #060816;
+    --octc-color-bg-alt: #0d1528;
+    --octc-color-text: #ebf2ff;
+    --octc-color-text-muted: #8ea0bf;
+    --octc-color-border: #223252;
+    --octc-color-code-bg: #0a1020;
+    --octc-color-code-bg-top: #0a1020;
+    --octc-color-code-text: #e7f0ff;
+  }
+}
+:root {
+  --octc-sidebar-width: 260px;
+  --octc-header-height: 60px;
+  --octc-max-content-width: 960px;
+}
+:root {
+  --octc-font-sans: "IBM Plex Sans", "Avenir Next", "Segoe UI Variable", "Segoe UI", sans-serif;
+  --octc-font-mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+}
+.content pre.lyren { background: #14172b; color: #edf2fe; }
+.content pre.lyren code { display: block; background: transparent; }
+pre.lyren .t1 { color: #bbaaef; }
+pre.lyren .t2 { color: #82ddd5; }
+pre.lyren .t3 { color: #ffd397; }
+pre.lyren .t4 { color: #b4e5af; }
+pre.lyren .t5 { color: #a19fae; }
+.content details.lib { margin: 0.5rem 0; }
+.content details.lib > summary { cursor: pointer; font-family: monospace; padding: 0.25rem 0; }
+.content details.lib > pre { margin-top: 0.25rem; }</style>
+  
+</head>
+<body>
+
+  <header class="header">
+    <button class="menu-toggle" aria-label="Toggle menu" aria-controls="ox-sidebar-panel" popovertarget="ox-sidebar-panel">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round">
+        <path d="M3 12h18M3 6h18M3 18h18"/>
+      </svg>
+    </button>
+    <a href="/lyren-nlp100/index.html" class="header-title" aria-label="言語処理100本ノック 2025 in Lyren">
+
+
+
+
+      言語処理100本ノック 2025 in Lyren
+
+    </a>
+    <div class="header-actions">
+      <button class="search-button" aria-label="Search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <span>Search</span>
+        <kbd>&#8984;K</kbd>
+      </button>
+      <button class="theme-toggle" aria-label="Toggle theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="search-modal-overlay" role="dialog" aria-modal="true" aria-label="Search documentation">
+    <div class="search-modal">
+      <div class="search-header">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <input type="text" class="search-input" placeholder="Search documentation..." />
+        <button type="button" class="search-close">Esc</button>
+      </div>
+      <div class="search-results"></div>
+      <div class="search-footer">
+        <span><kbd>&#8593;</kbd><kbd>&#8595;</kbd> to navigate</span>
+        <span><kbd>Enter</kbd> to select</span>
+        <span><kbd>Esc</kbd> to close</span>
+      </div>
+    </div>
+  </div>
+  <div class="overlay"></div>
+  <div class="layout">
+
+    <div id="ox-sidebar-panel" class="sidebar-panel" popover="auto">
+    <aside id="ox-sidebar" class="sidebar">
+
+      <nav>
+<div class="nav-section">
+  <div class="nav-title">第1章: 準備運動</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/00/index.html" class="nav-link">00. パタトクカシーー</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/01/index.html" class="nav-link">01. タクシー</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/02/index.html" class="nav-link">02. 文字列の逆順</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/03/index.html" class="nav-link">03. 円周率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/04/index.html" class="nav-link">04. 元素記号</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/05/index.html" class="nav-link">05. n-gram</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/06/index.html" class="nav-link">06. 集合</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/07/index.html" class="nav-link">07. テンプレートによる文生成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/08/index.html" class="nav-link">08. 暗号文</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/09/index.html" class="nav-link">09. Typoglycemia</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第2章: UNIXコマンド</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/10/index.html" class="nav-link">10. 行数のカウント</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/11/index.html" class="nav-link">11. 先頭からN行を出力</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/12/index.html" class="nav-link">12. 末尾のN行を出力</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/13/index.html" class="nav-link">13. タブをスペースに置換</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/14/index.html" class="nav-link">14. 1列目を出力</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/15/index.html" class="nav-link">15. ファイルをN分割する</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/16/index.html" class="nav-link">16. ランダムに各行を並び替える</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/17/index.html" class="nav-link">17. １列目の文字列の異なり</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/18/index.html" class="nav-link">18. 各行の1列目の文字列の出現頻度を求め、出現頻度の高い順に並べる</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/19/index.html" class="nav-link">19. 3列目の数値の降順に各行を並び替える</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第3章: 正規表現</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/20/index.html" class="nav-link">20. JSONデータの読み込み</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/21/index.html" class="nav-link">21. カテゴリ名を含む行を抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/22/index.html" class="nav-link">22. カテゴリ名の抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/23/index.html" class="nav-link">23. セクション構造</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/24/index.html" class="nav-link">24. ファイル参照の抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/25/index.html" class="nav-link">25. テンプレートの抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/26/index.html" class="nav-link">26. 強調マークアップの除去</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/27/index.html" class="nav-link">27. 内部リンクの除去</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/28/index.html" class="nav-link">28. MediaWikiマークアップの除去</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/29/index.html" class="nav-link">29. 国旗画像のURLを取得する</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第4章: 言語解析</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/30/index.html" class="nav-link">30. 動詞</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/31/index.html" class="nav-link">31. 動詞の原型</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/32/index.html" class="nav-link">32. 「AのB」</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/33/index.html" class="nav-link">33. 係り受け解析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/34/index.html" class="nav-link">34. 主述の関係</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/35/index.html" class="nav-link">35. 係り受け木</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/36/index.html" class="nav-link">36. 単語の出現頻度</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/37/index.html" class="nav-link">37. 名詞の出現頻度</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/38/index.html" class="nav-link">38. TF・IDF</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/39/index.html" class="nav-link">39. Zipfの法則</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第5章: 大規模言語モデル</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/40/index.html" class="nav-link">40. Zero-Shot推論</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/41/index.html" class="nav-link">41. Few-Shot推論</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/42/index.html" class="nav-link">42. 多肢選択問題の正解率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/43/index.html" class="nav-link">43. 応答のバイアス</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/44/index.html" class="nav-link">44. 対話</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/45/index.html" class="nav-link">45. マルチターン対話</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/46/index.html" class="nav-link">46. 川柳の生成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/47/index.html" class="nav-link">47. LLMによる評価</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/48/index.html" class="nav-link">48. LLMによる評価の頑健性</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/49/index.html" class="nav-link">49. トークン化</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第6章: 単語ベクトル</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/50/index.html" class="nav-link">50. 単語ベクトルの読み込みと表示</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/51/index.html" class="nav-link">51. 単語の類似度</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/52/index.html" class="nav-link">52. 類似度の高い単語10件</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/53/index.html" class="nav-link">53. 加法構成性によるアナロジー</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/54/index.html" class="nav-link">54. アナロジーデータでの実験</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/55/index.html" class="nav-link">55. アナロジータスクでの正解率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/56/index.html" class="nav-link">56. WordSimilarity-353での評価</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/57/index.html" class="nav-link">57. k-meansクラスタリング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/58/index.html" class="nav-link">58. Ward法によるクラスタリング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/59/index.html" class="nav-link">59. t-SNEによる可視化</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第7章: 機械学習</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/60/index.html" class="nav-link">60. データの入手・整形</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/61/index.html" class="nav-link">61. 特徴ベクトル</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/62/index.html" class="nav-link">62. 学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/63/index.html" class="nav-link">63. 予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/64/index.html" class="nav-link">64. 条件付き確率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/65/index.html" class="nav-link">65. テキストのポジネガの予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/66/index.html" class="nav-link">66. 混同行列の作成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/67/index.html" class="nav-link">67. 精度の計測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/68/index.html" class="nav-link active">68. 特徴量の重みの確認</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/69/index.html" class="nav-link">69. 正則化パラメータの変更</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第8章: ニューラルネット</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/70/index.html" class="nav-link">70. 単語埋め込みの読み込み</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/71/index.html" class="nav-link">71. データセットの読み込み</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/72/index.html" class="nav-link">72. Bag of wordsモデルの構築</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/73/index.html" class="nav-link">73. モデルの学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/74/index.html" class="nav-link">74. モデルの評価</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/75/index.html" class="nav-link">75. パディング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/76/index.html" class="nav-link">76. ミニバッチ学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/77/index.html" class="nav-link">77. GPU上での学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/78/index.html" class="nav-link">78. 単語埋め込みのファインチューニング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/79/index.html" class="nav-link">79. アーキテクチャの変更</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第9章: 事前学習済み言語モデル（BERT型）</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/80/index.html" class="nav-link">80. トークン化</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/81/index.html" class="nav-link">81. マスクの予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/82/index.html" class="nav-link">82. マスクのtop-k予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/83/index.html" class="nav-link">83. CLSトークンによる文ベクトル</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/84/index.html" class="nav-link">84. 平均による文ベクトル</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/85/index.html" class="nav-link">85. データセットの準備</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/86/index.html" class="nav-link">86. ミニバッチの作成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/87/index.html" class="nav-link">87. ファインチューニング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/88/index.html" class="nav-link">88. 極性分析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/89/index.html" class="nav-link">89. アーキテクチャの変更</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第10章: 事前学習済み言語モデル（GPT型）</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/90/index.html" class="nav-link">90. 次単語予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/91/index.html" class="nav-link">91. 続きのテキストの予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/92/index.html" class="nav-link">92. 予測されたテキストの確率を計算</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/93/index.html" class="nav-link">93. パープレキシティ</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/94/index.html" class="nav-link">94. チャットテンプレート</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/95/index.html" class="nav-link">95. マルチターンのチャット</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/96/index.html" class="nav-link">96. プロンプトによる感情分析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/97/index.html" class="nav-link">97. 埋め込みに基づく感情分析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/98/index.html" class="nav-link">98. ファインチューニング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/99/index.html" class="nav-link">99. 選好チューニング</a></li>
+  </ul>
+</div>
+
+      </nav>
+
+    </aside>
+    </div>
+    <script>(() => {
+  const sidebar = document.getElementById("ox-sidebar");
+  if (!sidebar) return;
+
+  const read = (storage, key) => {
+    try {
+      return window[storage].getItem(key);
+    } catch {
+      return null;
+    }
+  };
+
+  sidebar.querySelectorAll("details[data-ox-nav-state-key]").forEach((details) => {
+    const key = details.getAttribute("data-ox-nav-state-key");
+    const state = read("localStorage", "ox-content:nav:/lyren-nlp100/:" + key);
+    if (state === "open") {
+      details.open = true;
+    } else if (state === "closed") {
+      details.open = false;
+    }
+  });
+
+  const saved = parseInt(read("sessionStorage", "sidebarScroll") ?? "", 10);
+  if (saved > 0) sidebar.scrollTop = saved;
+
+  const active = sidebar.querySelector(".nav-link.active");
+  const view = sidebar.clientHeight;
+  if (!active || !view || !active.getClientRects().length) return;
+  const top =
+    active.getBoundingClientRect().top - sidebar.getBoundingClientRect().top + sidebar.scrollTop;
+  if (top < sidebar.scrollTop || top + active.offsetHeight > sidebar.scrollTop + view) {
+    sidebar.scrollTop = Math.max(0, top - view / 3);
+  }
+})();
+</script>
+
+    <main class="main main--with-toc">
+
+
+      <nav class="ox-breadcrumbs" aria-label="Breadcrumb">
+        <ol class="ox-breadcrumbs-list">
+
+          <li class="ox-breadcrumbs-item">
+
+
+            <a class="ox-breadcrumbs-link" href="/lyren-nlp100/index.html">言語処理100本ノック 2025 in Lyren</a>
+
+
+          </li>
+
+          <li class="ox-breadcrumbs-item">
+
+
+            <span class="ox-breadcrumbs-text">第7章: 機械学習</span>
+
+
+          </li>
+
+          <li class="ox-breadcrumbs-item">
+
+            <span class="ox-breadcrumbs-current" aria-current="page">68. 特徴量の重みの確認</span>
+
+          </li>
+
+        </ol>
+      </nav>
+
+<article class="content">
+<h1 id="68-特徴量の重みの確認">68. 特徴量の重みの確認</h1>
+<h2 id="問題">問題</h2>
+<blockquote>
+<p>学習したロジスティック回帰モデルの中で、重みの高い特徴量トップ20と、重みの低い特徴量トップ20を確認せよ。</p>
+</blockquote>
+<p>出典: <a href="https://nlp100.github.io/2025/ja/ch07.html" target="_blank" rel="noopener noreferrer">言語処理100本ノック 2025</a>（岡崎直観）より引用、<a href="https://creativecommons.org/licenses/by/4.0/deed.ja" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p>
+<h2 id="方針">方針</h2>
+<p>重みを (値, 語 ID) の組にしてソートする。<code>env.std.cmp</code> に浮動小数点の順序はないので、f32 のビット列を大小関係が保たれる u32 に写して並べる。</p>
+<h2 id="コード">コード</h2>
+<!-- code: src/ch07/p68.lyr -->
+<pre class="lyren"><code class="language-lyren"><span class="t5">// 68. 重みの大きい 20 個と小さい 20 個。</span>
+<span class="t1">let</span> env.core.(
+  arith.(bits),
+  array.(slice, <span class="t2">vec</span>),
+  bool.(<span class="t3">true</span>),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, <span class="t2">ref</span>),
+  num.(<span class="t2">f32</span>, <span class="t2">f64</span>, <span class="t2">u32</span>),
+  option.(none, some),
+  result.(err, ok),
+  text.(<span class="t2">str</span>, <span class="t2">string</span>),
+)
+<span class="t1">let</span> env.deps.nlp.util.num
+<span class="t1">let</span> env.deps.nlp.ml.sst
+<span class="t1">let</span> env.std.(host.(success), io.(println), cmp.(by, words), fmt, num.<span class="t2">f64</span>, <span class="t2">vec</span>)
+
+<span class="t1">let</span> r := arena <span class="t3">4000000000</span>
+<span class="t1">let</span> answer : mut sst.vocab -&gt; mut sst.data -&gt; mut sst.data -&gt; mut sst.model -&gt; () / alloc, fail oom, fail bounds, log, state, diverge :=
+  | v train dev m -&gt; (
+    <span class="t1">let</span> order := mut (vec.empty_in r ());
+    collect <span class="t3">0</span> m order;
+    vec.sort ascending order;
+    println <span class="t4">"top 20 (positive):"</span>;
+    top <span class="t3">1</span> (vec.len order) v order;
+    println <span class="t4">"bottom 20 (negative):"</span>;
+    bottom <span class="t3">0</span> v order
+  )
+
+<span class="t1">let</span> entry := (weight : <span class="t2">f32</span>, id : <span class="t2">u32</span>)
+
+<span class="t1">let</span> collect : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> sst.model -&gt; mut (<span class="t2">vec</span> entry) -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | i m out <span class="t1">when</span> i &lt; vec.len m.w -&gt; (
+    <span class="t1">let</span> _ := vec.push (entry (weight := m.w[i], id := i)) out;
+    collect (i + <span class="t3">1</span>) m out
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t5">// f32 のビット列を、数値と同じ大小順になる u32 に変換する。</span>
+<span class="t1">let</span> rank_of : <span class="t2">f32</span> -&gt; <span class="t2">u32</span> :=
+  | x -&gt; key_of (bits.<span class="t2">u32</span> x)
+
+<span class="t1">let</span> key_of : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | w <span class="t1">when</span> w &lt; <span class="t3">2147483648</span> -&gt; (w | <span class="t3">2147483648</span>)
+  | w -&gt; <span class="t3">4294967295</span> - w
+
+<span class="t1">let</span> ascending :=
+  words |&gt; by (| (e : <span class="t2">ref</span> entry) -&gt; rank_of e.weight)
+
+<span class="t1">let</span> show : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> sst.vocab -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> entry) -&gt; () / alloc, fail oom, fail bounds, log, diverge :=
+  | rank k v order -&gt; (
+    <span class="t1">let</span> id := order[k].id;
+    println <span class="t4">"</span>${fmt.right <span class="t3">4</span> <span class="t4">"</span>${rank}<span class="t4">"</span>}<span class="t4">  </span>${num.fixed <span class="t3">4</span> (f64.of_f32 order[k].weight)}<span class="t4">  </span>${v.words[id]}<span class="t4">"</span>
+  )
+
+<span class="t1">let</span> top : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> sst.vocab -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> entry) -&gt; () / alloc, fail oom, fail bounds, log, diverge :=
+  | rank n v order <span class="t1">when</span> rank &lt;= <span class="t3">20</span> &amp;&amp; rank &lt;= n -&gt; (
+    show rank (n - rank) v order;
+    top (rank + <span class="t3">1</span>) n v order
+  )
+  | _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> bottom : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> sst.vocab -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> entry) -&gt; () / alloc, fail oom, fail bounds, log, diverge :=
+  | k v order <span class="t1">when</span> k &lt; <span class="t3">20</span> -&gt; (
+    show (k + <span class="t3">1</span>) k v order;
+    bottom (k + <span class="t3">1</span>) v order
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t5">// train と dev のデータと、p62 が保存したモデルを用意して本体を呼ぶ。</span>
+<span class="t1">let</span> main :=
+  | () -&gt; (
+    <span class="t1">let</span> v := mut (sst.new_vocab ());
+    <span class="t1">let</span> train := mut (sst.new_data ());
+    <span class="t1">let</span> dev := mut (sst.new_data ());
+    <span class="t1">match</span> sst.load_both v train dev <span class="t1">with</span>
+      | ok () -&gt; (
+        <span class="t1">let</span> m := mut (sst.new_model (vec.len v.words));
+        <span class="t1">let</span> path := <span class="t4">"</span>${<span class="t4">"data/ch07_model.f32"</span>}<span class="t4">"</span>;
+        <span class="t1">match</span> sst.load_model (<span class="t2">ref</span> path) m <span class="t1">with</span>
+          | ok <span class="t3">true</span> -&gt; answer v train dev m
+          | _ -&gt; println <span class="t4">"run p62 first"</span>
+      )
+      | err _ -&gt; println <span class="t4">"run p60 first"</span>;
+    success
+  )
+</code></pre>
+<!-- /code -->
+<details class="lib"><summary>lib/ml/fmath.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.ml.fmath: f32 の exp、log、tanh など。env.std.math は f64 だけでソフトウェア実装</span>
+<span class="t5">// なので、数値のビット表現と短い多項式で計算する(誤差は 1e-6 程度)。</span>
+<span class="t1">let</span> env.core.(
+  arith.(bits, div, mod),
+  effect.(fail),
+  failure.(oom),
+  mem.(alloc),
+  num.(<span class="t2">f32</span>, <span class="t2">u32</span>),
+  text.(<span class="t2">str</span>, <span class="t2">string</span>),
+)
+
+<span class="t5">// e^x。x は -87..87 に切り詰める。</span>
+<span class="t1">let</span> {pub} exp : <span class="t2">f32</span> -&gt; <span class="t2">f32</span> :=
+  | x <span class="t1">when</span> x &lt; <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> - <span class="t2">f32</span> <span class="t3">87</span>.<span class="t3">0</span> -&gt; <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span>
+  | x <span class="t1">when</span> <span class="t2">f32</span> <span class="t3">87</span>.<span class="t3">0</span> &lt; x -&gt; exp_in (<span class="t2">f32</span> <span class="t3">87</span>.<span class="t3">0</span>)
+  | x -&gt; exp_in x
+
+<span class="t5">// 2^(x log2 e) を計算する。1.5 * 2^23 を足すと、最も近い整数が下位ビットに残る。</span>
+<span class="t1">let</span> exp_in : <span class="t2">f32</span> -&gt; <span class="t2">f32</span> :=
+  | x -&gt; (
+    <span class="t1">let</span> y := x * <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">4426950408889634</span>;
+    <span class="t1">let</span> t := y + <span class="t2">f32</span> <span class="t3">12582912</span>.<span class="t3">0</span>;
+    <span class="t1">let</span> r := y - (t - <span class="t2">f32</span> <span class="t3">12582912</span>.<span class="t3">0</span>);
+    <span class="t1">let</span> p := <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> + r * (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">69314718</span> + r * (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">24022651</span> + r * (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">055504109</span> + r * (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0096181291</span> + r * <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0013333558</span>))));
+    p * bits.<span class="t2">f32</span> ((bits.<span class="t2">u32</span> t &lt;&lt; <span class="t3">23</span>) + <span class="t3">1065353216</span>)
+  )
+
+<span class="t5">// 正の正規化数の自然対数(それ以外には大きな負の値を返す)。</span>
+<span class="t1">let</span> {pub} log : <span class="t2">f32</span> -&gt; <span class="t2">f32</span> :=
+  | x <span class="t1">when</span> x &lt;= <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> -&gt; <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> - <span class="t2">f32</span> <span class="t3">103</span>.<span class="t3">0</span>
+  | x -&gt; (
+    <span class="t1">let</span> w := bits.<span class="t2">u32</span> x;
+    <span class="t1">let</span> m := bits.<span class="t2">f32</span> ((w &amp; <span class="t3">8388607</span>) | <span class="t3">1065353216</span>);
+    <span class="t1">let</span> e := bits.<span class="t2">f32</span> ((w &gt;&gt; <span class="t3">23</span>) + <span class="t3">1262485504</span>) - <span class="t2">f32</span> <span class="t3">12583039</span>.<span class="t3">0</span>;
+    <span class="t1">let</span> s := (m - <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span>) / (m + <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span>);
+    <span class="t1">let</span> z := s * s;
+    <span class="t1">let</span> q := <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> + z * (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">33333333</span> + z * (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">2</span> + z * (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">14285714</span> + z * (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">11111111</span> + z * <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">090909091</span>))));
+    e * <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">69314718</span> + <span class="t2">f32</span> <span class="t3">2</span>.<span class="t3">0</span> * s * q
+  )
+
+<span class="t1">let</span> {pub} sigmoid : <span class="t2">f32</span> -&gt; <span class="t2">f32</span> :=
+  | x -&gt; <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> / (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> + exp (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> - x))
+
+<span class="t1">let</span> {pub} tanh : <span class="t2">f32</span> -&gt; <span class="t2">f32</span> :=
+  | x -&gt; <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> - <span class="t2">f32</span> <span class="t3">2</span>.<span class="t3">0</span> / (exp (x + x) + <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span>)
+
+<span class="t5">// ビット表現から作った初期値にニュートン法をかける平方根。x &lt;= 0 なら 0。</span>
+<span class="t1">let</span> {pub} sqrt : <span class="t2">f32</span> -&gt; <span class="t2">f32</span> :=
+  | x <span class="t1">when</span> x &lt;= <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> -&gt; <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span>
+  | x -&gt; (
+    <span class="t1">let</span> a := bits.<span class="t2">f32</span> ((bits.<span class="t2">u32</span> x &gt;&gt; <span class="t3">1</span>) + <span class="t3">532487669</span>);
+    <span class="t1">let</span> b := <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">5</span> * (a + x / a);
+    <span class="t1">let</span> c := <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">5</span> * (b + x / b);
+    <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">5</span> * (c + x / c)
+  )
+
+<span class="t5">// GELU の tanh 近似(GPT-2 が使う形)と、その導関数。</span>
+<span class="t1">let</span> {pub} gelu : <span class="t2">f32</span> -&gt; <span class="t2">f32</span> :=
+  | x -&gt; <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">5</span> * x * (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> + tanh (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">79788456</span> * (x + <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">044715</span> * x * x * x)))
+
+<span class="t1">let</span> {pub} gelu_slope : <span class="t2">f32</span> -&gt; <span class="t2">f32</span> :=
+  | x -&gt; (
+    <span class="t1">let</span> t := tanh (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">79788456</span> * (x + <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">044715</span> * x * x * x));
+    <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">5</span> * (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> + t) + <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">5</span> * x * (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> - t * t) * (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">79788456</span> * (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> + <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">134145</span> * x * x))
+  )
+
+<span class="t5">// 2^23 未満の整数を f32 にする。</span>
+<span class="t1">let</span> {pub} of_u32 : <span class="t2">u32</span> -&gt; <span class="t2">f32</span> :=
+  | n -&gt; bits.<span class="t2">f32</span> ((n &amp; <span class="t3">8388607</span>) + <span class="t3">1258291200</span>) - <span class="t2">f32</span> <span class="t3">8388608</span>.<span class="t3">0</span>
+
+<span class="t5">// x に最も近い整数(0 &lt;= x &lt; 8388607)。</span>
+<span class="t1">let</span> {pub} round_u32 : <span class="t2">f32</span> -&gt; <span class="t2">u32</span> :=
+  | x -&gt; bits.<span class="t2">u32</span> (x + <span class="t2">f32</span> <span class="t3">8388608</span>.<span class="t3">0</span>) &amp; <span class="t3">8388607</span>
+
+<span class="t5">// x を小数点以下 4 桁で表示する(|x| &lt; 800)。num.fixed のほうが高機能だが f64 の表示処理を</span>
+<span class="t5">// 引き込むため、大きなプログラムでは生成系の上限を超えることがある。</span>
+<span class="t1">let</span> {pub} shown4 : <span class="t2">f32</span> -&gt; <span class="t2">string</span> / alloc, fail oom :=
+  | x <span class="t1">when</span> x &lt; <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> -&gt; signed <span class="t4">"-"</span> (round_u32 (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> - x * <span class="t2">f32</span> <span class="t3">10000</span>.<span class="t3">0</span>))
+  | x -&gt; signed <span class="t4">""</span> (round_u32 (x * <span class="t2">f32</span> <span class="t3">10000</span>.<span class="t3">0</span>))
+
+<span class="t1">let</span> signed : <span class="t2">str</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">string</span> / alloc, fail oom :=
+  | sign n -&gt; (
+    <span class="t1">let</span> whole := div n <span class="t3">10000</span>;
+    <span class="t1">let</span> part := mod n <span class="t3">10000</span>;
+    <span class="t1">let</span> gap := zeros part;
+    <span class="t4">"</span>${sign}${whole}<span class="t4">.</span>${gap}${part}<span class="t4">"</span>
+  )
+
+<span class="t1">let</span> zeros : <span class="t2">u32</span> -&gt; <span class="t2">str</span> :=
+  | n <span class="t1">when</span> n &lt; <span class="t3">10</span> -&gt; <span class="t4">"000"</span>
+  | n <span class="t1">when</span> n &lt; <span class="t3">100</span> -&gt; <span class="t4">"00"</span>
+  | n <span class="t1">when</span> n &lt; <span class="t3">1000</span> -&gt; <span class="t4">"0"</span>
+  | _ -&gt; <span class="t4">""</span></code></pre></details>
+<details class="lib"><summary>lib/ml/sst.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.ml.sst: 第 7 章(と第 8 章)の SST-2 のファイル、その bag of words、</span>
+<span class="t5">// およびロジスティック回帰。</span>
+<span class="t1">let</span> env.core.(
+  arith.(mod),
+  array.(slice, <span class="t2">vec</span>),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, <span class="t2">ref</span>),
+  num.(<span class="t2">f32</span>, <span class="t2">u32</span>, <span class="t2">u8</span>),
+  bool.(<span class="t2">bool</span>, <span class="t3">false</span>, <span class="t3">true</span>),
+  option.(none, some),
+  result.(err, ok, <span class="t2">result</span>),
+  text.(<span class="t2">str</span>, <span class="t2">string</span>),
+)
+<span class="t1">let</span> env.deps.nlp.ml.fmath
+<span class="t1">let</span> env.deps.nlp.util.keys
+<span class="t1">let</span> env.deps.nlp.util.tio
+<span class="t1">let</span> env.std.(fs, hash_map, hash_map.(hash_map), host.(io_error), text, <span class="t2">vec</span>)
+
+<span class="t1">let</span> r := arena <span class="t3">4000000000</span>
+
+<span class="t5">// これまでに現れた単語。単語の ID は `words` 内の位置。</span>
+<span class="t1">let</span> {pub} vocab := (
+  index : hash_map <span class="t2">string</span> <span class="t2">u32</span>,
+  words : <span class="t2">vec</span> <span class="t2">string</span>,
+)
+
+<span class="t5">// 事例 i のテキストは texts[i]、ラベルは labels[i]、特徴は start[i] &lt;= j &lt; start[i+1] の</span>
+<span class="t5">// ids[j] と counts[j] (単語が最初に現れた順)。</span>
+<span class="t1">let</span> {pub} data := (
+  texts : <span class="t2">vec</span> <span class="t2">string</span>,
+  labels : <span class="t2">vec</span> <span class="t2">u32</span>,
+  start : <span class="t2">vec</span> <span class="t2">u32</span>,
+  ids : <span class="t2">vec</span> <span class="t2">u32</span>,
+  counts : <span class="t2">vec</span> <span class="t2">f32</span>,
+)
+
+<span class="t1">let</span> {pub} new_vocab : () -&gt; vocab / alloc, fail oom :=
+  | () -&gt; vocab (index := hash_map.empty_in r, words := vec.empty_in r ())
+
+<span class="t1">let</span> {pub} new_data : () -&gt; data / alloc, fail oom, state :=
+  | () -&gt; (
+    <span class="t1">let</span> d := mut (data (texts := vec.empty_in r (), labels := vec.empty_in r (), start := vec.empty_in r (),
+        ids := vec.empty_in r (), counts := vec.empty_in r ()));
+    <span class="t1">let</span> _ := vec.push <span class="t3">0</span> d.start;
+    d
+  )
+
+<span class="t1">let</span> keep_id : mut <span class="t2">u32</span> -&gt; () / state :=
+  | n -&gt; ()
+
+<span class="t5">// 単語の ID。初めての単語には新しい ID を振る。</span>
+<span class="t1">let</span> {pub} id_of : <span class="t2">str</span> -&gt; mut vocab -&gt; <span class="t2">u32</span> / alloc, fail oom, state, diverge :=
+  | word v -&gt; (
+    <span class="t1">let</span> next := vec.len v.words;
+    <span class="t1">let</span> found := find word v;
+    <span class="t1">match</span> found &lt; next <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; found
+      | <span class="t3">false</span> -&gt; (
+        <span class="t1">let</span> _ := vec.push <span class="t4">"</span>${word}<span class="t4">"</span> v.words;
+        hash_map.update keys.hash_of keys.same keep_id next <span class="t4">"</span>${word}<span class="t4">"</span> v.index;
+        next
+      )
+  )
+
+<span class="t5">// 単語の ID。登録されていなければ単語数を返す。</span>
+<span class="t1">let</span> {pub} find : <span class="t2">str</span> -&gt; <span class="t2">ref</span> vocab -&gt; <span class="t2">u32</span> / alloc, fail oom, diverge :=
+  | word v -&gt; (
+    <span class="t1">let</span> key := <span class="t4">"</span>${word}<span class="t4">"</span>;
+    <span class="t1">match</span> hash_map.get keys.hash_of keys.same key v.index <span class="t1">with</span>
+      | some n -&gt; n + <span class="t3">0</span>
+      | none -&gt; vec.len v.words
+  )
+
+<span class="t5">// `from` 以降の特徴の中で、単語 id の回数を 1 増やす。</span>
+<span class="t1">let</span> count_id : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut data -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | j from id d <span class="t1">when</span> from &lt;= j &amp;&amp; j &lt; vec.len d.ids -&gt; (
+    <span class="t1">match</span> d.ids[j] <span class="t1">with</span>
+      | x <span class="t1">when</span> x = id -&gt; (d.counts[j] := d.counts[j] + <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span>; ())
+      | _ -&gt; count_id (j + <span class="t3">1</span>) from id d
+  )
+  | _ _ id d -&gt; (
+    <span class="t1">let</span> _ := vec.push id d.ids;
+    <span class="t1">let</span> _ := vec.push (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span>) d.counts;
+    ()
+  )
+
+<span class="t1">let</span> add_word : mut vocab -&gt; mut data -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">u32</span> / alloc, fail oom, fail bounds, state, diverge :=
+  | v d from word -&gt; (
+    <span class="t1">let</span> id := id_of word v;
+    count_id from from id d;
+    from
+  )
+
+<span class="t5">// 事例を 1 件追加する。</span>
+<span class="t1">let</span> {pub} add : <span class="t2">str</span> -&gt; <span class="t2">u32</span> -&gt; mut vocab -&gt; mut data -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | sentence label v d -&gt; (
+    <span class="t1">let</span> from := vec.len d.ids;
+    <span class="t1">let</span> _ := text.words (add_word v d) from sentence;
+    <span class="t1">let</span> _ := vec.push <span class="t4">"</span>${text.trim sentence}<span class="t4">"</span> d.texts;
+    <span class="t1">let</span> _ := vec.push label d.labels;
+    <span class="t1">let</span> _ := vec.push (vec.len d.ids) d.start;
+    ()
+  )
+
+<span class="t1">let</span> label_of : <span class="t2">str</span> -&gt; <span class="t2">u32</span> :=
+  | <span class="t4">"1"</span> -&gt; <span class="t3">1</span>
+  | _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> line_in : mut vocab -&gt; mut data -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">u32</span> / alloc, fail oom, fail bounds, state, diverge :=
+  | v d n line <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    <span class="t1">match</span> text.cut <span class="t4">"\t"</span> line <span class="t1">with</span>
+      | some (sentence, label) -&gt; add sentence (label_of (text.trim label)) v d
+      | none -&gt; ();
+    n + <span class="t3">1</span>
+  )
+  | _ _ n _ -&gt; n + <span class="t3">1</span>
+
+<span class="t5">// tsv ファイルの事例を追加する(1 行目は見出し)。</span>
+<span class="t1">let</span> {pub} load : <span class="t2">ref</span> <span class="t2">string</span> -&gt; mut vocab -&gt; mut data -&gt; <span class="t2">result</span> () io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | path v d -&gt; <span class="t1">match</span> fs.read_to_string path <span class="t1">with</span>
+    | ok content -&gt; (
+      <span class="t1">let</span> _ := text.lines (line_in v d) <span class="t3">0</span> (string.view content);
+      ok ()
+    )
+    | err e -&gt; err e
+
+<span class="t1">let</span> {pub} size : <span class="t2">ref</span> data -&gt; <span class="t2">u32</span> :=
+  | d -&gt; vec.len d.labels
+
+<span class="t5">// ---- ロジスティック回帰 ----</span>
+
+<span class="t5">// 重みは scale * w で表す。こうすると 1 ステップの L2 減衰が掛け算 1 回で済む。</span>
+<span class="t1">let</span> {pub} model := (
+  w : <span class="t2">vec</span> <span class="t2">f32</span>,
+  scale : <span class="t2">f32</span>,
+  bias : <span class="t2">f32</span>,
+)
+
+<span class="t1">let</span> {pub} new_model : <span class="t2">u32</span> -&gt; model / alloc, fail oom, state, diverge :=
+  | n -&gt; (
+    <span class="t1">let</span> m := mut (model (w := vec.empty_in r (), scale := <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span>, bias := <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span>));
+    zeros n m.w;
+    m
+  )
+
+<span class="t1">let</span> zeros : <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | n w <span class="t1">when</span> <span class="t3">0</span> &lt; n -&gt; (
+    <span class="t1">let</span> _ := vec.push (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span>) w;
+    zeros (n - <span class="t3">1</span>) w
+  )
+  | _ _ -&gt; ()
+
+<span class="t5">// モデルを作った後で語彙に増えた単語には、重み 0 を追加する。</span>
+<span class="t1">let</span> {pub} grow : <span class="t2">u32</span> -&gt; mut model -&gt; () / alloc, fail oom, state, diverge :=
+  | n m <span class="t1">when</span> vec.len m.w &lt; n -&gt; (
+    <span class="t1">let</span> _ := vec.push (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span>) m.w;
+    grow n m
+  )
+  | _ _ -&gt; ()
+
+<span class="t1">let</span> sum_features : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">ref</span> data -&gt; <span class="t2">ref</span> model -&gt; <span class="t2">f32</span> / fail bounds, diverge :=
+  | j end acc d m <span class="t1">when</span> j &lt; end -&gt; (
+    <span class="t1">let</span> id := d.ids[j];
+    sum_features (j + <span class="t3">1</span>) end (acc + m.w[id] * d.counts[j]) d m
+  )
+  | _ _ acc _ _ -&gt; acc
+
+<span class="t5">// 事例 i の w . x + b。</span>
+<span class="t1">let</span> {pub} score : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> data -&gt; <span class="t2">ref</span> model -&gt; <span class="t2">f32</span> / fail bounds, diverge :=
+  | i d m -&gt; (
+    <span class="t1">let</span> from := d.start[i];
+    <span class="t1">let</span> to := d.start[i + <span class="t3">1</span>];
+    m.scale * sum_features from to (<span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span>) d m + m.bias
+  )
+
+<span class="t5">// 事例 i の P(label = 1)。</span>
+<span class="t1">let</span> {pub} prob : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> data -&gt; <span class="t2">ref</span> model -&gt; <span class="t2">f32</span> / fail bounds, diverge :=
+  | i d m -&gt; fmath.sigmoid (score i d m)
+
+<span class="t1">let</span> update : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">ref</span> data -&gt; mut model -&gt; () / fail bounds, state, diverge :=
+  | j end g d m <span class="t1">when</span> j &lt; end -&gt; (
+    <span class="t1">let</span> id := d.ids[j];
+    m.w[id] := m.w[id] - g * d.counts[j];
+    update (j + <span class="t3">1</span>) end g d m
+  )
+  | _ _ _ _ _ -&gt; ()
+
+<span class="t1">let</span> rescale : <span class="t2">u32</span> -&gt; mut model -&gt; () / fail bounds, state, diverge :=
+  | i m <span class="t1">when</span> i &lt; vec.len m.w -&gt; (
+    m.w[i] := m.w[i] * m.scale;
+    rescale (i + <span class="t3">1</span>) m
+  )
+  | _ _ -&gt; ()
+
+<span class="t5">// 事例 i に対する SGD の 1 ステップ。損失は交差エントロピー + lambda/2 |w|^2。</span>
+<span class="t1">let</span> step : <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">ref</span> data -&gt; mut model -&gt; () / fail bounds, state, diverge :=
+  | i rate lambda d m -&gt; (
+    <span class="t1">let</span> g := prob i d m - fmath.of_u32 d.labels[i];
+    m.scale := m.scale * (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> - rate * lambda);
+    <span class="t1">let</span> from := d.start[i];
+    <span class="t1">let</span> to := d.start[i + <span class="t3">1</span>];
+    update from to (rate * g / m.scale) d m;
+    m.bias := m.bias - rate * g;
+    <span class="t1">match</span> m.scale &lt; <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">001</span> <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; (
+        rescale <span class="t3">0</span> m;
+        m.scale := <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span>;
+        ()
+      )
+      | <span class="t3">false</span> -&gt; ()
+  )
+
+<span class="t5">// 事例の順序を入れ替える(xorshift、Fisher-Yates)。</span>
+<span class="t1">let</span> shuffle : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">u32</span> / state, diverge :=
+  | i state xs <span class="t1">when</span> <span class="t3">0</span> &lt; i &amp;&amp; i &lt; vec.len xs -&gt; (
+    <span class="t1">let</span> a := state ^ (state &lt;&lt; <span class="t3">13</span>);
+    <span class="t1">let</span> b := a ^ (a &gt;&gt; <span class="t3">17</span>);
+    <span class="t1">let</span> c := b ^ (b &lt;&lt; <span class="t3">5</span>);
+    vec.swap i (pick c i) xs;
+    shuffle (i - <span class="t3">1</span>) c xs
+  )
+  | _ state _ -&gt; state
+
+<span class="t1">let</span> pick : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | c i <span class="t1">when</span> <span class="t3">0</span> &lt; i + <span class="t3">1</span> -&gt; mod c (i + <span class="t3">1</span>)
+  | _ _ -&gt; <span class="t3">0</span>
+
+<span class="t1">let</span> count_up : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | i n xs <span class="t1">when</span> i &lt; n -&gt; (
+    <span class="t1">let</span> _ := vec.push i xs;
+    count_up (i + <span class="t3">1</span>) n xs
+  )
+  | _ _ _ -&gt; ()
+
+<span class="t1">let</span> one_epoch : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">ref</span> data -&gt; mut model -&gt; <span class="t2">u32</span> / fail bounds, state, diverge :=
+  | j t rate0 lambda order d m <span class="t1">when</span> j &lt; vec.len order -&gt; (
+    <span class="t1">let</span> rate := rate0 / (<span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> + rate0 * lambda * fmath.of_u32 t);
+    step order[j] rate lambda d m;
+    one_epoch (j + <span class="t3">1</span>) (t + <span class="t3">1</span>) rate0 lambda order d m
+  )
+  | _ t _ _ _ _ _ -&gt; t
+
+<span class="t1">let</span> run_epochs : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u32</span>) -&gt; <span class="t2">ref</span> data -&gt; mut model -&gt; () / fail bounds, state, diverge :=
+  | e epochs t seed lambda order d m <span class="t1">when</span> e &lt; epochs -&gt; (
+    <span class="t1">let</span> n := vec.len order;
+    <span class="t1">let</span> next := <span class="t1">match</span> <span class="t3">0</span> &lt; n <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; shuffle (n - <span class="t3">1</span>) seed order
+      | <span class="t3">false</span> -&gt; seed;
+    <span class="t5">// 学習率はエポックごとに小さくする</span>
+    <span class="t1">let</span> rate := <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">5</span> / fmath.of_u32 (e + <span class="t3">1</span>);
+    <span class="t1">let</span> t2 := one_epoch <span class="t3">0</span> t rate lambda order d m;
+    run_epochs (e + <span class="t3">1</span>) epochs t2 next lambda order d m
+  )
+  | _ _ _ _ _ _ _ _ -&gt; ()
+
+<span class="t5">// m を `epochs` 回の反復で学習する。C は scikit-learn と同じく L2 正則化の強さの逆数で、</span>
+<span class="t5">// lambda = 1 / (C * 事例数)。</span>
+<span class="t1">let</span> {pub} train : <span class="t2">u32</span> -&gt; <span class="t2">f32</span> -&gt; <span class="t2">ref</span> data -&gt; mut model -&gt; () / alloc, fail oom, fail bounds, state, diverge :=
+  | epochs c d m -&gt; (
+    <span class="t1">let</span> n := size d;
+    <span class="t1">let</span> order := mut (vec.empty_in r ());
+    count_up <span class="t3">0</span> n order;
+    <span class="t1">let</span> lambda := <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span> / (c * fmath.of_u32 n);
+    run_epochs <span class="t3">0</span> epochs <span class="t3">0</span> <span class="t3">2463534242</span> lambda order d m;
+    rescale <span class="t3">0</span> m;
+    m.scale := <span class="t2">f32</span> <span class="t3">1</span>.<span class="t3">0</span>;
+    ()
+  )
+
+<span class="t5">// (真陰性, 偽陽性, 偽陰性, 真陽性) の件数を数える。</span>
+<span class="t1">let</span> {pub} confusion : <span class="t2">ref</span> data -&gt; <span class="t2">ref</span> model -&gt; (<span class="t2">u32</span>, <span class="t2">u32</span>, <span class="t2">u32</span>, <span class="t2">u32</span>) / fail bounds, diverge :=
+  | d m -&gt; confuse <span class="t3">0</span> <span class="t3">0</span> <span class="t3">0</span> <span class="t3">0</span> <span class="t3">0</span> d m
+
+<span class="t1">let</span> confuse : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> data -&gt; <span class="t2">ref</span> model -&gt; (<span class="t2">u32</span>, <span class="t2">u32</span>, <span class="t2">u32</span>, <span class="t2">u32</span>) / fail bounds, diverge :=
+  | i tn fp fneg tp d m <span class="t1">when</span> i &lt; vec.len d.labels -&gt; (
+    <span class="t1">let</span> guess := <span class="t2">f32</span> <span class="t3">0</span>.<span class="t3">0</span> &lt; score i d m;
+    <span class="t1">let</span> gold := d.labels[i];
+    <span class="t1">match</span> (gold, guess) <span class="t1">with</span>
+      | (<span class="t3">0</span>, <span class="t3">false</span>) -&gt; confuse (i + <span class="t3">1</span>) (tn + <span class="t3">1</span>) fp fneg tp d m
+      | (<span class="t3">0</span>, <span class="t3">true</span>) -&gt; confuse (i + <span class="t3">1</span>) tn (fp + <span class="t3">1</span>) fneg tp d m
+      | (_, <span class="t3">false</span>) -&gt; confuse (i + <span class="t3">1</span>) tn fp (fneg + <span class="t3">1</span>) tp d m
+      | (_, <span class="t3">true</span>) -&gt; confuse (i + <span class="t3">1</span>) tn fp fneg (tp + <span class="t3">1</span>) d m
+  )
+  | _ tn fp fneg tp _ _ -&gt; (tn, fp, fneg, tp)
+
+<span class="t5">// ---- 第 7 章のファイル ----</span>
+
+<span class="t5">// train.tsv、dev.tsv の順に同じ語彙で読み込む。これで ID はどのプログラムでも一致する。</span>
+<span class="t1">let</span> {pub} load_both : mut vocab -&gt; mut data -&gt; mut data -&gt; <span class="t2">result</span> () io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | v train dev -&gt; (
+    <span class="t1">let</span> a := <span class="t4">"</span>${<span class="t4">"data/SST-2/train.tsv"</span>}<span class="t4">"</span>;
+    <span class="t1">let</span> b := <span class="t4">"</span>${<span class="t4">"data/SST-2/dev.tsv"</span>}<span class="t4">"</span>;
+    <span class="t1">match</span> load (<span class="t2">ref</span> a) v train <span class="t1">with</span>
+      | ok () -&gt; load (<span class="t2">ref</span> b) v dev
+      | err e -&gt; err e
+  )
+
+<span class="t5">// 重み(単語ごとに f32 を 1 個、最後にバイアス)を書き出す。問題 62 が書き、63〜68 が読む。</span>
+<span class="t1">let</span> {pub} save_model : <span class="t2">ref</span> <span class="t2">string</span> -&gt; mut model -&gt; <span class="t2">result</span> () io_error / alloc, fail oom, fail bounds, fail out_of_range, fs.write, state, diverge :=
+  | path m -&gt; (
+    <span class="t1">let</span> _ := vec.push m.bias m.w;
+    <span class="t1">let</span> n := vec.len m.w;
+    <span class="t1">let</span> done := tio.save path <span class="t3">0</span> n m.w;
+    <span class="t1">let</span> _ := vec.pop m.w;
+    done
+  )
+
+<span class="t5">// そのファイルから同じ大きさの新しいモデルに読み込む。大きさが合わなければ false。</span>
+<span class="t1">let</span> {pub} load_model : <span class="t2">ref</span> <span class="t2">string</span> -&gt; mut model -&gt; <span class="t2">result</span> <span class="t2">bool</span> io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | path m -&gt; (
+    <span class="t1">let</span> numbers := mut (vec.empty_in r ());
+    <span class="t1">match</span> tio.load path numbers <span class="t1">with</span>
+      | ok n -&gt; ok (fill_model n numbers m)
+      | err e -&gt; err e
+  )
+
+<span class="t1">let</span> fill_model : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut model -&gt; <span class="t2">bool</span> / fail bounds, state, diverge :=
+  | n from m <span class="t1">when</span> <span class="t3">0</span> &lt; n &amp;&amp; (n = vec.len m.w + <span class="t3">1</span>) -&gt; (
+    copy_from <span class="t3">0</span> from m;
+    m.bias := from[n - <span class="t3">1</span>];
+    <span class="t3">true</span>
+  )
+  | _ _ _ -&gt; <span class="t3">false</span>
+
+<span class="t1">let</span> copy_from : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut model -&gt; () / fail bounds, state, diverge :=
+  | i from m <span class="t1">when</span> i &lt; vec.len m.w -&gt; (
+    m.w[i] := from[i];
+    copy_from (i + <span class="t3">1</span>) from m
+  )
+  | _ _ _ -&gt; ()</code></pre></details>
+<details class="lib"><summary>lib/util/binio.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.util.binio: リトルエンディアンの f32 ファイルを、塊ごとに読み込む。</span>
+<span class="t5">// ファイル本体を数値列と同時にメモリに置かずに済ませるためである。</span>
+<span class="t1">let</span> env.core.(
+  arith.(bits),
+  array.(<span class="t2">vec</span>),
+  effect.(diverge, fail, state),
+  failure.(oom),
+  mem.(alloc, mut, <span class="t2">ref</span>),
+  num.(<span class="t2">f32</span>, <span class="t2">u32</span>, <span class="t2">u8</span>),
+  option.(none, some),
+  result.(err, ok, <span class="t2">result</span>),
+  text.(<span class="t2">string</span>),
+)
+<span class="t1">let</span> env.std.(fs, host.(io_error), <span class="t2">vec</span>)
+
+<span class="t5">// ファイル内のすべての f32 を out に追加し、その個数を返す。末尾の</span>
+<span class="t5">// 4 バイトに満たない端数は捨てる。</span>
+<span class="t1">let</span> {pub} read_f32 :
+  <span class="t2">ref</span> <span class="t2">string</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">result</span> <span class="t2">u32</span> io_error / alloc, fail oom, fs.read, state, diverge :=
+  | path buffer out -&gt; (
+    <span class="t1">let</span> before := vec.len out;
+    <span class="t1">match</span> fs.open path (body buffer out) <span class="t1">with</span>
+      | ok () -&gt; ok (vec.len out - before)
+      | err e -&gt; err e
+  )
+
+<span class="t1">let</span> body : mut (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">ref</span> fs.handle -&gt; <span class="t2">result</span> () io_error / alloc, fail oom, fs.read, state, diverge :=
+  | buffer out file -&gt; chunks buffer out file
+
+<span class="t1">let</span> chunks : mut (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">ref</span> fs.handle -&gt; <span class="t2">result</span> () io_error / alloc, fail oom, fs.read, state, diverge :=
+  | buffer out file -&gt; <span class="t1">match</span> fs.read_from file <span class="t3">65536</span> buffer <span class="t1">with</span>
+    | err e -&gt; err e
+    | ok <span class="t3">0</span> -&gt; ok ()
+    | ok _ -&gt; (
+      decode <span class="t3">0</span> buffer out;
+      <span class="t1">let</span> used := vec.len buffer &amp; <span class="t3">4294967292</span>;
+      vec.rotate used buffer;
+      vec.truncate (vec.len buffer - used) buffer;
+      chunks buffer out file
+    )
+
+<span class="t1">let</span> decode : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; () / alloc, fail oom, state, diverge :=
+  | i raw out <span class="t1">when</span> i &lt; vec.len raw &amp;&amp; <span class="t3">4</span> &lt;= vec.len raw - i -&gt; (
+    <span class="t1">match</span> (raw[i], raw[i + <span class="t3">1</span>], raw[i + <span class="t3">2</span>], raw[i + <span class="t3">3</span>]) <span class="t1">with</span>
+      | (a, b, c, d) -&gt; (
+        <span class="t1">let</span> w := <span class="t2">u32</span> a | (<span class="t2">u32</span> b &lt;&lt; <span class="t3">8</span>) | (<span class="t2">u32</span> c &lt;&lt; <span class="t3">16</span>) | (<span class="t2">u32</span> d &lt;&lt; <span class="t3">24</span>);
+        <span class="t1">let</span> _ := vec.push (bits.<span class="t2">f32</span> w) out;
+        decode (i + <span class="t3">4</span>) raw out
+      )
+  )
+  | _ _ _ -&gt; ()</code></pre></details>
+<details class="lib"><summary>lib/util/keys.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.util.keys: 文字列キーのハッシュ関数と等値判定。env.std.hash_map と</span>
+<span class="t5">// env.std.hash_set で使う。</span>
+<span class="t1">let</span> env.core.(
+  bool.(<span class="t2">bool</span>, decide_bool),
+  mem.(<span class="t2">ref</span>),
+  num.(<span class="t2">u64</span>),
+  text.(<span class="t2">string</span>),
+)
+<span class="t1">let</span> env.std.hash
+
+<span class="t1">let</span> {pub} hash_of : <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">u64</span> :=
+  | s -&gt; hash.text (string.view s) hash.start
+
+<span class="t1">let</span> {pub} same : <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">bool</span> :=
+  | x y -&gt; decide_bool (string.view x = string.view y)</code></pre></details>
+<details class="lib"><summary>lib/util/num.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.util.num: 浮動小数点数を、小数部の桁数を固定した 10 進テキストにする。</span>
+<span class="t1">let</span> env.core.(
+  arith.(quot, rem),
+  bool.(<span class="t3">false</span>, <span class="t3">true</span>),
+  effect.(diverge, fail),
+  failure.(oom),
+  mem.(alloc),
+  num.(<span class="t2">f32</span>, <span class="t2">f64</span>, <span class="t2">i64</span>, <span class="t2">u32</span>, <span class="t2">u64</span>),
+  option.(none, some),
+  text.(<span class="t2">str</span>, <span class="t2">string</span>),
+)
+<span class="t1">let</span> env.std.(math, num.<span class="t2">f64</span>)
+
+<span class="t5">// x を小数点以下 `digits` 桁に丸めて "3.14" の形にする。`digits` は 1 から 12。</span>
+<span class="t5">// スケーリングすると i64 に収まらない数、NaN、無限大には f64.shown を使う。</span>
+<span class="t1">let</span> {pub} fixed : <span class="t2">u32</span> -&gt; <span class="t2">f64</span> -&gt; <span class="t2">string</span> / alloc, fail oom, diverge :=
+  | digits x -&gt; (
+    <span class="t1">let</span> scale := math.power (f64.of_i64 (<span class="t2">i64</span> digits)) <span class="t3">10</span>;
+    <span class="t1">let</span> size := <span class="t1">match</span> x &lt; <span class="t3">0</span> <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; <span class="t3">0</span> - x
+      | <span class="t3">false</span> -&gt; x;
+    <span class="t1">match</span> f64.to_i64 (math.round (size * scale)) <span class="t1">with</span>
+      | none -&gt; f64.shown x
+      | some whole -&gt; (
+        <span class="t1">let</span> unit := <span class="t1">match</span> f64.to_i64 scale <span class="t1">with</span>
+          | some u <span class="t1">when</span> <span class="t3">0</span> &lt; u -&gt; u
+          | _ -&gt; <span class="t3">1</span>;
+        <span class="t1">let</span> sign := <span class="t1">match</span> x &lt; <span class="t3">0</span> &amp;&amp; <span class="t3">0</span> &lt; whole <span class="t1">with</span>
+          | <span class="t3">true</span> -&gt; <span class="t4">"-"</span>
+          | <span class="t3">false</span> -&gt; <span class="t4">""</span>;
+        <span class="t4">"</span>${sign}${quot whole unit}<span class="t4">.</span>${padded digits (rem whole unit)}<span class="t4">"</span>
+      )
+  )
+
+<span class="t5">// n の前をゼロで埋めて `width` 桁にする。</span>
+<span class="t1">let</span> padded : <span class="t2">u32</span> -&gt; <span class="t2">i64</span> -&gt; <span class="t2">string</span> / alloc, fail oom, diverge :=
+  | width n -&gt; zeros width n <span class="t4">"</span>${n}<span class="t4">"</span>
+
+<span class="t1">let</span> zeros : <span class="t2">u32</span> -&gt; <span class="t2">i64</span> -&gt; <span class="t2">string</span> -&gt; <span class="t2">string</span> / alloc, fail oom, diverge :=
+  | width n made <span class="t1">when</span> str.len (string.view made) &lt; width -&gt; zeros width n <span class="t4">"0</span>${made}<span class="t4">"</span>
+  | _ _ made -&gt; made</code></pre></details>
+<details class="lib"><summary>lib/util/tio.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.util.tio: テンソルファイル。生のリトルエンディアン f32 (形は読む側が管理する)。</span>
+<span class="t1">let</span> env.core.(
+  arith.(bits),
+  array.(<span class="t2">vec</span>),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, <span class="t2">ref</span>),
+  num.(<span class="t2">f32</span>, <span class="t2">u32</span>, <span class="t2">u8</span>),
+  option.(none, some),
+  result.(err, ok, <span class="t2">result</span>),
+  text.(<span class="t2">string</span>),
+)
+<span class="t1">let</span> env.deps.nlp.util.binio
+<span class="t1">let</span> env.std.(fs, host.(io_error), <span class="t2">vec</span>)
+
+<span class="t1">let</span> r := arena <span class="t3">4000000000</span>
+
+<span class="t1">let</span> octet : <span class="t2">u32</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; () / alloc, fail oom, state, fail out_of_range :=
+  | w out -&gt; (
+    <span class="t1">let</span> _ := vec.push (<span class="t2">u8</span> (w &amp; <span class="t3">255</span>)) out;
+    ()
+  )
+
+<span class="t1">let</span> encode : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; mut (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; () / alloc, fail oom, fail bounds, state, fail out_of_range, diverge :=
+  | i end data out <span class="t1">when</span> i &lt; end -&gt; (
+    <span class="t1">let</span> w := bits.<span class="t2">u32</span> data[i];
+    octet w out;
+    octet (w &gt;&gt; <span class="t3">8</span>) out;
+    octet (w &gt;&gt; <span class="t3">16</span>) out;
+    octet (w &gt;&gt; <span class="t3">24</span>) out;
+    encode (i + <span class="t3">1</span>) end data out
+  )
+  | _ _ _ _ -&gt; ()
+
+<span class="t5">// data[from..from+n] を新しいファイルに書き出す。</span>
+<span class="t1">let</span> {pub} save : <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">ref</span> (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">result</span> () io_error / alloc, fail oom, fail bounds, fail out_of_range, fs.write, state, diverge :=
+  | path from n data -&gt; (
+    <span class="t1">let</span> out := mut (vec.empty_in r ());
+    encode from (from + n) data out;
+    fs.write path (vec.view out)
+  )
+
+<span class="t5">// ファイルの数値を out の末尾に追加し、個数を返す。</span>
+<span class="t1">let</span> {pub} load : <span class="t2">ref</span> <span class="t2">string</span> -&gt; mut (<span class="t2">vec</span> <span class="t2">f32</span>) -&gt; <span class="t2">result</span> <span class="t2">u32</span> io_error / alloc, fail oom, fs.read, state, diverge :=
+  | path out -&gt; (
+    <span class="t1">let</span> buffer := mut (vec.empty_in r ());
+    binio.read_f32 path buffer out
+  )</code></pre></details>
+<h2 id="実行結果">実行結果</h2>
+<!-- output -->
+<pre class="ox-highlight css-variables" style="background-color:var(--octc-syntax-background, #0d1117);color:var(--octc-syntax-foreground, #e6edf3)" tabindex="0" data-language="text"><code class="language-text" data-language="text"><span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">$ lyr run src/ch07/p68.lyr</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">top 20 (positive):</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">   1  3.6900  remarkable</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">   2  3.6056  refreshing</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">   3  3.3442  powerful</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">   4  3.2963  hilarious</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">   5  3.1069  treat</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">   6  3.0592  terrific</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">   7  3.0401  wonderful</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">   8  3.0398  beautiful</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">   9  2.9094  enjoyable</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  10  2.8946  appealing</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  11  2.8642  charmer</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  12  2.7683  solid</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  13  2.7320  vividly</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  14  2.7069  charming</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  15  2.6876  likable</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  16  2.6399  impressive</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  17  2.6097  intriguing</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  18  2.6089  funniest</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  19  2.5925  brilliant</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  20  2.5867  fascinating</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">bottom 20 (negative):</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">   1  -4.4787  lacking</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">   2  -4.2174  lacks</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">   3  -4.1009  worst</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">   4  -3.8468  mess</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">   5  -3.7998  devoid</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">   6  -3.6501  failure</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">   7  -3.5087  stupid</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">   8  -3.3439  bore</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">   9  -3.3103  flat</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  10  -3.2944  depressing</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  11  -3.2682  loses</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  12  -3.2557  waste</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  13  -3.1962  pointless</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  14  -3.1265  unfortunately</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  15  -3.1256  lack</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  16  -3.1120  none</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  17  -3.1074  lousy</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  18  -3.0510  poor</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  19  -3.0456  hardly</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">  20  -3.0312  squanders</span></span>
+<span class="line"></span></code></pre>
+<!-- /output -->
+
+      </article>
+
+      <nav class="pager" aria-label="Pagination">
+
+        <a class="pager-link pager-link--prev" rel="prev" href="/lyren-nlp100/ch07/67/index.html">
+          <span class="pager-label">Previous</span>
+          <span class="pager-title">67. 精度の計測</span>
+        </a>
+
+
+        <a class="pager-link pager-link--next" rel="next" href="/lyren-nlp100/ch07/69/index.html">
+          <span class="pager-label">Next</span>
+          <span class="pager-title">69. 正則化パラメータの変更</span>
+        </a>
+
+      </nav>
+
+
+
+
+
+
+<footer class="site-footer">
+  
+  <p class="footer-message">問題文は <a href="https://nlp100.github.io/2025/ja/">言語処理100本ノック 2025</a> (岡崎直観) より引用。<a href="https://creativecommons.org/licenses/by/4.0/deed.ja">CC BY 4.0</a>。</p>
+   
+  <p class="footer-copyright">解答: Lyren による実装</p>
+  
+</footer>
+
+
+    </main>
+
+    <aside class="toc" aria-label="On this page">
+      <div class="toc-title">On this page</div>
+      <ul class="toc-list">
+        <li class="toc-item"><a href="#68-特徴量の重みの確認" class="toc-link toc-link--depth-1">68. 特徴量の重みの確認</a></li>
+        <li class="toc-item"><a href="#問題" class="toc-link toc-link--depth-2">問題</a></li>
+        <li class="toc-item"><a href="#方針" class="toc-link toc-link--depth-2">方針</a></li>
+        <li class="toc-item"><a href="#コード" class="toc-link toc-link--depth-2">コード</a></li>
+        <li class="toc-item"><a href="#実行結果" class="toc-link toc-link--depth-2">実行結果</a></li>
+
+      </ul>
+    </aside>
+
+  </div>
+  <footer class="mobile-footer">
+    <button class="mobile-footer-btn" aria-label="Menu" aria-controls="ox-sidebar" aria-expanded="false" data-mobile-menu>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M3 12h18M3 6h18M3 18h18"/>
+      </svg>
+      <span class="mobile-footer-label">Menu</span>
+    </button>
+    <button class="mobile-footer-btn" aria-label="Search" data-mobile-search>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+      </svg>
+      <span class="mobile-footer-label">Search</span>
+    </button>
+    <button class="mobile-footer-btn" aria-label="Theme" data-mobile-theme>
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+      </svg>
+      <span class="mobile-footer-label">Theme</span>
+    </button>
+
+  </footer>
+  <script defer src="/lyren-nlp100/assets/ox-content-core-1f2aad8635.js"></script>
+</body>
+</html>

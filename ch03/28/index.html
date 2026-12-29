@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>(() => {
+  const root = document.documentElement;
+  let stored = null;
+
+  try {
+    stored = localStorage.getItem("theme");
+  } catch {
+    // Storage may be unavailable in privacy modes. The system scheme remains usable.
+  }
+
+  if (stored === "light" || stored === "dark") {
+    root.setAttribute("data-theme", stored);
+  } else {
+    root.removeAttribute("data-theme");
+  }
+})();
+</script>
+  <title>28. MediaWikiマークアップの除去 - 言語処理100本ノック 2025 in Lyren</title>
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="28. MediaWikiマークアップの除去 - 言語処理100本ノック 2025 in Lyren">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="28. MediaWikiマークアップの除去 - 言語処理100本ノック 2025 in Lyren">
+  <link rel="stylesheet" href="/lyren-nlp100/assets/ox-content-core-6f11c0b92f.css">
+  <style>@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  /* The page background is propagated to the canvas, so it is painted outside
+     the root element and never lands in the `root` snapshot. Anything the
+     snapshots leave transparent therefore falls through the pseudo tree to
+     whatever the compositor has behind it, which is not the page. The UA
+     cross-fade hides that — `plus-lighter` is chosen precisely so the outgoing
+     and incoming alphas sum back to one — but only while it is running.
+     Painting the page color on the overlay itself removes the dependency, so a
+     browser whose blend arrives late, or a transition that is skipped partway,
+     still has the page color behind it rather than a black or white gap. */
+  ::view-transition {
+    background-color: var(--ox-content-mpa-navigation-bg, var(--octc-color-bg, Canvas));
+  }
+}</style>
+  <style>:root {
+  --octc-color-primary: #4f6fae;
+  --octc-color-primary-hover: #425f96;
+  --octc-color-bg: #ffffff;
+  --octc-color-bg-alt: #f5f7fb;
+  --octc-color-text: #131a30;
+  --octc-color-text-muted: #4f607b;
+  --octc-color-border: #d2dbea;
+  --octc-color-code-bg: #101a31;
+  --octc-color-code-bg-top: #18264a;
+  --octc-color-code-text: #edf3ff;
+}
+[data-theme="dark"] {
+  --octc-color-primary: #86a4da;
+  --octc-color-primary-hover: #a3bbe8;
+  --octc-color-bg: #060816;
+  --octc-color-bg-alt: #0d1528;
+  --octc-color-text: #ebf2ff;
+  --octc-color-text-muted: #8ea0bf;
+  --octc-color-border: #223252;
+  --octc-color-code-bg: #0a1020;
+  --octc-color-code-bg-top: #0a1020;
+  --octc-color-code-text: #e7f0ff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --octc-color-primary: #86a4da;
+    --octc-color-primary-hover: #a3bbe8;
+    --octc-color-bg: #060816;
+    --octc-color-bg-alt: #0d1528;
+    --octc-color-text: #ebf2ff;
+    --octc-color-text-muted: #8ea0bf;
+    --octc-color-border: #223252;
+    --octc-color-code-bg: #0a1020;
+    --octc-color-code-bg-top: #0a1020;
+    --octc-color-code-text: #e7f0ff;
+  }
+}
+:root {
+  --octc-sidebar-width: 260px;
+  --octc-header-height: 60px;
+  --octc-max-content-width: 960px;
+}
+:root {
+  --octc-font-sans: "IBM Plex Sans", "Avenir Next", "Segoe UI Variable", "Segoe UI", sans-serif;
+  --octc-font-mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+}
+.content pre.lyren { background: #14172b; color: #edf2fe; }
+.content pre.lyren code { display: block; background: transparent; }
+pre.lyren .t1 { color: #bbaaef; }
+pre.lyren .t2 { color: #82ddd5; }
+pre.lyren .t3 { color: #ffd397; }
+pre.lyren .t4 { color: #b4e5af; }
+pre.lyren .t5 { color: #a19fae; }
+.content details.lib { margin: 0.5rem 0; }
+.content details.lib > summary { cursor: pointer; font-family: monospace; padding: 0.25rem 0; }
+.content details.lib > pre { margin-top: 0.25rem; }</style>
+  
+</head>
+<body>
+
+  <header class="header">
+    <button class="menu-toggle" aria-label="Toggle menu" aria-controls="ox-sidebar-panel" popovertarget="ox-sidebar-panel">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round">
+        <path d="M3 12h18M3 6h18M3 18h18"/>
+      </svg>
+    </button>
+    <a href="/lyren-nlp100/index.html" class="header-title" aria-label="言語処理100本ノック 2025 in Lyren">
+
+
+
+
+      言語処理100本ノック 2025 in Lyren
+
+    </a>
+    <div class="header-actions">
+      <button class="search-button" aria-label="Search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <span>Search</span>
+        <kbd>&#8984;K</kbd>
+      </button>
+      <button class="theme-toggle" aria-label="Toggle theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="search-modal-overlay" role="dialog" aria-modal="true" aria-label="Search documentation">
+    <div class="search-modal">
+      <div class="search-header">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <input type="text" class="search-input" placeholder="Search documentation..." />
+        <button type="button" class="search-close">Esc</button>
+      </div>
+      <div class="search-results"></div>
+      <div class="search-footer">
+        <span><kbd>&#8593;</kbd><kbd>&#8595;</kbd> to navigate</span>
+        <span><kbd>Enter</kbd> to select</span>
+        <span><kbd>Esc</kbd> to close</span>
+      </div>
+    </div>
+  </div>
+  <div class="overlay"></div>
+  <div class="layout">
+
+    <div id="ox-sidebar-panel" class="sidebar-panel" popover="auto">
+    <aside id="ox-sidebar" class="sidebar">
+
+      <nav>
+<div class="nav-section">
+  <div class="nav-title">第1章: 準備運動</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/00/index.html" class="nav-link">00. パタトクカシーー</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/01/index.html" class="nav-link">01. タクシー</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/02/index.html" class="nav-link">02. 文字列の逆順</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/03/index.html" class="nav-link">03. 円周率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/04/index.html" class="nav-link">04. 元素記号</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/05/index.html" class="nav-link">05. n-gram</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/06/index.html" class="nav-link">06. 集合</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/07/index.html" class="nav-link">07. テンプレートによる文生成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/08/index.html" class="nav-link">08. 暗号文</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch01/09/index.html" class="nav-link">09. Typoglycemia</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第2章: UNIXコマンド</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/10/index.html" class="nav-link">10. 行数のカウント</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/11/index.html" class="nav-link">11. 先頭からN行を出力</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/12/index.html" class="nav-link">12. 末尾のN行を出力</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/13/index.html" class="nav-link">13. タブをスペースに置換</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/14/index.html" class="nav-link">14. 1列目を出力</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/15/index.html" class="nav-link">15. ファイルをN分割する</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/16/index.html" class="nav-link">16. ランダムに各行を並び替える</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/17/index.html" class="nav-link">17. １列目の文字列の異なり</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/18/index.html" class="nav-link">18. 各行の1列目の文字列の出現頻度を求め、出現頻度の高い順に並べる</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch02/19/index.html" class="nav-link">19. 3列目の数値の降順に各行を並び替える</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第3章: 正規表現</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/20/index.html" class="nav-link">20. JSONデータの読み込み</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/21/index.html" class="nav-link">21. カテゴリ名を含む行を抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/22/index.html" class="nav-link">22. カテゴリ名の抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/23/index.html" class="nav-link">23. セクション構造</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/24/index.html" class="nav-link">24. ファイル参照の抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/25/index.html" class="nav-link">25. テンプレートの抽出</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/26/index.html" class="nav-link">26. 強調マークアップの除去</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/27/index.html" class="nav-link">27. 内部リンクの除去</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/28/index.html" class="nav-link active">28. MediaWikiマークアップの除去</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch03/29/index.html" class="nav-link">29. 国旗画像のURLを取得する</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第4章: 言語解析</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/30/index.html" class="nav-link">30. 動詞</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/31/index.html" class="nav-link">31. 動詞の原型</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/32/index.html" class="nav-link">32. 「AのB」</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/33/index.html" class="nav-link">33. 係り受け解析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/34/index.html" class="nav-link">34. 主述の関係</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/35/index.html" class="nav-link">35. 係り受け木</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/36/index.html" class="nav-link">36. 単語の出現頻度</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/37/index.html" class="nav-link">37. 名詞の出現頻度</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/38/index.html" class="nav-link">38. TF・IDF</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch04/39/index.html" class="nav-link">39. Zipfの法則</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第5章: 大規模言語モデル</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/40/index.html" class="nav-link">40. Zero-Shot推論</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/41/index.html" class="nav-link">41. Few-Shot推論</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/42/index.html" class="nav-link">42. 多肢選択問題の正解率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/43/index.html" class="nav-link">43. 応答のバイアス</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/44/index.html" class="nav-link">44. 対話</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/45/index.html" class="nav-link">45. マルチターン対話</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/46/index.html" class="nav-link">46. 川柳の生成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/47/index.html" class="nav-link">47. LLMによる評価</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/48/index.html" class="nav-link">48. LLMによる評価の頑健性</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch05/49/index.html" class="nav-link">49. トークン化</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第6章: 単語ベクトル</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/50/index.html" class="nav-link">50. 単語ベクトルの読み込みと表示</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/51/index.html" class="nav-link">51. 単語の類似度</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/52/index.html" class="nav-link">52. 類似度の高い単語10件</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/53/index.html" class="nav-link">53. 加法構成性によるアナロジー</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/54/index.html" class="nav-link">54. アナロジーデータでの実験</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/55/index.html" class="nav-link">55. アナロジータスクでの正解率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/56/index.html" class="nav-link">56. WordSimilarity-353での評価</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/57/index.html" class="nav-link">57. k-meansクラスタリング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/58/index.html" class="nav-link">58. Ward法によるクラスタリング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch06/59/index.html" class="nav-link">59. t-SNEによる可視化</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第7章: 機械学習</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/60/index.html" class="nav-link">60. データの入手・整形</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/61/index.html" class="nav-link">61. 特徴ベクトル</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/62/index.html" class="nav-link">62. 学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/63/index.html" class="nav-link">63. 予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/64/index.html" class="nav-link">64. 条件付き確率</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/65/index.html" class="nav-link">65. テキストのポジネガの予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/66/index.html" class="nav-link">66. 混同行列の作成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/67/index.html" class="nav-link">67. 精度の計測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/68/index.html" class="nav-link">68. 特徴量の重みの確認</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch07/69/index.html" class="nav-link">69. 正則化パラメータの変更</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第8章: ニューラルネット</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/70/index.html" class="nav-link">70. 単語埋め込みの読み込み</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/71/index.html" class="nav-link">71. データセットの読み込み</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/72/index.html" class="nav-link">72. Bag of wordsモデルの構築</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/73/index.html" class="nav-link">73. モデルの学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/74/index.html" class="nav-link">74. モデルの評価</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/75/index.html" class="nav-link">75. パディング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/76/index.html" class="nav-link">76. ミニバッチ学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/77/index.html" class="nav-link">77. GPU上での学習</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/78/index.html" class="nav-link">78. 単語埋め込みのファインチューニング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch08/79/index.html" class="nav-link">79. アーキテクチャの変更</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第9章: 事前学習済み言語モデル（BERT型）</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/80/index.html" class="nav-link">80. トークン化</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/81/index.html" class="nav-link">81. マスクの予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/82/index.html" class="nav-link">82. マスクのtop-k予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/83/index.html" class="nav-link">83. CLSトークンによる文ベクトル</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/84/index.html" class="nav-link">84. 平均による文ベクトル</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/85/index.html" class="nav-link">85. データセットの準備</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/86/index.html" class="nav-link">86. ミニバッチの作成</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/87/index.html" class="nav-link">87. ファインチューニング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/88/index.html" class="nav-link">88. 極性分析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch09/89/index.html" class="nav-link">89. アーキテクチャの変更</a></li>
+  </ul>
+</div>
+<div class="nav-section">
+  <div class="nav-title">第10章: 事前学習済み言語モデル（GPT型）</div>
+  <ul class="nav-list">
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/index.html" class="nav-link">章の概要</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/90/index.html" class="nav-link">90. 次単語予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/91/index.html" class="nav-link">91. 続きのテキストの予測</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/92/index.html" class="nav-link">92. 予測されたテキストの確率を計算</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/93/index.html" class="nav-link">93. パープレキシティ</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/94/index.html" class="nav-link">94. チャットテンプレート</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/95/index.html" class="nav-link">95. マルチターンのチャット</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/96/index.html" class="nav-link">96. プロンプトによる感情分析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/97/index.html" class="nav-link">97. 埋め込みに基づく感情分析</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/98/index.html" class="nav-link">98. ファインチューニング</a></li>
+    <li class="nav-item"><a href="/lyren-nlp100/ch10/99/index.html" class="nav-link">99. 選好チューニング</a></li>
+  </ul>
+</div>
+
+      </nav>
+
+    </aside>
+    </div>
+    <script>(() => {
+  const sidebar = document.getElementById("ox-sidebar");
+  if (!sidebar) return;
+
+  const read = (storage, key) => {
+    try {
+      return window[storage].getItem(key);
+    } catch {
+      return null;
+    }
+  };
+
+  sidebar.querySelectorAll("details[data-ox-nav-state-key]").forEach((details) => {
+    const key = details.getAttribute("data-ox-nav-state-key");
+    const state = read("localStorage", "ox-content:nav:/lyren-nlp100/:" + key);
+    if (state === "open") {
+      details.open = true;
+    } else if (state === "closed") {
+      details.open = false;
+    }
+  });
+
+  const saved = parseInt(read("sessionStorage", "sidebarScroll") ?? "", 10);
+  if (saved > 0) sidebar.scrollTop = saved;
+
+  const active = sidebar.querySelector(".nav-link.active");
+  const view = sidebar.clientHeight;
+  if (!active || !view || !active.getClientRects().length) return;
+  const top =
+    active.getBoundingClientRect().top - sidebar.getBoundingClientRect().top + sidebar.scrollTop;
+  if (top < sidebar.scrollTop || top + active.offsetHeight > sidebar.scrollTop + view) {
+    sidebar.scrollTop = Math.max(0, top - view / 3);
+  }
+})();
+</script>
+
+    <main class="main main--with-toc">
+
+
+      <nav class="ox-breadcrumbs" aria-label="Breadcrumb">
+        <ol class="ox-breadcrumbs-list">
+
+          <li class="ox-breadcrumbs-item">
+
+
+            <a class="ox-breadcrumbs-link" href="/lyren-nlp100/index.html">言語処理100本ノック 2025 in Lyren</a>
+
+
+          </li>
+
+          <li class="ox-breadcrumbs-item">
+
+
+            <span class="ox-breadcrumbs-text">第3章: 正規表現</span>
+
+
+          </li>
+
+          <li class="ox-breadcrumbs-item">
+
+            <span class="ox-breadcrumbs-current" aria-current="page">28. MediaWikiマークアップの除去</span>
+
+          </li>
+
+        </ol>
+      </nav>
+
+<article class="content">
+<h1 id="28-mediawikiマークアップの除去">28. MediaWikiマークアップの除去</h1>
+<h2 id="問題">問題</h2>
+<blockquote>
+<p>27の処理に加えて、テンプレートの値からMediaWikiマークアップを可能な限り除去し、国の基本情報を整形せよ。</p>
+</blockquote>
+<p>出典: <a href="https://nlp100.github.io/2025/ja/ch03.html" target="_blank" rel="noopener noreferrer">言語処理100本ノック 2025</a>（岡崎直観）より引用、<a href="https://creativecommons.org/licenses/by/4.0/deed.ja" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p>
+<h2 id="方針">方針</h2>
+<p><code>wiki.inline</code> で、次の順に取り除く。</p>
+<ol>
+<li>コメント <code>&lt;!-- --&gt;</code></li>
+<li><code>&lt;ref&gt;...&lt;/ref&gt;</code>、<code>&lt;ref /&gt;</code>、<code>&lt;references/&gt;</code></li>
+<li>テンプレート <code>{{...}}</code>（入れ子は内側から）。<code>lang</code> / <code>center</code> などの装飾は最後の引数、<code>lang-en-short</code> や <code>仮リンク</code> は
+最初の引数を残し、出典やアイコンなど他のテンプレートは捨てる</li>
+<li>内部リンクとファイルリンク（ファイルは説明文があればそれを残す）</li>
+<li>外部リンク（ラベルがあれば残す）、HTMLタグ（<code>&lt;br /&gt;</code> は空白にする）、強調、いくつかの実体参照</li>
+</ol>
+<p>「可能な限り」の範囲は、この記事群に現れる記法を対象にしたもので、MediaWiki の完全な解析器ではない。
+正規表現を使わずに手書きしているのは、入れ子の対応を取るためである。</p>
+<p><code>lib/wiki/wiki.lyr</code> の <code>wiki.article</code> は、これに表（<code>{| |}</code>）、<code>&lt;gallery&gt;</code>、見出し記号、箇条書き記号の除去を加えて、
+記事全体を平文にする。これを全248記事に適用して、第4章（問題36-39）用のコーパス <code>data/jawiki-country-plain.jsonl</code>
+（1行1記事の <code>{&quot;title&quot;:..,&quot;text&quot;:..}</code>）を作った。プログラムは <code>gzip</code> と <code>json</code> と <code>wiki</code> をまとめると大きすぎるので
+2段に分けてある。</p>
+<pre class="ox-highlight css-variables" style="background-color:var(--octc-syntax-background, #0d1117);color:var(--octc-syntax-foreground, #e6edf3)" tabindex="0" data-language="sh"><code class="language-sh" data-language="sh"><span class="line"><span style="color:var(--octc-syntax-token-function, #d2a8ff)">lyr</span><span style="color:var(--octc-syntax-foreground, #e6edf3)"> run src/ch03/unpack.lyr                      </span><span style="color:var(--octc-syntax-token-comment, #8b949e)"># -&gt; data/jawiki-country.jsonl</span></span>
+<span class="line"><span style="color:var(--octc-syntax-token-function, #d2a8ff)">lyr</span><span style="color:var(--octc-syntax-foreground, #e6edf3)"> run </span><span style="color:var(--octc-syntax-token-constant, #79c0ff)">--memory 1024</span><span style="color:var(--octc-syntax-foreground, #e6edf3)"> src/ch03/corpus.lyr        </span><span style="color:var(--octc-syntax-token-comment, #8b949e)"># -&gt; data/jawiki-country-plain.jsonl</span></span>
+<span class="line"></span></code></pre>
+<p>このコーパスでは、基礎情報を含むテンプレートの中身は捨てている。</p>
+<h2 id="コード">コード</h2>
+<!-- code: src/ch03/p28.lyr -->
+<pre class="lyren"><code class="language-lyren"><span class="t5">// 28. 値からすべての MediaWiki マークアップを除いたもの (lib/wiki/wiki.lyr の inline)。</span>
+<span class="t1">let</span> env.core.effect.(diverge, fail, log, state)
+<span class="t1">let</span> env.core.failure.(oom)
+<span class="t1">let</span> env.core.mem.(alloc, arena, mut, <span class="t2">ref</span>)
+<span class="t1">let</span> env.core.result.(err, ok)
+<span class="t1">let</span> env.core.text.(<span class="t2">str</span>, <span class="t2">string</span>)
+<span class="t1">let</span> env.deps.nlp.wiki.wiki
+<span class="t1">let</span> env.deps.nlp.util.keys
+<span class="t1">let</span> env.std.(fs, hash_map, host.(success), io.(println), <span class="t2">list</span>, text.builder, text.builder.(builder))
+
+<span class="t1">let</span> r := arena <span class="t3">4000000000</span>
+
+<span class="t1">let</span> uk : () -&gt; <span class="t2">string</span> / alloc, fail oom, fs.read :=
+  | () -&gt; (
+    <span class="t1">let</span> path := <span class="t4">"</span>${<span class="t4">"data/uk.txt"</span>}<span class="t4">"</span>;
+    <span class="t1">match</span> fs.read_to_string (<span class="t2">ref</span> path) <span class="t1">with</span>
+      | ok body -&gt; body
+      | err _ -&gt; <span class="t4">""</span>
+  )
+
+<span class="t5">// 1 つのフィールドを辞書に入れる。</span>
+<span class="t1">let</span> store : mut (hash_map.hash_map <span class="t2">string</span> <span class="t2">string</span>) -&gt; mut {r} builder -&gt; () -&gt; (<span class="t2">string</span>, <span class="t2">string</span>) -&gt; () / alloc, fail oom, state, state r, diverge :=
+  | table page () (name, value) -&gt; (
+    <span class="t1">let</span> _ := hash_map.insert keys.hash_of keys.same name (wiki.inline page (string.view value)) table;
+    ()
+  )
+
+<span class="t1">let</span> show : () -&gt; <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">ref</span> <span class="t2">string</span> -&gt; () / log :=
+  | () name value -&gt; println <span class="t4">"</span>${string.view name}<span class="t4"> = </span>${string.view value}<span class="t4">"</span>
+
+<span class="t1">let</span> main :=
+  | () -&gt; (
+    <span class="t1">let</span> body := uk ();
+    <span class="t1">let</span> table : hash_map.hash_map <span class="t2">string</span> <span class="t2">string</span> := mut (hash_map.empty_in r);
+    <span class="t1">let</span> page := mut (builder.empty_in r);
+    wiki.infobox (string.view body) |&gt; list.fold (store table page) ();
+    hash_map.look show () table;
+    println <span class="t4">"(</span>${hash_map.size table}<span class="t4"> 項目)"</span>;
+    success
+  )
+</code></pre>
+<!-- /code -->
+<!-- code: lib/wiki/wiki.lyr -->
+<details class="lib"><summary>lib/wiki/wiki.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.wiki.wiki: MediaWiki のマークアップを取り除く (第 3 章の問題 25-28 と、</span>
+<span class="t5">// 第 4 章のコーパス)。正規表現は使わない。入れ子の {{..}} や [[..]] にはスタックが必要で、</span>
+<span class="t5">// ここでは呼び出しスタックがその役目を果たす (深さはマークアップの入れ子の深さ)。</span>
+<span class="t5">//</span>
+<span class="t5">// `page : mut builder` を受け取る関数は、まず中身を空にして作業領域として使うので、</span>
+<span class="t5">// 1 つのビルダーを何回でも使い回せる: let page := mut (builder.empty_in r);</span>
+<span class="t1">let</span> env.core.(
+  array.(<span class="t2">vec</span>),
+  bool.(<span class="t2">bool</span>, decide_bool, <span class="t3">false</span>, <span class="t3">true</span>),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, mut, <span class="t2">ref</span>),
+  num.(<span class="t2">u32</span>),
+  option.(none, <span class="t2">option</span>, some),
+  text.(<span class="t2">str</span>, <span class="t2">string</span>),
+)
+<span class="t1">let</span> env.std.(<span class="t2">list</span>, list.(cons, <span class="t2">list</span>, nil), text, text.ascii, text.builder, text.builder.(builder), text.utf8)
+
+<span class="t5">// ---------------------------------------------------------------- 対応する組を探す</span>
+
+<span class="t5">// 開きマークより後ろのテキストを、対応する閉じマークで分割する: 内側の部分と</span>
+<span class="t5">// 後ろの部分。閉じられていない場合は none。</span>
+<span class="t1">let</span> {pub} balanced : <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">option</span> (<span class="t2">str</span>, <span class="t2">str</span>) / diverge :=
+  | open close t -&gt; closing open close <span class="t3">1</span> <span class="t3">0</span> t t
+
+<span class="t1">let</span> closing : <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">option</span> (<span class="t2">str</span>, <span class="t2">str</span>) / diverge :=
+  | open close depth seen whole now -&gt; <span class="t1">match</span> text.cut close now <span class="t1">with</span>
+    | none -&gt; none
+    | some (a, b) -&gt; (
+      <span class="t1">let</span> opened := depth + text.count open a;
+      <span class="t1">match</span> opened <span class="t1">with</span>
+        | <span class="t3">1</span> -&gt; (
+          <span class="t1">match</span> utf8.within (seen + str.len a) whole <span class="t1">with</span>
+            | (inner, _) -&gt; some (inner, b)
+        )
+        | _ <span class="t1">when</span> <span class="t3">1</span> &lt; opened -&gt; closing open close (opened - <span class="t3">1</span>) (seen + str.len a + str.len close) whole b
+        | _ -&gt; none
+    )
+
+<span class="t5">// `depth` に加えて、`open` が `close` より何個多いか。ゼロ未満にはならない。</span>
+<span class="t1">let</span> deeper : <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">u32</span> :=
+  | open close depth t -&gt; less (depth + text.count open t) (text.count close t)
+
+<span class="t1">let</span> less : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> :=
+  | up down <span class="t1">when</span> down &lt;= up -&gt; up - down
+  | _ _ -&gt; <span class="t3">0</span>
+
+<span class="t5">// ---------------------------------------------------------------- コメント、ref、タグ</span>
+
+<span class="t5">// `open` から `close` まで (両端を含む) をすべて取り除く。</span>
+<span class="t1">let</span> dropped : <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; mut {r} builder -&gt; () / alloc, fail oom, state r, diverge :=
+  | open close t page -&gt; <span class="t1">match</span> text.cut open t <span class="t1">with</span>
+    | none -&gt; builder.add t page
+    | some (before, after) -&gt; (
+      builder.add before page;
+      <span class="t1">match</span> text.cut close after <span class="t1">with</span>
+        | none -&gt; ()
+        | some (_, rest) -&gt; dropped open close rest page
+    )
+
+<span class="t5">// &lt;ref ...&gt;...&lt;/ref&gt;、&lt;ref .../&gt;、&lt;references/&gt; を処理する。</span>
+<span class="t1">let</span> without_refs : <span class="t2">str</span> -&gt; mut {r} builder -&gt; () / alloc, fail oom, state r, diverge :=
+  | t page -&gt; <span class="t1">match</span> text.cut <span class="t4">"&lt;ref"</span> t <span class="t1">with</span>
+    | none -&gt; builder.add t page
+    | some (before, after) -&gt; (
+      builder.add before page;
+      <span class="t1">match</span> text.cut <span class="t4">"&gt;"</span> after <span class="t1">with</span>
+        | none -&gt; ()
+        | some (attributes, rest) -&gt; (
+          <span class="t1">match</span> text.ends <span class="t4">"/"</span> attributes || text.starts <span class="t4">"erences"</span> attributes <span class="t1">with</span>
+            | <span class="t3">true</span> -&gt; without_refs rest page
+            | <span class="t3">false</span> -&gt; (
+              <span class="t1">match</span> text.cut <span class="t4">"&lt;/ref&gt;"</span> rest <span class="t1">with</span>
+                | none -&gt; ()
+                | some (_, more) -&gt; without_refs more page
+            )
+        )
+    )
+
+<span class="t1">let</span> tag_name_starts : <span class="t2">str</span> -&gt; <span class="t2">bool</span> :=
+  | t -&gt; <span class="t1">match</span> utf8.next t <span class="t1">with</span>
+    | none -&gt; <span class="t3">false</span>
+    | some (c, _) -&gt; letter_or_slash c
+
+<span class="t1">let</span> letter_or_slash : <span class="t2">u32</span> -&gt; <span class="t2">bool</span> :=
+  | c <span class="t1">when</span> c = <span class="t3">47</span> -&gt; <span class="t3">true</span>
+  | c <span class="t1">when</span> <span class="t3">65</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">90</span> -&gt; <span class="t3">true</span>
+  | c <span class="t1">when</span> <span class="t3">97</span> &lt;= c &amp;&amp; c &lt;= <span class="t3">122</span> -&gt; <span class="t3">true</span>
+  | _ -&gt; <span class="t3">false</span>
+
+<span class="t5">// その他の HTML タグは取り除き、囲まれた内容は残す。&lt;br&gt; は空白にする。</span>
+<span class="t1">let</span> without_tags : <span class="t2">str</span> -&gt; mut {r} builder -&gt; () / alloc, fail oom, state r, diverge :=
+  | t page -&gt; <span class="t1">match</span> text.cut <span class="t4">"&lt;"</span> t <span class="t1">with</span>
+    | none -&gt; builder.add t page
+    | some (before, after) -&gt; (
+      builder.add before page;
+      <span class="t1">match</span> tag_name_starts after <span class="t1">with</span>
+        | <span class="t3">false</span> -&gt; (
+          builder.add <span class="t4">"&lt;"</span> page;
+          without_tags after page
+        )
+        | <span class="t3">true</span> -&gt; (
+          <span class="t1">match</span> text.cut <span class="t4">"&gt;"</span> after <span class="t1">with</span>
+            | none -&gt; (
+              builder.add <span class="t4">"&lt;"</span> page;
+              builder.add after page
+            )
+            | some (tag, rest) -&gt; (
+              <span class="t1">match</span> text.starts <span class="t4">"br"</span> tag <span class="t1">with</span>
+                | <span class="t3">true</span> -&gt; builder.add <span class="t4">" "</span> page
+                | <span class="t3">false</span> -&gt; ();
+              without_tags rest page
+            )
+        )
+    )
+
+<span class="t5">// [http://.. label] -&gt; label、[http://..] -&gt; 空。</span>
+<span class="t1">let</span> without_urls : <span class="t2">str</span> -&gt; mut {r} builder -&gt; () / alloc, fail oom, state r, diverge :=
+  | t page -&gt; <span class="t1">match</span> text.cut <span class="t4">"[http"</span> t <span class="t1">with</span>
+    | none -&gt; builder.add t page
+    | some (before, after) -&gt; (
+      builder.add before page;
+      <span class="t1">match</span> text.cut <span class="t4">"]"</span> after <span class="t1">with</span>
+        | none -&gt; (
+          builder.add <span class="t4">"[http"</span> page;
+          builder.add after page
+        )
+        | some (inside, rest) -&gt; (
+          <span class="t1">match</span> text.cut <span class="t4">" "</span> inside <span class="t1">with</span>
+            | none -&gt; ()
+            | some (_, label) -&gt; builder.add label page;
+          without_urls rest page
+        )
+    )
+
+<span class="t5">// ---------------------------------------------------------------- テンプレート</span>
+
+<span class="t5">// テンプレートの引数を、[[..]] の内側にない | で区切る。`from` は内側のテキスト全体、</span>
+<span class="t5">// `at` は現在の引数が始まるオフセット。</span>
+<span class="t1">let</span> arguments : <span class="t2">str</span> -&gt; <span class="t2">list</span> <span class="t2">str</span> / alloc, fail oom, diverge :=
+  | inner -&gt; list.reverse (arguments_onto nil inner <span class="t3">0</span> <span class="t3">0</span> <span class="t3">0</span> inner)
+
+<span class="t1">let</span> slice_of : <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> :=
+  | from count whole -&gt; <span class="t1">match</span> utf8.within from whole <span class="t1">with</span>
+    | (_, tail) -&gt; (
+      <span class="t1">match</span> utf8.within count tail <span class="t1">with</span>
+        | (part, _) -&gt; part
+    )
+
+<span class="t1">let</span> arguments_onto : <span class="t2">list</span> <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">list</span> <span class="t2">str</span> / alloc, fail oom, diverge :=
+  | made whole from size depth now -&gt; <span class="t1">match</span> text.cut <span class="t4">"|"</span> now <span class="t1">with</span>
+    | none -&gt; cons (slice_of from (size + str.len now) whole, made)
+    | some (a, b) -&gt; (
+      <span class="t1">let</span> level := deeper <span class="t4">"[["</span> <span class="t4">"]]"</span> depth a;
+      <span class="t1">let</span> grown := size + str.len a;
+      <span class="t1">match</span> level <span class="t1">with</span>
+        | <span class="t3">0</span> -&gt; arguments_onto (cons (slice_of from grown whole, made)) whole (from + grown + <span class="t3">1</span>) <span class="t3">0</span> <span class="t3">0</span> b
+        | _ -&gt; arguments_onto made whole from (grown + <span class="t3">1</span>) level b
+    )
+
+<span class="t5">// name = value の形かどうか (= をたまたま含むリンクは除く)。</span>
+<span class="t1">let</span> named_argument : <span class="t2">str</span> -&gt; <span class="t2">bool</span> :=
+  | a -&gt; (
+    <span class="t1">match</span> text.has <span class="t4">"[["</span> a <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; <span class="t3">false</span>
+      | <span class="t3">false</span> -&gt; text.has <span class="t4">"="</span> a
+  )
+
+<span class="t5">// 名前より後ろの位置引数のうち n 番目 (1 始まり)。なければ ""。</span>
+<span class="t1">let</span> positional : <span class="t2">u32</span> -&gt; <span class="t2">list</span> <span class="t2">str</span> -&gt; <span class="t2">str</span> :=
+  | _ nil -&gt; <span class="t4">""</span>
+  | n (cons (a, rest)) -&gt; (
+    <span class="t1">match</span> named_argument a <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; positional n rest
+      | <span class="t3">false</span> -&gt; (
+        <span class="t1">match</span> n <span class="t1">with</span>
+          | <span class="t3">1</span> -&gt; a
+          | _ <span class="t1">when</span> <span class="t3">1</span> &lt; n -&gt; positional (n - <span class="t3">1</span>) rest
+          | _ -&gt; <span class="t4">""</span>
+      )
+  )
+
+<span class="t1">let</span> last_positional : <span class="t2">str</span> -&gt; <span class="t2">list</span> <span class="t2">str</span> -&gt; <span class="t2">str</span> :=
+  | found nil -&gt; found
+  | found (cons (a, rest)) -&gt; (
+    <span class="t1">match</span> named_argument a <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; last_positional found rest
+      | <span class="t3">false</span> -&gt; last_positional a rest
+  )
+
+<span class="t5">// 本文中でテンプレートが表すもの。装飾用のテンプレートは中のテキストを残し、</span>
+<span class="t5">// それ以外 (出典、アイコン、ナビゲーション、{{0}} など) は取り除く。</span>
+<span class="t1">let</span> meaning : <span class="t2">str</span> -&gt; <span class="t2">list</span> <span class="t2">str</span> -&gt; <span class="t2">str</span> :=
+  | name rest -&gt; (
+    <span class="t1">match</span> text.starts <span class="t4">"lang-"</span> name || text.starts <span class="t4">"Lang-"</span> name || text.starts <span class="t4">"仮リンク"</span> name <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; positional <span class="t3">1</span> rest
+      | <span class="t3">false</span> -&gt; (
+        <span class="t1">match</span> ascii.same <span class="t4">"lang"</span> name || ascii.same <span class="t4">"center"</span> name || ascii.same <span class="t4">"small"</span> name
+            || ascii.same <span class="t4">"nowrap"</span> name || ascii.same <span class="t4">"nobr"</span> name <span class="t1">with</span>
+          | <span class="t3">true</span> -&gt; last_positional <span class="t4">""</span> rest
+          | <span class="t3">false</span> -&gt; <span class="t4">""</span>
+      )
+  )
+
+<span class="t1">let</span> rendered : <span class="t2">list</span> <span class="t2">str</span> -&gt; mut {r} builder -&gt; () / alloc, fail oom, state r :=
+  | nil _ -&gt; ()
+  | (cons (name, rest)) page -&gt; builder.add (meaning (text.trim name) rest) page
+
+<span class="t1">let</span> templates : <span class="t2">str</span> -&gt; mut {r} builder -&gt; () / alloc, fail oom, state r, diverge :=
+  | t page -&gt; <span class="t1">match</span> text.cut <span class="t4">"{{"</span> t <span class="t1">with</span>
+    | none -&gt; builder.add t page
+    | some (before, after) -&gt; (
+      builder.add before page;
+      <span class="t1">match</span> balanced <span class="t4">"{{"</span> <span class="t4">"}}"</span> after <span class="t1">with</span>
+        | none -&gt; (
+          builder.add <span class="t4">"{{"</span> page;
+          templates after page
+        )
+        | some (inner, rest) -&gt; (
+          template inner page;
+          templates rest page
+        )
+    )
+
+<span class="t5">// まず内側を page の末尾に展開し、それを取り出してから読む。</span>
+<span class="t1">let</span> template : <span class="t2">str</span> -&gt; mut {r} builder -&gt; () / alloc, fail oom, state r, diverge :=
+  | inner page -&gt; (
+    <span class="t1">let</span> mark := builder.len page;
+    templates inner page;
+    <span class="t1">let</span> expanded := tail_of mark page;
+    builder.truncate mark page;
+    put_template (string.view expanded) page
+  )
+
+<span class="t1">let</span> put_template : <span class="t2">str</span> -&gt; mut {r} builder -&gt; () / alloc, fail oom, state r, diverge :=
+  | expanded page -&gt; rendered (arguments expanded) page
+
+<span class="t1">let</span> tail_of : <span class="t2">u32</span> -&gt; <span class="t2">ref</span> builder -&gt; <span class="t2">string</span> / alloc, fail oom :=
+  | mark page -&gt; <span class="t1">match</span> utf8.within mark (builder.view page) <span class="t1">with</span>
+    | (_, tail) -&gt; <span class="t4">"</span>${tail}<span class="t4">"</span>
+
+<span class="t5">// ---------------------------------------------------------------- リンク</span>
+
+<span class="t1">let</span> file_link : <span class="t2">str</span> -&gt; <span class="t2">bool</span> :=
+  | t -&gt; text.starts <span class="t4">"ファイル:"</span> t || text.starts <span class="t4">"File:"</span> t || text.starts <span class="t4">"file:"</span> t
+    || text.starts <span class="t4">"Image:"</span> t || text.starts <span class="t4">"画像:"</span> t
+
+<span class="t1">let</span> file_option : <span class="t2">str</span> -&gt; <span class="t2">bool</span> :=
+  | t -&gt; text.ends <span class="t4">"px"</span> t || text.starts <span class="t4">"upright"</span> t || ascii.same <span class="t4">"thumb"</span> t || ascii.same <span class="t4">"left"</span> t
+    || ascii.same <span class="t4">"right"</span> t || ascii.same <span class="t4">"none"</span> t || ascii.same <span class="t4">"center"</span> t || ascii.same <span class="t4">"frameless"</span> t
+
+<span class="t5">// [[inside]] が表すもの。`keep_files` の場合はページへのリンクだけを置き換え、</span>
+<span class="t5">// ファイルやカテゴリへのリンクはそのまま残す (問題 27)。</span>
+<span class="t1">let</span> link_text : <span class="t2">bool</span> -&gt; <span class="t2">str</span> -&gt; mut {r} builder -&gt; () / alloc, fail oom, state r :=
+  | keep_files inside page -&gt; (
+    <span class="t1">match</span> file_link inside || text.starts <span class="t4">"Category:"</span> inside <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; (
+        <span class="t1">match</span> keep_files <span class="t1">with</span>
+          | <span class="t3">true</span> -&gt; (
+            builder.add <span class="t4">"[["</span> page;
+            builder.add inside page;
+            builder.add <span class="t4">"]]"</span> page
+          )
+          | <span class="t3">false</span> -&gt; (
+            <span class="t1">match</span> text.starts <span class="t4">"Category:"</span> inside <span class="t1">with</span>
+              | <span class="t3">true</span> -&gt; ()
+              | <span class="t3">false</span> -&gt; caption inside page
+          )
+      )
+      | <span class="t3">false</span> -&gt; (
+        <span class="t5">// 最初の | でリンク先が終わる。表示テキストには | を含むテンプレートがありうる。</span>
+        <span class="t1">match</span> text.cut <span class="t4">"|"</span> inside <span class="t1">with</span>
+          | none -&gt; builder.add inside page
+          | some (_, label) -&gt; builder.add label page
+      )
+  )
+
+<span class="t1">let</span> caption : <span class="t2">str</span> -&gt; mut {r} builder -&gt; () / alloc, fail oom, state r :=
+  | inside page -&gt; <span class="t1">match</span> text.cut_last <span class="t4">"|"</span> inside <span class="t1">with</span>
+    | none -&gt; ()
+    | some (_, last) -&gt; (
+      <span class="t1">match</span> file_option (text.trim last) <span class="t1">with</span>
+        | <span class="t3">true</span> -&gt; ()
+        | <span class="t3">false</span> -&gt; builder.add last page
+    )
+
+<span class="t1">let</span> links : <span class="t2">bool</span> -&gt; <span class="t2">str</span> -&gt; mut {r} builder -&gt; () / alloc, fail oom, state r, diverge :=
+  | keep t page -&gt; <span class="t1">match</span> text.cut <span class="t4">"[["</span> t <span class="t1">with</span>
+    | none -&gt; builder.add t page
+    | some (before, after) -&gt; (
+      builder.add before page;
+      <span class="t1">match</span> balanced <span class="t4">"[["</span> <span class="t4">"]]"</span> after <span class="t1">with</span>
+        | none -&gt; (
+          builder.add <span class="t4">"[["</span> page;
+          links keep after page
+        )
+        | some (inner, rest) -&gt; (
+          link keep inner page;
+          links keep rest page
+        )
+    )
+
+<span class="t1">let</span> link : <span class="t2">bool</span> -&gt; <span class="t2">str</span> -&gt; mut {r} builder -&gt; () / alloc, fail oom, state r, diverge :=
+  | keep inner page -&gt; (
+    <span class="t1">let</span> mark := builder.len page;
+    links keep inner page;
+    <span class="t1">let</span> expanded := tail_of mark page;
+    builder.truncate mark page;
+    link_text keep (string.view expanded) page
+  )
+
+<span class="t5">// ---------------------------------------------------------------- テキスト単位の各処理</span>
+
+<span class="t5">// 問題 26: ''弱い''、'''強い'''、'''''両方''''' の強調。</span>
+<span class="t1">let</span> {pub} emphasis : <span class="t2">str</span> -&gt; <span class="t2">string</span> / alloc, fail oom :=
+  | t -&gt; (
+    <span class="t1">let</span> a := text.replace <span class="t4">"'''''"</span> <span class="t4">""</span> t;
+    <span class="t1">let</span> b := text.replace <span class="t4">"'''"</span> <span class="t4">""</span> (string.view a);
+    text.replace <span class="t4">"''"</span> <span class="t4">""</span> (string.view b)
+  )
+
+<span class="t5">// 問題 27: [[page]] -&gt; page、[[page|label]] -&gt; label、[[page#part|label]] -&gt; label。</span>
+<span class="t1">let</span> {pub} internal_links : mut {r} builder -&gt; <span class="t2">str</span> -&gt; <span class="t2">string</span> / alloc, fail oom, state r, diverge :=
+  | page t -&gt; (
+    builder.clear page;
+    links <span class="t3">true</span> t page;
+    builder.text page
+  )
+
+<span class="t1">let</span> comments_step : mut {r} builder -&gt; <span class="t2">str</span> -&gt; <span class="t2">string</span> / alloc, fail oom, state r, diverge :=
+  | page t -&gt; (
+    builder.clear page;
+    dropped <span class="t4">"&lt;!--"</span> <span class="t4">"--&gt;"</span> t page;
+    builder.text page
+  )
+
+<span class="t1">let</span> galleries_step : mut {r} builder -&gt; <span class="t2">str</span> -&gt; <span class="t2">string</span> / alloc, fail oom, state r, diverge :=
+  | page t -&gt; (
+    builder.clear page;
+    dropped <span class="t4">"&lt;gallery"</span> <span class="t4">"&lt;/gallery&gt;"</span> t page;
+    builder.text page
+  )
+
+<span class="t1">let</span> refs_step : mut {r} builder -&gt; <span class="t2">str</span> -&gt; <span class="t2">string</span> / alloc, fail oom, state r, diverge :=
+  | page t -&gt; (
+    builder.clear page;
+    without_refs t page;
+    builder.text page
+  )
+
+<span class="t1">let</span> templates_step : mut {r} builder -&gt; <span class="t2">str</span> -&gt; <span class="t2">string</span> / alloc, fail oom, state r, diverge :=
+  | page t -&gt; (
+    builder.clear page;
+    templates t page;
+    builder.text page
+  )
+
+<span class="t1">let</span> files_step : mut {r} builder -&gt; <span class="t2">str</span> -&gt; <span class="t2">string</span> / alloc, fail oom, state r, diverge :=
+  | page t -&gt; (
+    builder.clear page;
+    links <span class="t3">false</span> t page;
+    builder.text page
+  )
+
+<span class="t1">let</span> urls_step : mut {r} builder -&gt; <span class="t2">str</span> -&gt; <span class="t2">string</span> / alloc, fail oom, state r, diverge :=
+  | page t -&gt; (
+    builder.clear page;
+    without_urls t page;
+    builder.text page
+  )
+
+<span class="t1">let</span> tags_step : mut {r} builder -&gt; <span class="t2">str</span> -&gt; <span class="t2">string</span> / alloc, fail oom, state r, diverge :=
+  | page t -&gt; (
+    builder.clear page;
+    without_tags t page;
+    builder.text page
+  )
+
+<span class="t1">let</span> entities : <span class="t2">str</span> -&gt; <span class="t2">string</span> / alloc, fail oom :=
+  | t -&gt; (
+    <span class="t1">let</span> a := text.replace <span class="t4">"&amp;nbsp;"</span> <span class="t4">" "</span> t;
+    <span class="t1">let</span> b := text.replace <span class="t4">"&amp;ndash;"</span> <span class="t4">"-"</span> (string.view a);
+    <span class="t1">let</span> c := text.replace <span class="t4">"&amp;lt;"</span> <span class="t4">"&lt;"</span> (string.view b);
+    <span class="t1">let</span> d := text.replace <span class="t4">"&amp;gt;"</span> <span class="t4">"&gt;"</span> (string.view c);
+    <span class="t1">let</span> e := text.replace <span class="t4">"&amp;minus;"</span> <span class="t4">"−"</span> (string.view d);
+    <span class="t1">let</span> f := text.replace <span class="t4">"&amp;times;"</span> <span class="t4">"×"</span> (string.view e);
+    text.replace <span class="t4">"&amp;amp;"</span> <span class="t4">"&amp;"</span> (string.view f)
+  )
+
+<span class="t5">// 問題 28: すべてのインラインマークアップ (コメント、参照、テンプレート、リンク、URL、</span>
+<span class="t5">// HTML タグ、強調、いくつかの実体参照)。結果は前後の空白を除く。</span>
+<span class="t1">let</span> {pub} inline : mut {r} builder -&gt; <span class="t2">str</span> -&gt; <span class="t2">string</span> / alloc, fail oom, state r, diverge :=
+  | page t -&gt; (
+    <span class="t1">let</span> a := comments_step page t;
+    <span class="t1">let</span> b := refs_step page (string.view a);
+    <span class="t1">let</span> c := templates_step page (string.view b);
+    <span class="t1">let</span> d := files_step page (string.view c);
+    <span class="t1">let</span> e := urls_step page (string.view d);
+    <span class="t1">let</span> f := tags_step page (string.view e);
+    <span class="t1">let</span> g := emphasis (string.view f);
+    <span class="t1">let</span> h := entities (string.view g);
+    <span class="t4">"</span>${text.trim (string.view h)}<span class="t4">"</span>
+  )
+
+<span class="t5">// ---------------------------------------------------------------- 記事全体</span>
+
+<span class="t5">// == Title == はレベル 1 と "Title"、通常の行はレベル 0 と行そのもの。</span>
+<span class="t1">let</span> without_marks : <span class="t2">str</span> -&gt; <span class="t2">str</span> :=
+  | line -&gt; (
+    <span class="t1">match</span> text.starts <span class="t4">"=="</span> line <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; trim_equals line
+      | <span class="t3">false</span> -&gt; list_marks line
+  )
+
+<span class="t1">let</span> trim_equals : <span class="t2">str</span> -&gt; <span class="t2">str</span> :=
+  | line -&gt; text.trim (leading_equals (trailing_equals <span class="t3">8</span> line))
+
+<span class="t1">let</span> trailing_equals : <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> :=
+  | left t <span class="t1">when</span> <span class="t3">0</span> &lt; left -&gt; (
+    <span class="t1">match</span> text.drop_end <span class="t4">"="</span> t <span class="t1">with</span>
+      | some r -&gt; trailing_equals (left - <span class="t3">1</span>) r
+      | none -&gt; t
+  )
+  | _ t -&gt; t
+
+<span class="t1">let</span> leading_equals : <span class="t2">str</span> -&gt; <span class="t2">str</span> :=
+  | t -&gt; <span class="t1">match</span> text.drop_start <span class="t4">"======"</span> t <span class="t1">with</span>
+    | some r -&gt; r
+    | none -&gt; <span class="t1">match</span> text.drop_start <span class="t4">"====="</span> t <span class="t1">with</span>
+      | some r -&gt; r
+      | none -&gt; <span class="t1">match</span> text.drop_start <span class="t4">"===="</span> t <span class="t1">with</span>
+        | some r -&gt; r
+        | none -&gt; <span class="t1">match</span> text.drop_start <span class="t4">"==="</span> t <span class="t1">with</span>
+          | some r -&gt; r
+          | none -&gt; <span class="t1">match</span> text.drop_start <span class="t4">"=="</span> t <span class="t1">with</span>
+            | some r -&gt; r
+            | none -&gt; t
+
+<span class="t5">// 行頭の記号 * # : ; のいずれか。</span>
+<span class="t1">let</span> mark_dropped : <span class="t2">str</span> -&gt; <span class="t2">option</span> <span class="t2">str</span> :=
+  | line -&gt; <span class="t1">match</span> text.drop_start <span class="t4">"*"</span> line <span class="t1">with</span>
+    | some r -&gt; some r
+    | none -&gt; <span class="t1">match</span> text.drop_start <span class="t4">"#"</span> line <span class="t1">with</span>
+      | some r -&gt; some r
+      | none -&gt; <span class="t1">match</span> text.drop_start <span class="t4">":"</span> line <span class="t1">with</span>
+        | some r -&gt; some r
+        | none -&gt; text.drop_start <span class="t4">";"</span> line
+
+<span class="t1">let</span> list_marks : <span class="t2">str</span> -&gt; <span class="t2">str</span> :=
+  | line -&gt; list_marks_upto <span class="t3">8</span> line
+
+<span class="t1">let</span> list_marks_upto : <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> :=
+  | left line <span class="t1">when</span> <span class="t3">0</span> &lt; left -&gt; (
+    <span class="t1">match</span> mark_dropped line <span class="t1">with</span>
+      | some r -&gt; list_marks_upto (left - <span class="t3">1</span>) r
+      | none -&gt; text.trim line
+  )
+  | _ line -&gt; text.trim line
+
+<span class="t5">// 表 {| .. |} は行単位で取り除く。`depth` は開いている表の数。</span>
+<span class="t1">let</span> table_line : mut {r} builder -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">u32</span> / alloc, fail oom, state r :=
+  | page depth line -&gt; (
+    <span class="t1">let</span> t := text.trim line;
+    <span class="t1">match</span> text.starts <span class="t4">"{|"</span> t || text.starts <span class="t4">":{|"</span> t <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; depth + <span class="t3">1</span>
+      | <span class="t3">false</span> -&gt; (
+        <span class="t1">match</span> depth <span class="t1">with</span>
+          | _ <span class="t1">when</span> <span class="t3">0</span> &lt; depth -&gt; (
+            <span class="t1">match</span> text.starts <span class="t4">"|}"</span> t <span class="t1">with</span>
+              | <span class="t3">true</span> -&gt; depth - <span class="t3">1</span>
+              | <span class="t3">false</span> -&gt; depth
+          )
+          | _ -&gt; (
+            builder.add line page;
+            builder.add <span class="t4">"\n"</span> page;
+            <span class="t3">0</span>
+          )
+      )
+  )
+
+<span class="t5">// 完成テキストの 1 行: 見出し記号と箇条書き記号、空行は取り除く。</span>
+<span class="t1">let</span> body_line : mut {r} builder -&gt; () -&gt; <span class="t2">str</span> -&gt; () / alloc, fail oom, state r :=
+  | page () line -&gt; (
+    <span class="t1">let</span> t := without_marks (text.trim line);
+    <span class="t1">match</span> decide_bool (str.len t = <span class="t3">0</span>) || text.starts <span class="t4">"----"</span> t || text.starts <span class="t4">"__"</span> t <span class="t1">with</span>
+      | <span class="t3">true</span> -&gt; ()
+      | <span class="t3">false</span> -&gt; (
+        builder.add t page;
+        builder.add <span class="t4">"\n"</span> page
+      )
+  )
+
+<span class="t1">let</span> tables_step : mut {r} builder -&gt; <span class="t2">str</span> -&gt; <span class="t2">string</span> / alloc, fail oom, state r, diverge :=
+  | page t -&gt; (
+    builder.clear page;
+    table_lines page <span class="t3">0</span> t;
+    builder.text page
+  )
+
+<span class="t1">let</span> table_lines : mut {r} builder -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; () / alloc, fail oom, state r, diverge :=
+  | page depth t -&gt; <span class="t1">match</span> text.cut <span class="t4">"\n"</span> t <span class="t1">with</span>
+    | none -&gt; (
+      <span class="t1">let</span> _ := table_line page depth t;
+      ()
+    )
+    | some (line, rest) -&gt; (
+      <span class="t1">let</span> next := table_line page depth line;
+      table_lines page next rest
+    )
+
+<span class="t1">let</span> lines_step : mut {r} builder -&gt; <span class="t2">str</span> -&gt; <span class="t2">string</span> / alloc, fail oom, state r, diverge :=
+  | page t -&gt; (
+    builder.clear page;
+    body_lines page t;
+    builder.text page
+  )
+
+<span class="t1">let</span> body_lines : mut {r} builder -&gt; <span class="t2">str</span> -&gt; () / alloc, fail oom, state r, diverge :=
+  | page t -&gt; <span class="t1">match</span> text.cut <span class="t4">"\n"</span> t <span class="t1">with</span>
+    | none -&gt; body_line page () t
+    | some (line, rest) -&gt; (
+      body_line page () line;
+      body_lines page rest
+    )
+
+<span class="t5">// 記事全体の平文化: 表、ギャラリー、基礎情報ボックスは取り除き、見出しと</span>
+<span class="t5">// 箇条書きはテキストを残した後、インラインマークアップを取り除く。</span>
+<span class="t1">let</span> {pub} article : mut {r} builder -&gt; <span class="t2">str</span> -&gt; <span class="t2">string</span> / alloc, fail oom, state r, diverge :=
+  | page t -&gt; (
+    <span class="t1">let</span> a := comments_step page t;
+    <span class="t1">let</span> b := galleries_step page (string.view a);
+    <span class="t1">let</span> c := refs_step page (string.view b);
+    <span class="t1">let</span> d := tables_step page (string.view c);
+    <span class="t1">let</span> e := inline page (string.view d);
+    lines_step page (string.view e)
+  )
+
+<span class="t5">// ---------------------------------------------------------------- 基礎情報ボックス</span>
+
+<span class="t5">// テンプレート {{基礎情報 ...}} のフィールドを、ページ内の順に (名前, 値) で返す。</span>
+<span class="t5">// フィールドは "|name = value" の行から始まる。入れ子のテンプレートやリンクの内側の行は</span>
+<span class="t5">// 該当しない。値は生のマークアップのまま。</span>
+<span class="t1">let</span> {pub} infobox : <span class="t2">str</span> -&gt; <span class="t2">list</span> (<span class="t2">string</span>, <span class="t2">string</span>) / alloc, fail oom, diverge :=
+  | t -&gt; <span class="t1">match</span> text.cut <span class="t4">"{{基礎情報"</span> t <span class="t1">with</span>
+    | none -&gt; nil
+    | some (_, after) -&gt; (
+      <span class="t1">match</span> balanced <span class="t4">"{{"</span> <span class="t4">"}}"</span> after <span class="t1">with</span>
+        | none -&gt; nil
+        | some (inner, _) -&gt; (
+          <span class="t1">match</span> text.cut <span class="t4">"\n|"</span> inner <span class="t1">with</span>
+            | none -&gt; nil
+            | some (_, rest) -&gt; list.reverse (fields nil rest)
+        )
+    )
+
+<span class="t1">let</span> fields : <span class="t2">list</span> (<span class="t2">string</span>, <span class="t2">string</span>) -&gt; <span class="t2">str</span> -&gt; <span class="t2">list</span> (<span class="t2">string</span>, <span class="t2">string</span>) / alloc, fail oom, diverge :=
+  | made t -&gt; gather made t <span class="t3">0</span> <span class="t3">0</span> t
+
+<span class="t5">// `whole` は現在のフィールドから始まる。そのうち `size` バイトが現在のフィールドに属する。</span>
+<span class="t1">let</span> gather : <span class="t2">list</span> (<span class="t2">string</span>, <span class="t2">string</span>) -&gt; <span class="t2">str</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">list</span> (<span class="t2">string</span>, <span class="t2">string</span>) / alloc, fail oom, diverge :=
+  | made whole size depth now -&gt; <span class="t1">match</span> text.cut <span class="t4">"\n|"</span> now <span class="t1">with</span>
+    | none -&gt; field made whole
+    | some (a, b) -&gt; (
+      <span class="t1">let</span> level := deeper <span class="t4">"[["</span> <span class="t4">"]]"</span> (deeper <span class="t4">"{{"</span> <span class="t4">"}}"</span> depth a) a;
+      <span class="t1">match</span> level <span class="t1">with</span>
+        | <span class="t3">0</span> -&gt; (
+          <span class="t1">match</span> utf8.within (size + str.len a) whole <span class="t1">with</span>
+            | (one, _) -&gt; fields (field made one) b
+        )
+        | _ -&gt; gather made whole (size + str.len a + <span class="t3">2</span>) level b
+    )
+
+<span class="t1">let</span> field : <span class="t2">list</span> (<span class="t2">string</span>, <span class="t2">string</span>) -&gt; <span class="t2">str</span> -&gt; <span class="t2">list</span> (<span class="t2">string</span>, <span class="t2">string</span>) / alloc, fail oom :=
+  | made one -&gt; <span class="t1">match</span> text.cut <span class="t4">"="</span> one <span class="t1">with</span>
+    | none -&gt; made
+    | some (name, value) -&gt; cons ((<span class="t4">"</span>${text.trim name}<span class="t4">"</span>, <span class="t4">"</span>${text.trim value}<span class="t4">"</span>), made)
+</code></pre></details>
+<!-- /code -->
+<p>コーパスを作るプログラム <code>src/ch03/unpack.lyr</code> と <code>src/ch03/corpus.lyr</code>:</p>
+<!-- code: src/ch03/unpack.lyr -->
+<pre class="lyren"><code class="language-lyren"><span class="t5">// コーパス作成の第 1 段階: jawiki-country.json.gz -&gt; data/jawiki-country.jsonl。</span>
+<span class="t5">// gzip、json、lib/wiki/wiki.lyr を合わせると 1 つのプログラムが持てるソース量を超えるため、</span>
+<span class="t5">// 独立したプログラムにしている。</span>
+<span class="t1">let</span> env.core.effect.(attempt, diverge, fail, state)
+<span class="t1">let</span> env.core.failure.(oom)
+<span class="t1">let</span> env.core.mem.(alloc, arena, mut, <span class="t2">ref</span>)
+<span class="t1">let</span> env.core.num.(<span class="t2">u32</span>)
+<span class="t1">let</span> env.core.result.(err, ok)
+<span class="t1">let</span> env.core.text.(<span class="t2">string</span>)
+<span class="t1">let</span> env.deps.nlp.util.gzip
+<span class="t1">let</span> env.std.(compress.deflate.(flaw), fs, host.(failure, success), io.(println), <span class="t2">vec</span>)
+
+<span class="t1">let</span> r := arena <span class="t3">4000000000</span>
+
+<span class="t1">let</span> unpack : <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">u32</span> / alloc, fail oom, fail flaw, fs.read, fs.write, state, diverge :=
+  | source target -&gt; (
+    <span class="t1">let</span> raw := mut (vec.empty_in r ());
+    <span class="t1">let</span> _ := fs.read_into source raw;
+    <span class="t1">let</span> unpacked := mut (vec.empty_in r ());
+    gzip.unpack <span class="t3">100000000</span> (vec.view raw) unpacked;
+    <span class="t1">let</span> _ := fs.write target (vec.view unpacked);
+    vec.len unpacked
+  )
+
+<span class="t1">let</span> main :=
+  | () -&gt; (
+    <span class="t1">let</span> source := <span class="t4">"</span>${<span class="t4">"data/jawiki-country.json.gz"</span>}<span class="t4">"</span>;
+    <span class="t1">let</span> target := <span class="t4">"</span>${<span class="t4">"data/jawiki-country.jsonl"</span>}<span class="t4">"</span>;
+    <span class="t1">let</span> answer := <span class="t1">with</span> (attempt flaw) (unpack (<span class="t2">ref</span> source) (<span class="t2">ref</span> target));
+    <span class="t1">match</span> answer <span class="t1">with</span>
+      | ok n -&gt; (
+        println <span class="t4">"</span>${n}<span class="t4"> bytes"</span>;
+        success
+      )
+      | err _ -&gt; failure <span class="t3">1</span>
+  )
+</code></pre>
+<!-- /code -->
+<!-- code: src/ch03/corpus.lyr -->
+<pre class="lyren"><code class="language-lyren"><span class="t5">// 第 4 章 (問題 36-39) の平文コーパス: data/jawiki-country.jsonl (unpack.lyr が作成) の</span>
+<span class="t5">// 全記事からマークアップを除き (lib/wiki/wiki.lyr の article)、JSON Lines {"title":..,"text":..} として</span>
+<span class="t5">// data/jawiki-country-plain.jsonl に書き出す。</span>
+<span class="t1">let</span> env.core.effect.(attempt, diverge, fail, log, state)
+<span class="t1">let</span> env.core.failure.(oom)
+<span class="t1">let</span> env.core.mem.(alloc, arena, mut, <span class="t2">ref</span>)
+<span class="t1">let</span> env.core.num.(<span class="t2">u32</span>)
+<span class="t1">let</span> env.core.option.(none, some)
+<span class="t1">let</span> env.core.result.(err, ok)
+<span class="t1">let</span> env.core.text.(<span class="t2">str</span>, <span class="t2">string</span>)
+<span class="t1">let</span> env.deps.nlp.wiki.wiki
+<span class="t1">let</span> env.std.(encoding.json, fs, host.(failure, success), io.(println), text, text.builder, text.builder.(builder))
+
+<span class="t1">let</span> r := arena <span class="t3">4000000000</span>
+
+<span class="t5">// 記事 1 件: そのコーパス行を `out` に追加し、これまでの記事数を返す。</span>
+<span class="t1">let</span> one : mut {r} builder -&gt; mut {r} builder -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">u32</span> / alloc, fail oom, fail json.problem, state r, diverge :=
+  | page out n line <span class="t1">when</span> str.len line = <span class="t3">0</span> -&gt; n
+  | page out n line -&gt; (
+    <span class="t1">let</span> article := json.parse line;
+    <span class="t1">match</span> (json.member <span class="t4">"title"</span> article, json.member <span class="t4">"text"</span> article) <span class="t1">with</span>
+      | (some (json.text title), some (json.text body)) -&gt; (
+        put page out (string.view title) (string.view body);
+        n + <span class="t3">1</span>
+      )
+      | _ -&gt; n
+  )
+
+<span class="t1">let</span> put : mut {r} builder -&gt; mut {r} builder -&gt; <span class="t2">str</span> -&gt; <span class="t2">str</span> -&gt; () / alloc, fail oom, state r, diverge :=
+  | page out title body -&gt; (
+    <span class="t1">let</span> plain := wiki.article page body;
+    builder.add <span class="t4">"{\"title\":"</span> out;
+    json.quote title out;
+    builder.add <span class="t4">",\"text\":"</span> out;
+    json.quote (string.view plain) out;
+    builder.add <span class="t4">"}\n"</span> out
+  )
+
+<span class="t1">let</span> every : mut {r} builder -&gt; mut {r} builder -&gt; <span class="t2">u32</span> -&gt; <span class="t2">str</span> -&gt; <span class="t2">u32</span> / alloc, fail oom, fail json.problem, state r, diverge :=
+  | page out n t -&gt; <span class="t1">match</span> text.cut <span class="t4">"\n"</span> t <span class="t1">with</span>
+    | none -&gt; one page out n t
+    | some (line, rest) -&gt; (
+      <span class="t1">let</span> next := one page out n line;
+      every page out next rest
+    )
+
+<span class="t1">let</span> convert : <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">u32</span> / alloc, fail oom, fail json.problem, fs.read, fs.write, state, diverge, log :=
+  | source target -&gt; (
+    <span class="t1">match</span> fs.read_to_string source <span class="t1">with</span>
+      | ok all -&gt; (
+        <span class="t1">let</span> page := mut (builder.empty_in r);
+        <span class="t1">let</span> out := mut (builder.empty_in r);
+        <span class="t1">let</span> n := every page out <span class="t3">0</span> (string.view all);
+        <span class="t1">let</span> made := <span class="t4">"</span>${builder.view out}<span class="t4">"</span>;
+        <span class="t1">let</span> _ := fs.write_text target (<span class="t2">ref</span> made);
+        println <span class="t4">"</span>${n}<span class="t4"> articles, </span>${builder.len out}<span class="t4"> bytes"</span>;
+        n
+      )
+      | err _ -&gt; <span class="t3">0</span>
+  )
+
+<span class="t1">let</span> main :=
+  | () -&gt; (
+    <span class="t1">let</span> source := <span class="t4">"</span>${<span class="t4">"data/jawiki-country.jsonl"</span>}<span class="t4">"</span>;
+    <span class="t1">let</span> target := <span class="t4">"</span>${<span class="t4">"data/jawiki-country-plain.jsonl"</span>}<span class="t4">"</span>;
+    <span class="t1">let</span> answer := <span class="t1">with</span> (attempt json.problem) (convert (<span class="t2">ref</span> source) (<span class="t2">ref</span> target));
+    <span class="t1">match</span> answer <span class="t1">with</span>
+      | ok n -&gt; success
+      | err _ -&gt; failure <span class="t3">1</span>
+  )
+</code></pre>
+<!-- /code -->
+<details class="lib"><summary>lib/util/gzip.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.util.gzip: .gz ファイルの中身を取り出す。DEFLATE ストリームを包む RFC 1952 の</span>
+<span class="t5">// 枠を読み、中身の展開は env.std.compress.deflate が行う。CRC は検査せず、</span>
+<span class="t5">// 末尾に記録された長さは検査する。複数メンバーからなるファイルは最後まで読む。</span>
+<span class="t1">let</span> env.core.(
+  array.(slice, <span class="t2">vec</span>),
+  bool.(<span class="t3">false</span>, <span class="t3">true</span>),
+  effect.(diverge, fail, state),
+  failure.(oom),
+  mem.(alloc, mut),
+  num.(<span class="t2">u32</span>, <span class="t2">u8</span>),
+  option.(none, <span class="t2">option</span>, some),
+  text.(<span class="t2">bytes</span>),
+)
+<span class="t1">let</span> env.std.(compress.deflate, compress.deflate.(cut, damaged, flaw), <span class="t2">vec</span>)
+
+<span class="t5">// gzip のバイト列が表す内容を out に追加する。`limit` は展開後サイズの上限。</span>
+<span class="t5">// deflate と同じく、damaged または cut で失敗する。</span>
+<span class="t1">let</span> {pub} unpack :
+  <span class="t2">u32</span> -&gt; <span class="t2">bytes</span> -&gt; mut {r} (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; () / alloc, fail oom, fail flaw, state r, diverge :=
+  | limit data out -&gt; member limit data <span class="t3">0</span> out
+
+<span class="t1">let</span> member :
+  <span class="t2">u32</span> -&gt; <span class="t2">bytes</span> -&gt; <span class="t2">u32</span> -&gt; mut {r} (<span class="t2">vec</span> <span class="t2">u8</span>) -&gt; () / alloc, fail oom, fail flaw, state r, diverge :=
+  | limit data at out <span class="t1">when</span> at &lt; slice.len data &amp;&amp; <span class="t3">18</span> &lt;= slice.len data - at -&gt; (
+    if_gzip data at;
+    <span class="t1">let</span> start := body data at;
+    <span class="t1">let</span> stop  := deflate.stream limit out start data;
+    <span class="t1">match</span> stop &lt; slice.len data &amp;&amp; <span class="t3">8</span> &lt;= slice.len data - stop <span class="t1">with</span>
+      | <span class="t3">true</span>  -&gt; member limit data (stop + <span class="t3">8</span>) out
+      | <span class="t3">false</span> -&gt; ()
+  )
+  | _ data at _ -&gt; (
+    <span class="t1">match</span> at &lt; slice.len data <span class="t1">with</span>
+      | <span class="t3">true</span>  -&gt; fail cut
+      | <span class="t3">false</span> -&gt; ()
+  )
+
+<span class="t1">let</span> if_gzip : <span class="t2">bytes</span> -&gt; <span class="t2">u32</span> -&gt; () / fail flaw :=
+  | data at <span class="t1">when</span> at &lt; slice.len data &amp;&amp; <span class="t3">2</span> &lt;= slice.len data - at -&gt; (
+    <span class="t1">match</span> (data[at], data[at + <span class="t3">1</span>]) <span class="t1">with</span>
+      | (<span class="t3">31</span>, <span class="t3">139</span>) -&gt; ()
+      | _ -&gt; fail (damaged at)
+  )
+  | _ at -&gt; fail (damaged at)
+
+<span class="t5">// 位置 `at` から始まるメンバーの deflate ストリームの先頭バイトの位置。</span>
+<span class="t1">let</span> body : <span class="t2">bytes</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> / fail flaw, diverge :=
+  | data at <span class="t1">when</span> at &lt; slice.len data &amp;&amp; <span class="t3">10</span> &lt;= slice.len data - at -&gt; (
+    <span class="t1">let</span> flags := data[at + <span class="t3">3</span>];
+    <span class="t1">let</span> p := at + <span class="t3">10</span>;
+    <span class="t1">let</span> q := <span class="t1">match</span> flags &amp; <span class="t3">4</span> <span class="t1">with</span>
+      | <span class="t3">0</span> -&gt; p
+      | _ -&gt; extra data p;
+    <span class="t1">let</span> s := <span class="t1">match</span> flags &amp; <span class="t3">8</span> <span class="t1">with</span>
+      | <span class="t3">0</span> -&gt; q
+      | _ -&gt; past_zero data q;
+    <span class="t1">let</span> t := <span class="t1">match</span> flags &amp; <span class="t3">16</span> <span class="t1">with</span>
+      | <span class="t3">0</span> -&gt; s
+      | _ -&gt; past_zero data s;
+    <span class="t1">match</span> flags &amp; <span class="t3">2</span> <span class="t1">with</span>
+      | <span class="t3">0</span> -&gt; t
+      | _ -&gt; t + <span class="t3">2</span>
+  )
+  | _ at -&gt; fail (damaged at)
+
+<span class="t1">let</span> extra : <span class="t2">bytes</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> / fail flaw :=
+  | data p <span class="t1">when</span> p &lt; slice.len data &amp;&amp; <span class="t3">2</span> &lt;= slice.len data - p -&gt;
+    p + <span class="t3">2</span> + (<span class="t2">u32</span> data[p] | (<span class="t2">u32</span> data[p + <span class="t3">1</span>] &lt;&lt; <span class="t3">8</span>))
+  | _ p -&gt; fail (damaged p)
+
+<span class="t1">let</span> past_zero : <span class="t2">bytes</span> -&gt; <span class="t2">u32</span> -&gt; <span class="t2">u32</span> / diverge :=
+  | data p <span class="t1">when</span> p &lt; slice.len data -&gt; (
+    <span class="t1">match</span> data[p] <span class="t1">with</span>
+      | <span class="t3">0</span> -&gt; p + <span class="t3">1</span>
+      | _ -&gt; past_zero data (p + <span class="t3">1</span>)
+  )
+  | _ p -&gt; p</code></pre></details>
+<details class="lib"><summary>lib/util/keys.lyr</summary><pre class="lyren"><code class="language-lyren"><span class="t5">// env.deps.nlp.util.keys: 文字列キーのハッシュ関数と等値判定。env.std.hash_map と</span>
+<span class="t5">// env.std.hash_set で使う。</span>
+<span class="t1">let</span> env.core.(
+  bool.(<span class="t2">bool</span>, decide_bool),
+  mem.(<span class="t2">ref</span>),
+  num.(<span class="t2">u64</span>),
+  text.(<span class="t2">string</span>),
+)
+<span class="t1">let</span> env.std.hash
+
+<span class="t1">let</span> {pub} hash_of : <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">u64</span> :=
+  | s -&gt; hash.text (string.view s) hash.start
+
+<span class="t1">let</span> {pub} same : <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">ref</span> <span class="t2">string</span> -&gt; <span class="t2">bool</span> :=
+  | x y -&gt; decide_bool (string.view x = string.view y)</code></pre></details>
+<h2 id="実行結果">実行結果</h2>
+<!-- output -->
+<pre class="ox-highlight css-variables" style="background-color:var(--octc-syntax-background, #0d1117);color:var(--octc-syntax-foreground, #e6edf3)" tabindex="0" data-language="text"><code class="language-text" data-language="text"><span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">$ lyr run src/ch03/p28.lyr</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">略名 = イギリス</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">日本語国名 = グレートブリテン及び北アイルランド連合王国</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">公式国名 = United Kingdom of Great Britain and Northern Ireland</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">国旗画像 = Flag of the United Kingdom.svg</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">国章画像 = イギリスの国章</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">国章リンク = （国章）</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">標語 = Dieu et mon droit （フランス語:神と我が権利）</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">国歌 = God Save the Queen 神よ女王を護り賜え</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">地図画像 = Europe-UK.svg</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">位置画像 = United Kingdom (+overseas territories) in the World (+Antarctica claims).svg</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">公用語 = 英語</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">首都 = ロンドン（事実上）</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">最大都市 = ロンドン</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">元首等肩書 = 女王</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">元首等氏名 = エリザベス2世</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">首相等肩書 = 首相</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">首相等氏名 = ボリス・ジョンソン</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">他元首等肩書1 = 貴族院議長</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">他元首等氏名1 = ノーマン・ファウラー</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">他元首等肩書2 = 庶民院議長</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">他元首等氏名2 = リンゼイ・ホイル</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">他元首等肩書3 = 最高裁判所長官</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">他元首等氏名3 = ブレンダ・ヘイル</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">面積順位 = 76</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">面積大きさ = 1 E11</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">面積値 = 244,820</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">水面積率 = 1.3%</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">人口統計年 = 2018</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">人口順位 = 22</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">人口大きさ = 1 E7</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">人口値 = 6643万5600</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">人口密度値 = 271</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">GDP統計年元 = 2012</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">GDP値元 = 1兆5478億</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">GDP統計年MER = 2012</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">GDP順位MER = 6</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">GDP値MER = 2兆4337億</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">GDP統計年 = 2012</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">GDP順位 = 6</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">GDP値 = 2兆3162億</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">GDP/人 = 36,727</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">建国形態 = 建国</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">確立形態1 = イングランド王国／スコットランド王国 （両国とも1707年合同法まで）</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">確立年月日1 = 927年／843年</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">確立形態2 = グレートブリテン王国成立 （1707年合同法）</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">確立年月日2 = 1707年5月1日</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">確立形態3 = グレートブリテン及びアイルランド連合王国成立 （1800年合同法）</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">確立年月日3 = 1801年1月1日</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">確立形態4 = 現在の国号「グレートブリテン及び北アイルランド連合王国」に変更</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">確立年月日4 = 1927年4月12日</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">通貨 = UKポンド (£)</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">通貨コード = GBP</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">時間帯 = ±0</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">夏時間 = +1</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">ISO 3166-1 = GB / GBR</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">ccTLD = .uk / .gb</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">国際電話番号 = 44</span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">注記 = </span></span>
+<span class="line"><span style="color:var(--octc-syntax-foreground, #e6edf3)">(58 項目)</span></span>
+<span class="line"></span></code></pre>
+<!-- /output -->
+
+      </article>
+
+      <nav class="pager" aria-label="Pagination">
+
+        <a class="pager-link pager-link--prev" rel="prev" href="/lyren-nlp100/ch03/27/index.html">
+          <span class="pager-label">Previous</span>
+          <span class="pager-title">27. 内部リンクの除去</span>
+        </a>
+
+
+        <a class="pager-link pager-link--next" rel="next" href="/lyren-nlp100/ch03/29/index.html">
+          <span class="pager-label">Next</span>
+          <span class="pager-title">29. 国旗画像のURLを取得する</span>
+        </a>
+
+      </nav>
+
+
+
+
+
+
+<footer class="site-footer">
+  
+  <p class="footer-message">問題文は <a href="https://nlp100.github.io/2025/ja/">言語処理100本ノック 2025</a> (岡崎直観) より引用。<a href="https://creativecommons.org/licenses/by/4.0/deed.ja">CC BY 4.0</a>。</p>
+   
+  <p class="footer-copyright">解答: Lyren による実装</p>
+  
+</footer>
+
+
+    </main>
+
+    <aside class="toc" aria-label="On this page">
+      <div class="toc-title">On this page</div>
+      <ul class="toc-list">
+        <li class="toc-item"><a href="#28-mediawikiマークアップの除去" class="toc-link toc-link--depth-1">28. MediaWikiマークアップの除去</a></li>
+        <li class="toc-item"><a href="#問題" class="toc-link toc-link--depth-2">問題</a></li>
+        <li class="toc-item"><a href="#方針" class="toc-link toc-link--depth-2">方針</a></li>
+        <li class="toc-item"><a href="#コード" class="toc-link toc-link--depth-2">コード</a></li>
+        <li class="toc-item"><a href="#実行結果" class="toc-link toc-link--depth-2">実行結果</a></li>
+
+      </ul>
+    </aside>
+
+  </div>
+  <footer class="mobile-footer">
+    <button class="mobile-footer-btn" aria-label="Menu" aria-controls="ox-sidebar" aria-expanded="false" data-mobile-menu>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M3 12h18M3 6h18M3 18h18"/>
+      </svg>
+      <span class="mobile-footer-label">Menu</span>
+    </button>
+    <button class="mobile-footer-btn" aria-label="Search" data-mobile-search>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+      </svg>
+      <span class="mobile-footer-label">Search</span>
+    </button>
+    <button class="mobile-footer-btn" aria-label="Theme" data-mobile-theme>
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+      </svg>
+      <span class="mobile-footer-label">Theme</span>
+    </button>
+
+  </footer>
+  <script defer src="/lyren-nlp100/assets/ox-content-core-1f2aad8635.js"></script>
+</body>
+</html>
