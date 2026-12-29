@@ -1,0 +1,24 @@
+let env.core.(
+  failure.(oom),
+  mem.(alloc, ref),
+  result.(err, ok),
+  text.(str, string),
+  effect.(diverge),
+)
+let env.deps.nlp.util.filelines
+let env.std.(fs, host.(failure, success), io.(println), text)
+
+// wc -l は改行文字の数を数える。
+let main :=
+  | () -> (
+    let path := filelines.argument_or 0 "data/popular-names.txt";
+    match fs.read_to_string (ref path) with
+      | ok content -> (
+        println "${text.count "\n" (string.view content)}";
+        success
+      )
+      | err _ -> (
+        println "cannot read ${path}";
+        failure 1
+      )
+  )

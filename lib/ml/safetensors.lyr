@@ -1,0 +1,538 @@
+// env.deps.nlp.ml.safetensors: safetensors 形式の重みを逐次読み込みで f32 に取り出す。
+//
+// 形式は「8 バイトのヘッダ長 n、n バイトの JSON、生のリトルエンディアンのデータ」。
+// ファイル全体は持たず 64 KiB ずつ読むので、大きなモデルでも使える。F32、F16、BF16 に対応する。
+//
+//   let st := mut (safetensors.new ());
+//   let w := mut (vec.empty_in r ());                        // 読み込み先 (f32)
+//   match safetensors.header (ref path) st with ...          // ヘッダだけ読む
+//   safetensors.want "name" st w      // w の末尾に場所を確保して添字を返す (option u32)
+//   safetensors.want_t "name" st w    // 同じだが [r x c] を [c x r] に転置して置く
+//   safetensors.place "name" at 0 st  // 既にある場所 (w[at..]) に置く。第3引数 1 で転置
+//   safetensors.fill (ref path) st w  // 予約したテンソルを 1 回の走査でまとめて読む
+//   safetensors.clear st             // 予約を取り消して、別の vec 向けに予約し直す
+//
+// `want` した順に w に並ぶ(ファイル内の順とは無関係)。2 次元のテンソルは行優先のまま、
+// 1 次元は 1 x n、3 次元以上は 先頭の次元 x 残りの積 として扱う。
+let env.core.(
+  arith.(bits, div, mod),
+  array.(slice, vec),
+  bool.(bool, false, true),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32, u64, u8),
+  option.(none, option, some),
+  result.(err, ok, result),
+  text.(str, string),
+)
+let env.std.(fs, host.(io_error), text, vec)
+
+let r := arena 4000000000
+
+let {pub} archive := (
+  names  : vec string,
+  kinds  : vec u32,    // 1 F32、2 F16、3 BF16、0 その他(読めない)
+  rows   : vec u32,
+  cols   : vec u32,
+  begins : vec u64,    // データ部の先頭から数えたバイト位置
+  dest   : vec u32,    // 書き込み先の添字。予約がなければ 4294967295
+  flip   : vec u32,    // 1 なら転置して置く
+  data_at : u64,       // ファイル先頭から数えたデータ部の位置
+)
+
+let {pub} new : () -> archive / alloc, fail oom :=
+  | () -> archive (names := vec.empty_in r (), kinds := vec.empty_in r (), rows := vec.empty_in r (),
+      cols := vec.empty_in r (), begins := vec.empty_in r (), dest := vec.empty_in r (),
+      flip := vec.empty_in r (), data_at := 0)
+
+// ---- ヘッダ ----
+
+// ヘッダを読んでテンソルの一覧を作り、その個数を返す。
+let {pub} header : ref string -> mut archive -> result u32 io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | path st -> (
+    let raw := mut (vec.empty_in r ());
+    match fs.open path (head_body raw) with
+      | err e -> err e
+      | ok () -> (
+        parse_header raw st;
+        ok (vec.len st.names)
+      )
+  )
+
+let head_body : mut (vec u8) -> ref fs.handle -> result () io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | raw file -> fill_header raw file
+
+// 8 + n バイトがそろうまで読み足す。
+let fill_header : mut (vec u8) -> ref fs.handle -> result () io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | raw file -> match fs.read_from file 65536 raw with
+    | err e -> err e
+    | ok 0 -> ok ()
+    | ok _ -> match header_complete raw with
+      | true -> ok ()
+      | false -> fill_header raw file
+
+let header_length : ref (vec u8) -> u32 / fail bounds :=
+  | raw when 8 <= vec.len raw -> u32_at 0 raw
+  | _ -> 0
+
+let header_complete : ref (vec u8) -> bool / fail bounds :=
+  | raw when 8 <= vec.len raw -> (
+    let n := header_length raw;
+    decide_ready n (vec.len raw)
+  )
+  | _ -> false
+
+let decide_ready : u32 -> u32 -> bool :=
+  | n len when 8 <= len && n <= len - 8 -> true
+  | _ _ -> false
+
+let u32_at : u32 -> ref (vec u8) -> u32 / fail bounds :=
+  | i raw -> (u32 raw[i] | (u32 raw[i + 1] << 8) | (u32 raw[i + 2] << 16) | (u32 raw[i + 3] << 24))
+
+let parse_header : ref (vec u8) -> mut archive -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | raw st -> (
+    let n := header_length raw;
+    st.data_at := 8 + u64 n;
+    // 先頭の '{' の次から各テンソルを読む。
+    let first := seek 123 8 raw;
+    tensors (first + 1) raw st
+  )
+
+// i 以降で最初のバイト c の位置(なければ長さ)。
+let seek : u8 -> u32 -> ref (vec u8) -> u32 / diverge :=
+  | c i raw when i < vec.len raw -> (
+    match raw[i] with
+      | x when x = c -> i
+      | _ -> seek c (i + 1) raw
+  )
+  | _ i _ -> i
+
+// 空白、':'、',' を飛ばす。
+let gap : u32 -> ref (vec u8) -> u32 / diverge :=
+  | i raw when i < vec.len raw -> (
+    match raw[i] with
+      | 32 -> gap (i + 1) raw
+      | 10 -> gap (i + 1) raw
+      | 13 -> gap (i + 1) raw
+      | 9 -> gap (i + 1) raw
+      | 58 -> gap (i + 1) raw
+      | 44 -> gap (i + 1) raw
+      | _ -> i
+  )
+  | i _ -> i
+
+let byte_at : u32 -> ref (vec u8) -> u8 :=
+  | i raw when i < vec.len raw -> raw[i]
+  | _ _ -> 0
+
+// i が '"' を指すとき、対応する閉じ '"' の位置。
+let closing : u32 -> ref (vec u8) -> u32 / diverge :=
+  | i raw when i < vec.len raw -> (
+    match raw[i] with
+      | 34 -> i
+      | 92 -> closing (i + 2) raw
+      | _ -> closing (i + 1) raw
+  )
+  | i _ -> i
+
+// 文字列のバイト範囲を比べる。
+let span_is : str -> u32 -> u32 -> ref (vec u8) -> bool / fail bounds, diverge :=
+  | want from to raw when from <= to && to <= vec.len raw -> (
+    match str.from_utf8 (vec.view raw)[from..to] with
+      | ok s -> text.equal want s
+      | err _ -> false
+  )
+  | _ _ _ _ -> false
+
+// 入れ子の {...} を飛ばし、閉じ括弧の次の位置を返す。i は '{' を指す。
+let skip_object : u32 -> u32 -> ref (vec u8) -> u32 / diverge :=
+  | i depth raw when i < vec.len raw -> (
+    match raw[i] with
+      | 123 -> skip_object (i + 1) (depth + 1) raw
+      | 125 -> close_object i depth raw
+      | 34 -> skip_object (closing (i + 1) raw + 1) depth raw
+      | _ -> skip_object (i + 1) depth raw
+  )
+  | i _ _ -> i
+
+let close_object : u32 -> u32 -> ref (vec u8) -> u32 / diverge :=
+  | i depth raw when 1 < depth -> skip_object (i + 1) (depth - 1) raw
+  | i _ _ -> i + 1
+
+let tensors : u32 -> ref (vec u8) -> mut archive -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i raw st -> (
+    let j := gap i raw;
+    match byte_at j raw with
+      | 34 -> (
+        let e := closing (j + 1) raw;
+        let k := gap (e + 1) raw;
+        let next := one_tensor (j + 1) e k raw st;
+        tensors next raw st
+      )
+      | _ -> ()
+  )
+
+// 名前 [from, to) と値の '{' の位置 k から 1 件を取り込み、次の位置を返す。
+let one_tensor : u32 -> u32 -> u32 -> ref (vec u8) -> mut archive -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | from to k raw st -> match span_is "__metadata__" from to raw with
+    | true -> skip_object k 0 raw
+    | false -> (
+      push_name from to raw st;
+      let _ := vec.push 0 st.kinds;
+      let _ := vec.push 1 st.rows;
+      let _ := vec.push 1 st.cols;
+      let _ := vec.push 0 st.begins;
+      let _ := vec.push 4294967295 st.dest;
+      let _ := vec.push 0 st.flip;
+      fields (k + 1) raw st
+    )
+
+let push_name : u32 -> u32 -> ref (vec u8) -> mut archive -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | from to raw st when from <= to && to <= vec.len raw -> (
+    match str.from_utf8 (vec.view raw)[from..to] with
+      | ok s -> (let _ := vec.push "${s}" st.names; ())
+      | err _ -> (let _ := vec.push "?" st.names; ())
+  )
+  | _ _ _ st -> (let _ := vec.push "?" st.names; ())
+
+// テンソル 1 件の中身を読み、'}' の次の位置を返す。
+let fields : u32 -> ref (vec u8) -> mut archive -> u32 / fail bounds, state, diverge :=
+  | i raw st -> (
+    let j := gap i raw;
+    match byte_at j raw with
+      | 34 -> (
+        let e := closing (j + 1) raw;
+        let v := gap (e + 1) raw;
+        let next := field (j + 1) e v raw st;
+        fields next raw st
+      )
+      | _ -> j + 1
+  )
+
+let field : u32 -> u32 -> u32 -> ref (vec u8) -> mut archive -> u32 / fail bounds, state, diverge :=
+  | from to v raw st when 0 < vec.len st.kinds -> (
+    let last := vec.len st.kinds - 1;
+    match span_is "dtype" from to raw with
+      | true -> (
+        let e := closing (v + 1) raw;
+        set_u32 last (kind_of (v + 1) e raw) st.kinds;
+        e + 1
+      )
+      | false -> match span_is "shape" from to raw with
+        | true -> shape (v + 1) 0 1 1 last raw st
+        | false -> offsets (v + 1) last raw st
+  )
+  | _ _ v _ _ -> v + 1
+
+let kind_of : u32 -> u32 -> ref (vec u8) -> u32 / fail bounds, diverge :=
+  | from to raw -> match span_is "F32" from to raw with
+    | true -> 1
+    | false -> match span_is "F16" from to raw with
+      | true -> 2
+      | false -> match span_is "BF16" from to raw with
+        | true -> 3
+        | false -> 0
+
+let set_u32 : u32 -> u32 -> mut (vec u32) -> () / state :=
+  | i v xs when i < vec.len xs -> (xs[i] := v; ())
+  | _ _ _ -> ()
+
+let digit : u8 -> bool :=
+  | c when 48 <= c && c <= 57 -> true
+  | _ -> false
+
+// 数字列の値と次の位置。
+let natural : u32 -> u64 -> ref (vec u8) -> (u64, u32) / diverge :=
+  | i acc raw when i < vec.len raw -> (
+    match raw[i] with
+      | c when 48 <= c && c <= 57 -> natural (i + 1) (acc * 10 + u64 (c - 48)) raw
+      | _ -> (acc, i)
+  )
+  | i acc _ -> (acc, i)
+
+let narrow : u64 -> u32 :=
+  | v when v <= 4294967294 -> u32 v
+  | _ -> 0
+
+// shape の配列。count は次元数、first は最初の次元、rest は残りの積。
+let shape : u32 -> u32 -> u32 -> u32 -> u32 -> ref (vec u8) -> mut archive -> u32 / fail bounds, state, diverge :=
+  | i count first rest last raw st -> (
+    let j := gap i raw;
+    match digit (byte_at j raw) with
+      | true -> (
+        match natural j 0 raw with
+          | (v, next) -> (
+            let d := narrow v;
+            match count with
+              | 0 -> shape next 1 d rest last raw st
+              | _ -> shape next (count + 1) first (rest * d) last raw st
+          )
+      )
+      | false -> (
+        store_shape count first rest last st;
+        j + 1
+      )
+  )
+
+let store_shape : u32 -> u32 -> u32 -> u32 -> mut archive -> () / state :=
+  | 1 first _ last st -> (
+    set_u32 last 1 st.rows;
+    set_u32 last first st.cols
+  )
+  | 0 _ _ _ _ -> ()
+  | _ first rest last st -> (
+    set_u32 last first st.rows;
+    set_u32 last rest st.cols
+  )
+
+// data_offsets の配列。開始位置だけを使う。
+let offsets : u32 -> u32 -> ref (vec u8) -> mut archive -> u32 / fail bounds, state, diverge :=
+  | i last raw st -> (
+    match natural (gap i raw) 0 raw with
+      | (from, next) -> (
+        match natural (gap next raw) 0 raw with
+          | (_, after) -> (
+            set_u64 last from st.begins;
+            seek 93 after raw + 1
+          )
+      )
+  )
+
+let set_u64 : u32 -> u64 -> mut (vec u64) -> () / state :=
+  | i v xs when i < vec.len xs -> (xs[i] := v; ())
+  | _ _ _ -> ()
+
+// ---- 予約 ----
+
+let {pub} find : str -> ref archive -> option u32 / diverge :=
+  | name st -> find_from 0 name st
+
+let find_from : u32 -> str -> ref archive -> option u32 / diverge :=
+  | i name st when i < vec.len st.names -> (
+    match text.equal name (string.view st.names[i]) with
+      | true -> some i
+      | false -> find_from (i + 1) name st
+  )
+  | _ _ _ -> none
+
+// テンソル i の行数、列数、要素数。
+let {pub} rows_of : u32 -> ref archive -> u32 :=
+  | i st when i < vec.len st.rows -> st.rows[i]
+  | _ _ -> 0
+
+let {pub} cols_of : u32 -> ref archive -> u32 :=
+  | i st when i < vec.len st.cols -> st.cols[i]
+  | _ _ -> 0
+
+let {pub} count_of : u32 -> ref archive -> u32 :=
+  | i st -> rows_of i st * cols_of i st
+
+// 名前のテンソルを既存の場所 at へ置くよう予約する。flip が 1 なら転置。無ければ false。
+let {pub} place : str -> u32 -> u32 -> mut archive -> bool / state, diverge :=
+  | name at flip st -> match find name st with
+    | some i -> (
+      set_u32 i at st.dest;
+      set_u32 i flip st.flip;
+      true
+    )
+    | none -> false
+
+let zeros : u32 -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | n out when 0 < n -> (
+    let _ := vec.push (f32 0.0) out;
+    zeros (n - 1) out
+  )
+  | _ _ -> ()
+
+let reserve : str -> u32 -> mut archive -> mut (vec f32) -> option u32 / alloc, fail oom, state, diverge :=
+  | name flip st out -> match find name st with
+    | some i -> (
+      let at := vec.len out;
+      zeros (count_of i st) out;
+      set_u32 i at st.dest;
+      set_u32 i flip st.flip;
+      some at
+    )
+    | none -> none
+
+let {pub} want : str -> mut archive -> mut (vec f32) -> option u32 / alloc, fail oom, state, diverge :=
+  | name st out -> reserve name 0 st out
+
+let {pub} want_t : str -> mut archive -> mut (vec f32) -> option u32 / alloc, fail oom, state, diverge :=
+  | name st out -> reserve name 1 st out
+
+// 予約をすべて取り消す。大きなモデルを何本かの vec に分けて読むときに、
+// 「予約 -> fill -> clear」を繰り返す(1 本の vec は 1600 万要素くらいまでが扱いやすい)。
+let {pub} clear : mut archive -> () / state, diverge :=
+  | st -> clear_from 0 st
+
+let clear_from : u32 -> mut archive -> () / state, diverge :=
+  | i st when i < vec.len st.dest -> (
+    set_u32 i 4294967295 st.dest;
+    clear_from (i + 1) st
+  )
+  | _ _ -> ()
+
+// ---- 本体の読み込み ----
+
+// 予約されたテンソルをファイル内の位置の順に並べた添字列。
+let ordered : u32 -> u64 -> ref archive -> mut (vec u32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | left floor st out when 0 < left -> (
+    let best := pick 0 floor 4294967295 st;
+    match best < vec.len st.begins with
+      | true -> (
+        let _ := vec.push best out;
+        ordered (left - 1) (st.begins[best] + 1) st out
+      )
+      | false -> ()
+  )
+  | _ _ _ _ -> ()
+
+let pick : u32 -> u64 -> u32 -> ref archive -> u32 / fail bounds, diverge :=
+  | i floor best st when i < vec.len st.begins -> (
+    pick (i + 1) floor (better i floor best st) st
+  )
+  | _ _ best _ -> best
+
+let better : u32 -> u64 -> u32 -> ref archive -> u32 / fail bounds :=
+  | i floor best st -> match st.dest[i] with
+    | 4294967295 -> best
+    | _ -> (
+      let b := st.begins[i];
+      match floor <= b with
+        | true -> sooner i b best st
+        | false -> best
+    )
+
+let sooner : u32 -> u64 -> u32 -> ref archive -> u32 / fail bounds :=
+  | i b best st when best < vec.len st.begins -> smaller i b best st.begins[best]
+  | i _ _ _ -> i
+
+let smaller : u32 -> u64 -> u32 -> u64 -> u32 :=
+  | i b _ other when b < other -> i
+  | _ _ best _ -> best
+
+let size_of : u32 -> u32 :=
+  | 1 -> 4
+  | _ -> 2
+
+// 予約したテンソルをすべて out に書き込み、書き込んだ要素の総数を返す。
+let {pub} fill : ref string -> ref archive -> mut (vec f32) -> result u32 io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | path st out -> (
+    let order := mut (vec.empty_in r ());
+    ordered (vec.len st.begins) 0 st order;
+    let raw := mut (vec.empty_in r ());
+    match fs.open path (fill_body st order raw out) with
+      | ok n -> ok n
+      | err e -> err e
+  )
+
+let fill_body : ref archive -> ref (vec u32) -> mut (vec u8) -> mut (vec f32) -> ref fs.handle -> result u32 io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | st order raw out file -> chunk 0 0 0 0 st order raw out file
+
+// pos は raw[0] のファイル内位置、k は order の何番目か、done は現テンソルの書き込み済み要素数。
+let chunk : u64 -> u32 -> u32 -> u32 -> ref archive -> ref (vec u32) -> mut (vec u8) -> mut (vec f32) -> ref fs.handle -> result u32 io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | pos k done total st order raw out file when k < vec.len order -> (
+    match fs.read_from file 65536 raw with
+      | err e -> err e
+      | ok 0 -> ok total
+      | ok _ -> (
+        match consume pos k done total st order raw out with
+          | (used, k2, done2, total2) -> (
+            vec.rotate used raw;
+            vec.truncate (vec.len raw - used) raw;
+            chunk (pos + u64 used) k2 done2 total2 st order raw out file
+          )
+      )
+  )
+  | _ _ _ total _ _ _ _ _ -> ok total
+
+// raw にある分だけ書き込む。消費したバイト数、次の k、done、total を返す。
+let consume : u64 -> u32 -> u32 -> u32 -> ref archive -> ref (vec u32) -> ref (vec u8) -> mut (vec f32) -> (u32, u32, u32, u32) / fail bounds, state, diverge :=
+  | pos k done total st order raw out when k < vec.len order -> (
+    let i := order[k];
+    let size := size_of (st.kinds[i]);
+    let start := st.data_at + st.begins[i] + u64 done * u64 size;
+    let len := vec.len raw;
+    match start < pos + u64 len with
+      | false -> (len, k, done, total)
+      | true -> (
+        let off := offset_in start pos;
+        let count := count_of i st;
+        let fit := fitting off len size;
+        let m := least fit (count - done);
+        decode m off done i st raw out;
+        let done2 := done + m;
+        match done2 < count with
+          | true -> (off + m * size, k, done2, total + m)
+          | false -> consume pos (k + 1) 0 (total + m) st order raw out
+      )
+  )
+  | _ k done total _ _ raw _ -> (vec.len raw, k, done, total)
+
+let offset_in : u64 -> u64 -> u32 :=
+  | start pos when pos <= start -> narrow (start - pos)
+  | _ _ -> 0
+
+let fitting : u32 -> u32 -> u32 -> u32 :=
+  | off len size when off <= len && 0 < size -> div (len - off) size
+  | _ _ _ -> 0
+
+let least : u32 -> u32 -> u32 :=
+  | a b when a < b -> a
+  | _ b -> b
+
+// off から m 個を復号し、k0 番目の要素以降として置く。
+let decode : u32 -> u32 -> u32 -> u32 -> ref archive -> ref (vec u8) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | m off k0 i st raw out -> (
+    let kind := st.kinds[i];
+    let at := st.dest[i];
+    let turned := st.flip[i];
+    let nr := st.rows[i];
+    let nc := st.cols[i];
+    match turned with
+      | 0 -> straight m off (at + k0) kind raw out
+      | _ -> flipped m off k0 at nr nc kind raw out
+  )
+
+let straight : u32 -> u32 -> u32 -> u32 -> ref (vec u8) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | m off to kind raw out when 0 < m -> (
+    out[to] := number kind off raw;
+    straight (m - 1) (off + size_of kind) (to + 1) kind raw out
+  )
+  | _ _ _ _ _ _ -> ()
+
+let flipped : u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> ref (vec u8) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | m off k at nr nc kind raw out when 0 < m && 0 < nc -> (
+    let row := div k nc;
+    let col := mod k nc;
+    out[at + col * nr + row] := number kind off raw;
+    flipped (m - 1) (off + size_of kind) (k + 1) at nr nc kind raw out
+  )
+  | _ _ _ _ _ _ _ _ _ -> ()
+
+let number : u32 -> u32 -> ref (vec u8) -> f32 / fail bounds :=
+  | 1 off raw -> bits.f32 (u32_at off raw)
+  | 2 off raw -> half (u16_at off raw)
+  | 3 off raw -> bits.f32 (u16_at off raw << 16)
+  | _ _ _ -> f32 0.0
+
+let u16_at : u32 -> ref (vec u8) -> u32 / fail bounds :=
+  | i raw -> (u32 raw[i] | (u32 raw[i + 1] << 8))
+
+// IEEE 半精度を単精度にする。
+let half : u32 -> f32 :=
+  | h -> (
+    let sign := (h >> 15) << 31;
+    let e := (h >> 10) & 31;
+    let man := h & 1023;
+    match e with
+      | 0 -> with_sign sign (bits.f32 (man + 1258291200) - f32 8388608.0)
+      | 31 -> bits.f32 (sign | 2139095040 | (man << 13))
+      | _ -> bits.f32 (sign | ((e + 112) << 23) | (man << 13))
+  )
+
+// 非正規化数は man * 2^-24。
+let with_sign : u32 -> f32 -> f32 :=
+  | sign v -> bits.f32 (sign | bits.u32 (v * f32 0.000000059604644775390625))

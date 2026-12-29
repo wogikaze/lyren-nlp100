@@ -1,0 +1,2 @@
+$ lyr run src/ch01/p02.lyr
+desserts

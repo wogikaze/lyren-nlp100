@@ -1,0 +1,60 @@
+// 91. デコーディングの方法と温度を変えて、続きのテキストを生成する。
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32, u64),
+  text.(str),
+)
+let env.deps.nlp.llm.bpe
+let env.deps.nlp.llm.llm
+let env.deps.nlp.llm.llmgen
+let env.std.(host.(success), io.(println), text.builder, vec)
+
+let r := arena 4000000000
+
+let length := 30
+
+// プロンプトを読み直して、指定の方法で length トークンを生成する。
+let sample : str -> llmgen.how -> ref (vec u32) -> mut llm.model -> ref bpe.tok -> () / alloc, fail oom, fail bounds, state, log, diverge :=
+  | label h prompt m t -> (
+    llm.rewind 0 m;
+    llmgen.feed (vec.view prompt) m;
+    let ids := mut (vec.empty_in r ());
+    let probs := mut (vec.empty_in r ());
+    llmgen.generate (ref h) ids probs m;
+    let out := mut (builder.empty_in r);
+    bpe.decode (vec.view prompt) out t;
+    bpe.decode (vec.view ids) out t;
+    println "[${label}]";
+    println "${builder.view out}";
+    println ""
+  )
+
+let setting : f32 -> u32 -> u32 -> u64 -> llmgen.how :=
+  | temp k p seed -> llmgen.how (max := 30, temp := temp, top_k := k, top_p := p, seed := seed,
+      eos := 50256, eos2 := 50256)
+
+let run : mut llm.model -> mut bpe.tok -> () / alloc, fail oom, fail bounds, state, log, diverge :=
+  | m t -> (
+    let prompt := mut (vec.empty_in r ());
+    bpe.encode "The movie was full of" prompt t;
+    sample "greedy" (setting (f32 0.0) 0 100 1) prompt m t;
+    sample "temperature 0.3, seed 1" (setting (f32 0.3) 0 100 1) prompt m t;
+    sample "temperature 1.0, seed 1" (setting (f32 1.0) 0 100 1) prompt m t;
+    sample "temperature 1.0, seed 2" (setting (f32 1.0) 0 100 2) prompt m t;
+    sample "temperature 2.0, seed 1" (setting (f32 2.0) 0 100 1) prompt m t;
+    sample "top-k 50 (temperature 1.0), seed 1" (setting (f32 1.0) 50 100 1) prompt m t;
+    sample "top-p 0.9 (temperature 1.0), seed 1" (setting (f32 1.0) 0 90 1) prompt m t
+  )
+
+let main :=
+  | () -> (
+    let t := mut (bpe.new ());
+    bpe.load "gpt2" t;
+    let m := mut (llm.new ());
+    llm.load "gpt2" 128 m;
+    run m t;
+    success
+  )

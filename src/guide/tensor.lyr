@@ -1,0 +1,45 @@
+// GUIDE.md: vec を所有するレコード、vec の vec、lib/ml/tensor.lyr。
+let env.core.(
+  arith.(bits),
+  array.(vec),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+)
+let env.deps.nlp.ml.tensor
+let env.deps.nlp.ml.tensor.(matrix)
+let env.std.(host.(success), io.(println), vec)
+
+let r := arena 4000000000
+
+let filled : u32 -> u32 -> f32 -> matrix / alloc, fail oom, state, diverge :=
+  | rows cols x -> (
+    let data := mut (vec.empty_in r ());
+    put (rows * cols) x data;
+    matrix (rows := rows, cols := cols, data := data)
+  )
+
+let put : u32 -> f32 -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | 0 _ _ -> ()
+  | n x xs -> (
+    let _ := vec.push x xs;
+    put (n - 1) x xs
+  )
+
+let first : ref matrix -> u32 :=
+  | m when 0 < vec.len m.data -> bits.u32 m.data[0]
+  | _ -> 0
+
+let main :=
+  | () -> (
+    let a := filled 2 3 (f32 1);
+    let b := filled 3 2 (f32 2);
+    let c := mut (filled 2 2 (f32 0));
+    tensor.matmul a b c;
+    println "c[0] bits ${first c}";
+    let all := mut (vec.empty_in r ());
+    let _ := vec.push a.data all;
+    println "tensors ${vec.len all}";
+    success
+  )

@@ -1,0 +1,57 @@
+// GUIDE.md: 1024x1024 の f32 行列積。スカラー、i-k-j 順 (見つかった中で最速のスカラー版)。
+let env.core.(
+  arith.(div),
+  array.(slice, vec),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32, u64),
+)
+let env.std.(host, host.(success), io.(println), vec)
+
+let r := arena 100000000
+
+let fill_vec : u32 -> u32 -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | i n xs when i < n -> (
+    let _ := vec.push (f32 0.5) xs;
+    fill_vec (i + 1) n xs
+  )
+  | _ _ _ -> ()
+
+// j < n について c[ci..] += a * b[bi..]
+let axpy : u32 -> u32 -> f32 -> u32 -> u32 -> ref (vec f32) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | j n a bi ci b c when j < n -> (
+    c[ci + j] := c[ci + j] + a * b[bi + j];
+    axpy (j + 1) n a bi ci b c
+  )
+  | _ _ _ _ _ _ _ -> ()
+
+let mid : u32 -> u32 -> u32 -> ref (vec f32) -> ref (vec f32) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | k i n a b c when k < n -> (
+    axpy 0 n a[i * n + k] (k * n) (i * n) b c;
+    mid (k + 1) i n a b c
+  )
+  | _ _ _ _ _ _ -> ()
+
+let outer : u32 -> u32 -> ref (vec f32) -> ref (vec f32) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | i n a b c when i < n -> (
+    mid 0 i n a b c;
+    outer (i + 1) n a b c
+  )
+  | _ _ _ _ _ -> ()
+
+let main :=
+  | () -> (
+    let n := u32 1024;
+    let a := mut (vec.empty_in r ());
+    let b := mut (vec.empty_in r ());
+    let c := mut (vec.empty_in r ());
+    fill_vec 0 (n * n) a;
+    fill_vec 0 (n * n) b;
+    fill_vec 0 (n * n) c;
+    let t0 := host.now ();
+    outer 0 n a b c;
+    let t1 := host.now ();
+    println "${div (t1 - t0) 1000000} ms";
+    success
+  )

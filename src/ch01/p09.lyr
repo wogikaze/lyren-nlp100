@@ -1,0 +1,64 @@
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, state),
+  failure.(oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(u32, u64),
+  option.(none, some),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.deps.nlp.util.strs
+let env.std.(host, host.(success), io.(println), parse, random, text, text.utf8, vec)
+
+let r := arena 1000000
+
+let input : str :=
+  "I couldn’t believe that I could actually understand what I was reading : the phenomenal power of the human mind ."
+
+// xs の位置 first..last を Fisher-Yates 法でシャッフルする。
+let shuffle : u32 -> u32 -> mut (vec string) -> random.source -> random.source / state, diverge, fail out_of_range :=
+  | first i xs src when first < i -> (
+    match random.up_to (u64 (i - first)) src with
+      | (k, next) -> (
+        vec.swap i (first + u32 k) xs;
+        shuffle first (i - 1) xs next
+      )
+  )
+  | _ _ _ src -> src
+
+let glued : string -> ref string -> string :=
+  | word c -> "${word}${c}"
+
+// 長さが 4 文字を超える単語は、両端を残して中央をシャッフルする。
+let typo : str -> random.source -> (string, random.source) / alloc, fail oom, fail out_of_range, state, diverge :=
+  | word src when utf8.count word <= 4 -> ("${word}", src)
+  | word src -> (
+    let cs := mut (vec.empty_in r ());
+    strs.push_chars word cs;
+    let rest := shuffle 1 (vec.len cs - 2) cs src;
+    (vec.look glued "" cs, rest)
+  )
+
+let step : (string, random.source) -> str -> (string, random.source) / alloc, fail oom, fail out_of_range, state, diverge :=
+  | (line, src) word -> match typo word src with
+    | (shuffled, next) when str.len (string.view line) = 0 -> (shuffled, next)
+    | (shuffled, next) -> ("${line} ${shuffled}", next)
+
+// 乱数の種は第 1 引数。なければ時刻を使う。
+let seed : () -> u64 / clock, io, alloc, fail oom :=
+  | () -> match host.argument 0 with
+    | none -> host.now ()
+    | some given -> match parse.natural 18446744073709551615 (string.view given) with
+      | ok n  -> n
+      | err _ -> 0
+
+let main :=
+  | () -> (
+    let s := seed ();
+    println "seed:   ${s}";
+    println "input:  ${input}";
+    match text.words step ("", random.xoshiro s) input with
+      | (line, _) -> println "output: ${line}";
+    success
+  )

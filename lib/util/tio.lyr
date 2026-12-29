@@ -1,0 +1,48 @@
+// env.deps.nlp.util.tio: テンソルファイル。生のリトルエンディアン f32 (形は読む側が管理する)。
+let env.core.(
+  arith.(bits),
+  array.(vec),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32, u8),
+  option.(none, some),
+  result.(err, ok, result),
+  text.(string),
+)
+let env.deps.nlp.util.binio
+let env.std.(fs, host.(io_error), vec)
+
+let r := arena 4000000000
+
+let octet : u32 -> mut (vec u8) -> () / alloc, fail oom, state, fail out_of_range :=
+  | w out -> (
+    let _ := vec.push (u8 (w & 255)) out;
+    ()
+  )
+
+let encode : u32 -> u32 -> ref (vec f32) -> mut (vec u8) -> () / alloc, fail oom, fail bounds, state, fail out_of_range, diverge :=
+  | i end data out when i < end -> (
+    let w := bits.u32 data[i];
+    octet w out;
+    octet (w >> 8) out;
+    octet (w >> 16) out;
+    octet (w >> 24) out;
+    encode (i + 1) end data out
+  )
+  | _ _ _ _ -> ()
+
+// data[from..from+n] を新しいファイルに書き出す。
+let {pub} save : ref string -> u32 -> u32 -> ref (vec f32) -> result () io_error / alloc, fail oom, fail bounds, fail out_of_range, fs.write, state, diverge :=
+  | path from n data -> (
+    let out := mut (vec.empty_in r ());
+    encode from (from + n) data out;
+    fs.write path (vec.view out)
+  )
+
+// ファイルの数値を out の末尾に追加し、個数を返す。
+let {pub} load : ref string -> mut (vec f32) -> result u32 io_error / alloc, fail oom, fs.read, state, diverge :=
+  | path out -> (
+    let buffer := mut (vec.empty_in r ());
+    binio.read_f32 path buffer out
+  )

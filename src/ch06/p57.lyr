@@ -1,0 +1,78 @@
+// 57: 国名の単語ベクトルの k-means クラスタリング (k = 5)。
+let env.core.(
+  array.(vec),
+  bool.(decide_bool, false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f64, u32, u64),
+  text.(str, string),
+)
+let env.deps.nlp.embed.cluster
+let env.deps.nlp.embed.countries
+let env.deps.nlp.util.num
+let env.std.(host.(success), io.(println), vec)
+
+let r := arena 100000000
+
+// seed 0..runs-1 を実行し、二乗和が最小のクラスタリングを残す。
+let tries : u32 -> u32 -> u32 -> f64 -> u32 -> ref (vec f64) -> mut (vec u32) -> (f64, u32) / alloc, fail oom, fail bounds, state, diverge :=
+  | seed runs n least at x best when seed < runs -> (
+    let labels := mut (vec.empty_in r ());
+    match cluster.kmeans n 5 300 (u64 seed) x labels with
+      | (_, total) -> match total < least with
+        | true -> (
+          vec.truncate 0 best;
+          vec.extend labels best;
+          tries (seed + 1) runs n total seed x best
+        )
+        | false -> tries (seed + 1) runs n least at x best
+  )
+  | _ _ _ least at _ _ -> (least, at)
+
+let listed : u32 -> u32 -> u32 -> string -> ref (vec u32) -> ref (vec string) -> (u32, string) / alloc, fail oom, fail bounds, diverge :=
+  | i j count made labels names when i < vec.len labels -> (
+    let c := labels[i];
+    match decide_bool (c = j) with
+      | true -> (
+        let longer := joined made names[i];
+        listed (i + 1) j (count + 1) longer labels names
+      )
+      | false -> listed (i + 1) j count made labels names
+  )
+  | _ _ count made _ _ -> (count, made)
+
+let joined : string -> ref string -> string :=
+  | made name when str.len (string.view made) = 0 -> "${string.view name}"
+  | made name -> "${made} ${string.view name}"
+
+let show : u32 -> ref (vec u32) -> ref (vec string) -> () / alloc, fail oom, fail bounds, log, diverge :=
+  | j labels names when j < 5 -> (
+    match listed 0 j 0 "${""}" labels names with
+      | (count, members) -> (
+        println "cluster ${j} (${count} countries):";
+        println "  ${members}"
+      );
+    show (j + 1) labels names
+  )
+  | _ _ _ -> ()
+
+let main :=
+  | () -> (
+    let names := mut (vec.empty_in r ());
+    let x := mut (vec.empty_in r ());
+    match countries.load names x with
+      | false -> println "cannot load the country vectors"
+      | true -> (
+        let n := vec.len names;
+        println "${n} countries";
+        let best := mut (vec.empty_in r ());
+        match tries 0 20 n 1000000000000.0 0 x best with
+          | (total, seed) -> (
+            let shown := num.fixed 4 total;
+            println "best of 20 k-means++ starts: seed ${seed}, within-cluster sum of squares ${shown}"
+          );
+        show 0 best names
+      );
+    success
+  )

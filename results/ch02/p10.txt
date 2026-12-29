@@ -1,0 +1,2 @@
+$ lyr run src/ch02/p10.lyr
+2780

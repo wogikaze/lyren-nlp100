@@ -1,0 +1,6 @@
+let env.std.build.(full, member, workspace)
+
+let {pub} root := workspace (
+  members := [member (name := "nlp", path := "lib")],
+  dialect := full,
+)

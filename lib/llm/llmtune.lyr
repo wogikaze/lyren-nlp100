@@ -1,0 +1,159 @@
+// env.deps.nlp.llm.llmtune: 問題 98、99 の共通部分(特徴の読み込み、ミニバッチ、開発データでの評価)。
+let env.core.(
+  arith.(div, mod),
+  array.(slice, vec),
+  bool.(false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  text.(str),
+)
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.llm.llmft
+let env.deps.nlp.llm.llmsst
+let env.deps.nlp.ml.tape
+let env.std.(io.(println), vec)
+
+let r := arena 4000000000
+
+let d := 576
+let {pub} batch := 32
+
+let {pub} set := (
+  x      : vec f32,    // n x 576: 最後の層の MLP 直前の残差
+  gold   : vec u32,    // 正解ラベル (1 = positive)
+  margin : vec f32,    // 事前学習済みモデルの z(positive) - z(negative)
+  n      : u32,
+)
+
+let {pub} empty : u32 -> set / alloc, fail oom :=
+  | n -> set (x := vec.empty_in r (), gold := vec.empty_in r (), margin := vec.empty_in r (), n := n)
+
+let push_range : u32 -> u32 -> ref (vec f32) -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | left at src out when 0 < left -> (
+    let _ := vec.push src[at] out;
+    push_range (left - 1) (at + 1) src out
+  )
+  | _ _ _ _ -> ()
+
+// プロンプト特徴の行を set に分ける。
+let {pub} fill : u32 -> ref (vec f32) -> mut set -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i rows s when i < s.n -> (
+    let at := i * llmsst.prompt_width;
+    push_range d at rows s.x;
+    let zp := rows[at + d];
+    let zn := rows[at + d + 1];
+    let _ := vec.push (zp - zn) s.margin;
+    let _ := vec.push (fmath.round_u32 rows[at + d + 3]) s.gold;
+    fill (i + 1) rows s
+  )
+  | _ _ _ -> ()
+
+// order の i 番目から count 件を集める。
+let {pub} collect : u32 -> u32 -> ref (vec u32) -> ref set -> mut set -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i count order src out when 0 < count && i < vec.len order -> (
+    let k := order[i];
+    push_range d (k * d) src.x out.x;
+    let _ := vec.push src.gold[k] out.gold;
+    let _ := vec.push src.margin[k] out.margin;
+    collect (i + 1) (count - 1) order src out
+  )
+  | _ _ _ _ _ -> ()
+
+let {pub} count_up : u32 -> u32 -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | i n out when i < n -> (
+    let _ := vec.push i out;
+    count_up (i + 1) n out
+  )
+  | _ _ _ -> ()
+
+let {pub} shuffle : u32 -> mut (vec u32) -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | i order t when 1 < i && i <= vec.len order -> (
+    let j := below (tape.draw t) i;
+    let a := order[i - 1];
+    let b := order[j];
+    order[i - 1] := b;
+    order[j] := a;
+    shuffle (i - 1) order t
+  )
+  | _ _ _ -> ()
+
+let below : u32 -> u32 -> u32 :=
+  | x n when 0 < n -> mod x n
+  | _ _ -> 0
+
+// ---- 評価 ----
+
+// 評価の結果: ラベル 2 語のロジットの大小が正解と合った数と、語彙全体の最大が正解の単語だった数。
+let {pub} result := (
+  hit : u32,
+  top : u32,
+)
+
+let dot_row : u32 -> u32 -> u32 -> ref (vec f32) -> u32 -> f32 -> ref tape.tape -> f32 / fail bounds, diverge :=
+  | n a b emb c acc t when 0 < n -> dot_row (n - 1) (a + 1) b emb (c + 1) (acc + t.vals[a] * emb[c]) t
+  | _ _ _ _ _ acc _ -> acc
+
+let best_in : u32 -> u32 -> u32 -> u32 -> u32 -> f32 -> ref (vec f32) -> u32 / fail bounds, diverge :=
+  | i at step n best most v when i < n -> (
+    let x := v[at];
+    match most < x with
+      | true -> best_in (i + 1) (at + step) step n i x v
+      | false -> best_in (i + 1) (at + step) step n best most v
+  )
+  | _ _ _ _ best _ _ -> best
+
+let label_word : u32 -> (u32, u32) -> u32 :=
+  | 1 (pos, _) -> pos
+  | _ (_, neg) -> neg
+
+let predicted : f32 -> f32 -> u32 :=
+  | zp zn when zn < zp -> 1
+  | _ _ -> 0
+
+let same : u32 -> u32 -> u32 :=
+  | a b when a = b -> 1
+  | _ _ -> 0
+
+let score_row : u32 -> u32 -> u32 -> (u32, u32) -> ref set -> ref (vec f32) -> ref (vec f32) -> ref tape.tape -> mut result -> () / fail bounds, state, diverge :=
+  | b m h (pos, neg) part emb work t out when b < m -> (
+    let zp := dot_row d (h + b * d) 0 emb (pos * d) (f32 0.0) t;
+    let zn := dot_row d (h + b * d) 0 emb (neg * d) (f32 0.0) t;
+    let gold := part.gold[b];
+    let best := best_in 0 b m llmft.vocab 0 (f32 0.0 - f32 1000000.0) work;
+    out.hit := out.hit + same (predicted zp zn) gold;
+    out.top := out.top + same best (label_word gold (pos, neg));
+    score_row (b + 1) m h (pos, neg) part emb work t out
+  )
+  | _ _ _ _ _ _ _ _ _ -> ()
+
+let score_batch : ref llmft.block -> (u32, u32) -> ref set -> ref (vec f32) -> mut (vec f32) -> mut tape.tape -> mut result -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | p words part emb work t out -> (
+    let m := vec.len part.gold;
+    tape.reset t;
+    let x := tape.input m d part.x 0 t;
+    let h := llmft.forward p x t;
+    let at := tape.offset h t;
+    llmft.vocab_logits at m t.vals emb work;
+    score_row 0 m at words part emb work t out
+  )
+
+let eval_from : u32 -> ref llmft.block -> (u32, u32) -> ref (vec u32) -> ref set -> ref (vec f32) -> mut (vec f32) -> mut tape.tape -> mut result -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | at p words order dev emb work t out when at < dev.n -> (
+    let part := mut (empty 0);
+    collect at batch order dev part;
+    score_batch p words part emb work t out;
+    eval_from (at + batch) p words order dev emb work t out
+  )
+  | _ _ _ _ _ _ _ _ _ -> ()
+
+let {pub} evaluate : str -> ref llmft.block -> (u32, u32) -> ref set -> ref (vec f32) -> mut (vec f32) -> mut tape.tape -> () / alloc, fail oom, fail bounds, log, state, diverge :=
+  | label p words dev emb work t -> (
+    let order := mut (vec.empty_in r ());
+    count_up 0 dev.n order;
+    let out := mut (result (hit := 0, top := 0));
+    eval_from 0 p words order dev emb work t out;
+    let accuracy := fmath.shown4 (fmath.of_u32 out.hit / fmath.of_u32 dev.n);
+    println "${label}: dev accuracy ${accuracy} (${out.hit}/${dev.n}), right word is the most likely token: ${out.top}/${dev.n}"
+  )

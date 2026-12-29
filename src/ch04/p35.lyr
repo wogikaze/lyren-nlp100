@@ -1,0 +1,175 @@
+// 35. 係り受け木: 「メロスは激怒した。」の係り受け木を SVG で描く。文節は
+// 左から右へ順に並べ、係り先より 1 段下に置き、係り先へ向かう矢印を引く。
+// テキストの 2 つ目の長い文も描く。
+let env.core.(
+  array.(vec),
+  bool.(false, true),
+  effect.(diverge, fail, log, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  num.(u32),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.deps.nlp.ja.dep
+let env.deps.nlp.ja.kakari
+let env.deps.nlp.ja.melos
+let env.deps.nlp.ja.morph
+let env.std.(fs, host.(success), io.(println), text, text.builder, text.builder.(builder), text.utf8, vec)
+
+let r := arena 4000000000
+
+let value : ref (vec u32) -> u32 -> u32 :=
+  | v i when i < vec.len v -> v[i]
+  | _ _ -> 0
+
+// 文節 b から根までの段数。
+let depth : ref kakari.parser -> u32 -> u32 -> u32 / diverge :=
+  | p b n -> (
+    let h := kakari.head p b;
+    match h < b || b < h with
+      | true -> depth p h (n + 1)
+      | false -> n
+  )
+
+// 文節 b の単語を " / " で区切って並べる。
+let label : u32 -> u32 -> ref kakari.parser -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | i stop p out when i < stop -> (
+    match builder.len out with
+      | 0 -> ()
+      | _ -> builder.add " / " out;
+    builder.add (dep.form p.words i) out;
+    label (i + 1) stop p out
+  )
+  | _ _ _ _ -> ()
+
+// 文節ごとに 3 つの数: 左端、箱の幅 (文字数で決める)、深さ。
+// 図全体の幅は末尾に入る。
+let layout : u32 -> u32 -> ref kakari.parser -> mut builder -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | b left p text out when b < kakari.count p -> (
+    builder.clear text;
+    label (kakari.start p b) (kakari.stop p b) p text;
+    let width := 16 * utf8.count (builder.view text) + 16;
+    let _ := vec.push left out;
+    let _ := vec.push width out;
+    let _ := vec.push (depth p b 0) out;
+    layout (b + 1) (left + width + 24) p text out
+  )
+  | _ left _ _ out -> (let _ := vec.push left out; ())
+
+let deepest : u32 -> ref (vec u32) -> u32 -> u32 / diverge :=
+  | b v top when 3 * b + 2 < vec.len v -> (
+    match top < value v (3 * b + 2) with
+      | true -> deepest (b + 1) v (value v (3 * b + 2))
+      | false -> deepest (b + 1) v top
+  )
+  | _ _ top -> top
+
+let top_of : u32 -> u32 :=
+  | d -> 16 + 80 * d
+
+let middle : ref (vec u32) -> u32 -> u32 :=
+  | v b -> value v (3 * b) + (value v (3 * b + 1) >> 1)
+
+let add : string -> mut builder -> () / alloc, fail oom, state :=
+  | s out -> builder.add (string.view s) out
+
+// 文節 b の箱と、その上端から係り先の下端への矢印。
+let box : u32 -> ref kakari.parser -> ref (vec u32) -> mut builder -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | b p v text out -> (
+    let x := value v (3 * b);
+    let w := value v (3 * b + 1);
+    let y := top_of (value v (3 * b + 2));
+    add "<rect x=\"${x}\" y=\"${y}\" width=\"${w}\" height=\"30\" rx=\"4\" fill=\"none\" stroke=\"#4269d0\"/>\n" out;
+    builder.clear text;
+    label (kakari.start p b) (kakari.stop p b) p text;
+    let m := middle v b;
+    let base := y + 20;
+    add "<text x=\"${m}\" y=\"${base}\" text-anchor=\"middle\">" out;
+    builder.add (builder.view text) out;
+    builder.add "</text>\n" out;
+    let h := kakari.head p b;
+    match h < b || b < h with
+      | true -> arrow m y (middle v h) (top_of (value v (3 * h + 2)) + 30) out
+      | false -> ()
+  )
+
+let arrow : u32 -> u32 -> u32 -> u32 -> mut builder -> () / alloc, fail oom, state :=
+  | x1 y1 x2 y2 out -> (
+    add "<line x1=\"${x1}\" y1=\"${y1}\" x2=\"${x2}\" y2=\"${y2}\" stroke=\"#555555\"/>\n" out;
+    add "<circle cx=\"${x2}\" cy=\"${y2}\" r=\"4\" fill=\"#555555\"/>\n" out
+  )
+
+let draw : u32 -> ref kakari.parser -> ref (vec u32) -> mut builder -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | b p v text out when b < kakari.count p -> (
+    box b p v text out;
+    draw (b + 1) p v text out
+  )
+  | _ _ _ _ _ -> ()
+
+let width_of : ref (vec u32) -> u32 :=
+  | v when 0 < vec.len v -> value v (vec.len v - 1)
+  | _ -> 0
+
+let write : str -> ref builder -> () / alloc, fail oom, fs.write, log, state :=
+  | name c -> (
+    let path := "public/ch04/${name}";
+    let body := builder.text c;
+    match fs.write_text (ref path) (ref body) with
+      | ok () -> println "wrote public/ch04/${name}"
+      | err _ -> println "cannot write public/ch04/${name}"
+  )
+
+let printed : u32 -> ref kakari.parser -> mut builder -> mut builder -> () / alloc, fail oom, log, state, diverge :=
+  | b p left right when b < kakari.count p -> (
+    let h := kakari.head p b;
+    builder.clear left;
+    label (kakari.start p b) (kakari.stop p b) p left;
+    builder.clear right;
+    match h < b || b < h with
+      | true -> label (kakari.start p h) (kakari.stop p h) p right
+      | false -> builder.add "ROOT" right;
+    let s := "  [${builder.view left}] -> [${builder.view right}]";
+    println s;
+    printed (b + 1) p left right
+  )
+  | _ _ _ _ -> ()
+
+let tree : str -> str -> mut morph.tagger -> mut kakari.parser -> () / alloc, fail oom, fs.write, log, state, diverge :=
+  | name sentence t p -> (
+    kakari.run sentence t p;
+    kakari.link p;
+    println "${sentence}";
+    let text := mut (builder.empty_in r);
+    let other := mut (builder.empty_in r);
+    printed 0 p text other;
+    let v := mut (vec.empty_in r ());
+    layout 0 16 p text v;
+    let out := mut (builder.empty_in r);
+    let width := width_of v;
+    let height := top_of (deepest 0 v 0) + 46;
+    add "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"${width}\" height=\"${height}\" font-family=\"sans-serif\" font-size=\"14\">\n" out;
+    add "<rect width=\"${width}\" height=\"${height}\" fill=\"#ffffff\"/>\n" out;
+    draw 0 p v text out;
+    builder.add "</svg>\n" out;
+    write name out
+  )
+
+// テキストの 0 行目と 1 行目。
+let trees : u32 -> mut morph.tagger -> mut kakari.parser -> () / alloc, fail oom, fs.write, log, state, diverge :=
+  | i t p when i < 2 -> (
+    let name := match i with
+      | 0 -> "35.svg"
+      | _ -> "35b.svg";
+    tree name (melos.line i) t p;
+    trees (i + 1) t p
+  )
+  | _ _ _ -> ()
+
+let main :=
+  | () -> (
+    let t := mut (morph.load ());
+    let p := mut (kakari.load ());
+    trees 0 t p;
+    success
+  )

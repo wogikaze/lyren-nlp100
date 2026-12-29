@@ -1,0 +1,65 @@
+// 71. SST-2 をトークン ID 列にする。ベクトルのない単語は捨て、空になった事例は除く。
+let env.core.(
+  arith.(bits, div),
+  array.(slice, vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, f64, i64, u32, u64),
+  option.(none, some),
+  result.(err, ok, result),
+  text.(str, string),
+)
+let env.deps.nlp.ml.emb
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.ml.la
+let env.deps.nlp.ml.optim
+let env.deps.nlp.ml.tape
+let env.deps.nlp.util.tio
+let env.std.(fs, host, host.(success), io.(println), num.f64, text, vec)
+
+let r := arena 4000000000
+let run : mut emb.table -> mut (vec f32) -> mut emb.set -> mut emb.set -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, clock, io, log, state, diverge :=
+  | t e train dev -> (
+    println "train: ${emb.size train} of 67349 examples kept (${67349 - emb.size train} empty ones removed)";
+    println "dev:   ${emb.size dev} of 872 examples kept (${872 - emb.size dev} removed)";
+    show 0 3 train
+  )
+
+let ids_text : u32 -> u32 -> string -> ref emb.set -> string / alloc, fail oom, fail bounds, diverge :=
+  | j end made s when j < end -> (
+    let gap := match str.len (string.view made) with
+      | 0 -> ""
+      | _ -> ", ";
+    let next := joined made gap s.ids[j];
+    ids_text (j + 1) end next s
+  )
+  | _ _ made _ -> made
+
+let joined : string -> str -> u32 -> string / alloc, fail oom :=
+  | made gap id -> "${made}${gap}${id}"
+
+let show : u32 -> u32 -> ref emb.set -> () / alloc, fail oom, fail bounds, log, diverge :=
+  | i n s when i < n && i < vec.len s.labels -> (
+    let from := s.start[i];
+    let to := s.start[i + 1];
+    let ids := ids_text from to "" s;
+    print_one i ids s;
+    show (i + 1) n s
+  )
+  | _ _ _ -> ()
+
+let print_one : u32 -> string -> ref emb.set -> () / alloc, fail oom, fail bounds, log :=
+  | i ids s -> println "{'text': '${s.texts[i]}', 'label': tensor([${s.labels[i]}.]), 'input_ids': tensor([${ids}])}"
+
+let main :=
+  | () -> (
+    let t := mut (emb.new_table ());
+    let e := mut (vec.empty_in r ());
+    let train := mut (emb.new_set ());
+    let dev := mut (emb.new_set ());
+    match emb.load_all t e train dev with
+      | ok () -> run t e train dev
+      | err _ -> println "run problems 60 and 70 first";
+    success
+  )

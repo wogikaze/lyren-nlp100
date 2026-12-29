@@ -1,0 +1,132 @@
+// 58: 国ベクトルの Ward 法による階層的クラスタリング。デンドログラムを
+// public/ch06/dendrogram.svg に書き出す。
+let env.core.(
+  array.(vec),
+  bool.(bool, decide_bool, false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f64, i64, u32),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.deps.nlp.embed.cluster
+let env.deps.nlp.embed.countries
+let env.deps.nlp.util.num
+let env.deps.nlp.util.svgplot
+let env.std.(fs, host.(success), io.(println), num.f64, vec)
+
+let r := arena 100000000
+
+let real : u32 -> f64 :=
+  | n -> f64.of_i64 (i64 n)
+
+// 距離は x = 130 (距離 0) から 640 ピクセルの幅で、最大の高さまでを表す。
+let across : f64 -> f64 -> f64 :=
+  | h top -> 130.0 + 640.0 * h / top
+
+// クラスタ c を描く。葉は次の行に順に配置する。ys[c] はクラスタがつながる点の
+// ページ上の高さ、xs[c] は距離軸上の位置。
+let draw : u32 -> u32 -> f64 -> ref cluster.merges -> ref (vec string) -> mut (vec f64) -> mut (vec u32) -> mut svgplot.canvas -> f64 / alloc, fail oom, fail bounds, state, diverge :=
+  | c n top m names ys rows picture when c < n -> (
+    let at := 16.0 + 14.0 * real (vec.len rows);
+    let _ := vec.push c rows;
+    label at names[c] picture;
+    ys[c] := at;
+    at
+  )
+  | c n top m names ys rows picture -> (
+    let s := c - n;
+    let l := m.left[s];
+    let q := m.right[s];
+    let y1 := draw l n top m names ys rows picture;
+    let y2 := draw q n top m names ys rows picture;
+    let x := across m.height[s] top;
+    let x1 := across (height_of l n m) top;
+    let x2 := across (height_of q n m) top;
+    svgplot.line x1 y1 x y1 "#333333" picture;
+    svgplot.line x2 y2 x y2 "#333333" picture;
+    svgplot.line x y1 x y2 "#333333" picture;
+    (y1 + y2) / 2.0
+  )
+
+let height_of : u32 -> u32 -> ref cluster.merges -> f64 / fail bounds :=
+  | c n m when c < n -> 0.0
+  | c n m -> m.height[c - n]
+
+let label : f64 -> ref string -> mut svgplot.canvas -> () / alloc, fail oom, state, diverge :=
+  | y name picture -> svgplot.text 124.0 (y + 4.0) "end" "#000000" (string.view name) picture
+
+let ticks : u32 -> f64 -> f64 -> mut svgplot.canvas -> () / alloc, fail oom, state, diverge :=
+  | i top bottom picture when i < 6 -> (
+    let h := top * real i / 5.0;
+    let x := across h top;
+    let words := num.fixed 2 h;
+    svgplot.line x bottom x (bottom + 5.0) "#333333" picture;
+    svgplot.text x (bottom + 18.0) "middle" "#000000" (string.view words) picture;
+    ticks (i + 1) top bottom picture
+  )
+  | _ _ _ _ -> ()
+
+let name_of : u32 -> u32 -> ref (vec string) -> string / alloc, fail oom, fail bounds :=
+  | c n names when c < n -> "${string.view names[c]}"
+  | c n names -> "#${c}"
+
+let show : u32 -> u32 -> ref cluster.merges -> ref (vec string) -> () / alloc, fail oom, fail bounds, log, diverge :=
+  | s n m names when s < vec.len m.height -> (
+    let a := name_of m.left[s] n names;
+    let b := name_of m.right[s] n names;
+    let h := num.fixed 4 m.height[s];
+    line (n + s) a b h m.size[s];
+    show (s + 1) n m names
+  )
+  | _ _ _ _ -> ()
+
+let line : u32 -> string -> string -> string -> u32 -> () / log :=
+  | c a b h size -> println "#${c} = ${a} + ${b}  distance ${h}  (${size} countries)"
+
+let plot : u32 -> ref cluster.merges -> ref (vec string) -> () / alloc, fail oom, fail bounds, fs.write, log, state, diverge :=
+  | n m names -> (
+    match 1 < n && (n - 2 < vec.len m.height) with
+      | false -> println "too few points"
+      | true -> (
+        let top := m.height[n - 2];
+        let bottom := 16.0 + 14.0 * real n;
+        let picture := mut (svgplot.empty_in r);
+        svgplot.begin 800.0 (bottom + 30.0) picture;
+        let ys := mut (vec.empty_in r ());
+        cluster.zeros (2 * n) ys;
+        let rows := mut (vec.empty_in r ());
+        let _ := draw (2 * n - 2) n top m names ys rows picture;
+        svgplot.line 130.0 bottom 770.0 bottom "#333333" picture;
+        ticks 0 top bottom picture;
+        svgplot.finish picture;
+        save picture
+      )
+  )
+
+let save : ref svgplot.canvas -> () / alloc, fail oom, fs.write, log :=
+  | picture -> (
+    let path := "${"public/ch06/dendrogram.svg"}";
+    let body := svgplot.whole picture;
+    match fs.write_text (ref path) (ref body) with
+      | ok _ -> println "dendrogram written to public/ch06/dendrogram.svg"
+      | err _ -> println "cannot write public/ch06/dendrogram.svg"
+  )
+
+let main :=
+  | () -> (
+    let names := mut (vec.empty_in r ());
+    let x := mut (vec.empty_in r ());
+    match countries.load names x with
+      | false -> println "cannot load the country vectors"
+      | true -> (
+        let n := vec.len names;
+        println "${n} countries, ${n} - 1 merges (cluster #${n} and above are unions)";
+        let m := mut (cluster.empty_merges ());
+        cluster.ward n 300 x m;
+        show 0 n m names;
+        plot n m names
+      );
+    success
+  )

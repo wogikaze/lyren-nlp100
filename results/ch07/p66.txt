@@ -1,0 +1,4 @@
+$ lyr run src/ch07/p66.lyr
+            predicted 0  predicted 1
+actual 0    334          94
+actual 1    74           370

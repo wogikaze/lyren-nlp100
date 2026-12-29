@@ -1,0 +1,237 @@
+let env.core.bool.(bool, false, true)
+let env.core.num.(u32)
+let env.s0.io.(read, write)
+let env.s0.mem.(alloc, bytes, get, put, size)
+
+let main :=
+  | () -> (
+    let s := alloc 81922;
+    let n := fill s 0;
+    scan s n 0 code 1
+  )
+
+let fill : bytes -> u32 -> u32 :=
+  | s i -> (
+    let c := read 0;
+    match c with
+    | 4294967295       -> i
+    | 255 when i = 0   -> dom s 0 0
+    | _ when i = 81919 -> write 256
+    | _                -> (let _ := put (s, i, c); fill s (i + 1))
+  )
+
+let dom : bytes -> u32 -> u32 -> u32 :=
+  | s i at -> (
+    let c := read 0;
+    match c with
+      | 4294967295          -> at
+      | _ when i = 81919    -> write 256
+      | _ when c - 128 < 64 -> dom s (i + 1) at
+      | _ when 239 < c -> (
+        let _ := put (s, at, c);
+        let _ := put (s, at + 1, c);
+        dom s (i + 1) (at + 2)
+      )
+      | _              -> (let _ := put (s, at, c); dom s (i + 1) (at + 1))
+  )
+
+let code      := 0
+
+let raw_short := 2
+
+let raw_long  := 3
+
+let short     := 4
+
+let comment   := 5
+
+let long      := 7
+
+let scan : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | s n i mode holes -> match i = n with
+    | true  -> 0
+    | false -> match get (s, i) with
+      | 10 -> (let _ := write 0; scan s n (i + 1) (carried mode holes) 1)
+      | _ when mode = comment -> (let _ := write 5; scan s n (i + 1) mode holes)
+      | _ when mode = code    -> code_at s n i holes
+      | 92 when 3 < mode      -> escaped s n (i + 1) mode holes
+      | 36 when opens s i mode holes -> (
+        let _ := repeat 0 2;
+        scan s n (i + 2) code (holes * 2 + mode / 7)
+      )
+      | 34 when ends s i mode -> (
+        let width := quotes_of mode;
+        let _     := repeat 4 width;
+        scan s n (i + width) code holes
+      )
+      | _                     -> (let _ := write 4; scan s n (i + 1) mode holes)
+
+let code_at : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | s n i holes -> (
+    let c := get (s, i);
+    match c with
+      | 34 when begins_rows s n i -> (
+        let _ := repeat 4 3;
+        scan s n (i + 3) (text_mode s i long raw_long) holes
+      )
+      | 34 -> (
+        let _ := write 4;
+        scan s n (i + 1) (text_mode s i short raw_short) holes
+      )
+      | 47 when get (s, i + 1) = 47 -> scan s n i comment holes
+      | 125 when 1 < holes -> (
+        let _ := write 0;
+        scan s n (i + 1) (4 + holes % 2 * 3) (holes / 2)
+      )
+      | _ when letter c    -> (
+        let end := stop s i;
+        let _   := repeat (kind_of s i end) (end - i);
+        scan s n end code holes
+      )
+      | _ when c - 48 < 10 -> (let _ := write 3; scan s n (i + 1) code holes)
+      | _                  -> (let _ := write 0; scan s n (i + 1) code holes)
+  )
+
+let begins_rows : bytes -> u32 -> u32 -> bool :=
+  | s n i -> match quotes s i with
+    | false -> false
+    | true  -> match get (s, i + 3) with
+      | 13 -> ends_row s n (i + 4)
+      | _  -> ends_row s n (i + 3)
+
+let ends_row : bytes -> u32 -> u32 -> bool :=
+  | s n i -> match i with
+    | _ when i = n -> true
+    | _            -> get (s, i) = 10
+
+let text_mode : bytes -> u32 -> u32 -> u32 -> u32 :=
+  | s i cooked raw -> (
+    let end := blank_start s i;
+    match end with
+      | _ when end < 3             -> cooked
+      | 3 when is_word s 0 3 "raw" -> raw
+      | 3 -> cooked
+      | _ when in_word (get (s, end - 4))  -> cooked
+      | _ when is_word s (end - 3) 3 "raw" -> raw
+      | _                                  -> cooked
+  )
+
+let blank_start : bytes -> u32 -> u32 :=
+  | s i -> match i with
+    | 0 -> 0
+    | _ -> match get (s, i - 1) with
+      | 32 -> blank_start s (i - 1)
+      | 9  -> blank_start s (i - 1)
+      | _  -> i
+
+let escaped : bytes -> u32 -> u32 -> u32 -> u32 -> u32 :=
+  | s n i mode holes -> (
+    let _ := write 4;
+    match get (s, i) with
+      | _ when i = n -> 0
+      | 10           -> scan s n i mode holes
+      | _            -> (let _ := write 4; scan s n (i + 1) mode holes)
+  )
+
+let opens : bytes -> u32 -> u32 -> u32 -> bool :=
+  | s i mode holes -> match get (s, i + 1) with
+    | 123 when 3 < mode -> holes < 65536
+    | _                 -> false
+
+let ends : bytes -> u32 -> u32 -> bool :=
+  | s i mode -> match quotes_of mode with
+    | 3 when quotes s i -> begins_row s i
+    | 3                 -> false
+    | _                 -> true
+
+let quotes_of : u32 -> u32 :=
+  | mode -> match mode with
+    | _ when mode = long     -> 3
+    | _ when mode = raw_long -> 3
+    | _                      -> 1
+
+let quotes : bytes -> u32 -> bool :=
+  | s i -> match get (s, i + 1) with
+    | 34 -> get (s, i + 2) = 34
+    | _  -> false
+
+let begins_row : bytes -> u32 -> bool :=
+  | s i -> match blank_start s i with
+    | 0     -> true
+    | start -> get (s, start - 1) = 10
+
+let carried : u32 -> u32 -> u32 :=
+  | mode holes -> match holes with
+    | _ when mode = long     -> long
+    | _ when mode = raw_long -> raw_long
+    | 1 -> code
+    | _ when holes % 2 = 1 -> long
+    | _                    -> carried mode (holes / 2)
+
+let stop : bytes -> u32 -> u32 :=
+  | s i -> match in_word (get (s, i)) with
+    | true  -> stop s (i + 1)
+    | false -> i
+
+let in_word : u32 -> bool :=
+  | c -> match c - 48 < 10 with
+    | true  -> true
+    | false -> letter c
+
+let letter : u32 -> bool :=
+  | c -> match c with
+    | 95                 -> true
+    | _ when c - 65 < 26 -> true
+    | _                  -> c - 97 < 26
+
+let kind_of : bytes -> u32 -> u32 -> u32 :=
+  | s i end -> match get (s, end) with
+    | 46 -> 0
+    | _  -> name s i (end - i)
+
+let name : bytes -> u32 -> u32 -> u32 :=
+  | s i n -> match n with
+    | _ when is_word s i n "let"    -> 1
+    | _ when is_word s i n "new"    -> 1
+    | _ when is_word s i n "match"  -> 1
+    | _ when is_word s i n "with"   -> 1
+    | _ when is_word s i n "when"   -> 1
+    | _ when is_word s i n "opaque" -> 1
+    | _ when is_word s i n "ref"    -> 2
+    | _ when is_word s i n "str"    -> 2
+    | _ when is_word s i n "string" -> 2
+    | _ when is_word s i n "bytes"  -> 2
+    | _ when is_word s i n "bool"   -> 2
+    | _ when is_word s i n "option" -> 2
+    | _ when is_word s i n "result" -> 2
+    | _ when is_word s i n "list"   -> 2
+    | _ when is_word s i n "vec"    -> 2
+    | _ when is_word s i n "nat"    -> 2
+    | _ when is_word s i n "u8"     -> 2
+    | _ when is_word s i n "u16"    -> 2
+    | _ when is_word s i n "u32"    -> 2
+    | _ when is_word s i n "u64"    -> 2
+    | _ when is_word s i n "i32"    -> 2
+    | _ when is_word s i n "i64"    -> 2
+    | _ when is_word s i n "f32"    -> 2
+    | _ when is_word s i n "f64"    -> 2
+    | _ when is_word s i n "true"   -> 3
+    | _ when is_word s i n "false"  -> 3
+    | _                             -> 0
+
+let is_word : bytes -> u32 -> u32 -> bytes -> bool :=
+  | s at len t -> match size t = len with
+    | true  -> equal s at t len
+    | false -> false
+
+let equal : bytes -> u32 -> bytes -> u32 -> bool :=
+  | s at t n -> match n with
+    | 0 -> true
+    | _ when get (s, at + n - 1) = get (t, n - 1) ->
+      equal s at t (n - 1)
+    | _                                           -> false
+
+let repeat : u32 -> u32 -> u32 :=
+  | c n -> match n with
+    | 0 -> 0
+    | _ -> (let _ := write c; repeat c (n - 1))

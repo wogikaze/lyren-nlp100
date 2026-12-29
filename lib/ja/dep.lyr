@@ -1,0 +1,567 @@
+// env.deps.nlp.ja.dep: CaboCha 方式の、文節を単位とする日本語係り受け解析器。
+//   1. チャンカ: 単語ごとに、そこから文節が始まるかをロジスティック回帰で判定する
+//   2. パーサ: 対数線形モデルが j > i について「文節 i が文節 j に係る」を採点し
+//      (日本語は主辞後置)、動的計画法で係り受けが交差しない
+//      最良の木を求める
+// どちらも UD_Japanese-GSD 上で AdaGrad により学習する (src/ch04/train.lyr)。単語は
+// 表層形と、GSD の XPOS 列と同じ書式の品詞タグ (UniDic) で表す。
+let env.core.(
+  arith.(bits),
+  array.(slice, vec),
+  bool.(bool, false, true),
+  effect.(diverge, fail, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, f64, u32, u64, u8),
+  option.(none, option, some),
+  result.(err, ok, result),
+  text.(str, string),
+)
+let env.std.(fs, hash, host.(io_error), math, num.f64, text, vec)
+
+let r := arena 4000000000
+
+let {pub} features : u32 := 2097152
+
+let {pub} doc := (
+  forms : vec string,
+  tags  : vec string,
+)
+
+let {pub} empty_doc : () -> doc :=
+  | () -> doc (forms := vec.empty_in r (), tags := vec.empty_in r ())
+
+let {pub} clear : mut doc -> () / state :=
+  | d -> (
+    vec.truncate 0 d.forms;
+    vec.truncate 0 d.tags;
+  )
+
+let {pub} push_word : str -> str -> mut doc -> () / alloc, fail oom, state :=
+  | form tag d -> (
+    let _ := vec.push "${form}" d.forms;
+    let _ := vec.push "${tag}" d.tags;
+    ()
+  )
+
+let {pub} form : ref doc -> u32 -> str :=
+  | d i when i < vec.len d.forms -> string.view d.forms[i]
+  | _ _ -> ""
+
+let {pub} tag : ref doc -> u32 -> str :=
+  | d i when i < vec.len d.tags -> string.view d.tags[i]
+  | _ _ -> ""
+
+// タグの最初の部分: 名詞-普通名詞-一般 なら 名詞。
+let {pub} major : str -> str :=
+  | t -> match text.cut "-" t with
+    | some (a, _) -> a
+    | none -> t
+
+// 最初の 2 つの部分。
+let minor : str -> (str, str) :=
+  | t -> match text.cut "-" t with
+    | some (a, rest) -> (
+      match text.cut "-" rest with
+        | some (b, _) -> (a, b)
+        | none -> (a, rest)
+    )
+    | none -> (t, "")
+
+// ----- 素性 -----
+
+let mixed : str -> u64 -> u64 :=
+  | s h -> hash.byte 31 (hash.text s h)
+
+let push : u64 -> mut (vec u32) -> () / alloc, fail oom, state :=
+  | h out -> (
+    let _ := vec.push (low (hash.mix h)) out;
+    ()
+  )
+
+let low : u64 -> u32 :=
+  | h -> u32 (h & 2097151)
+
+let one : str -> str -> mut (vec u32) -> () / alloc, fail oom, state :=
+  | name a out -> push (hash.start |> mixed name |> mixed a) out
+
+let two : str -> str -> str -> mut (vec u32) -> () / alloc, fail oom, state :=
+  | name a b out -> push (hash.start |> mixed name |> mixed a |> mixed b) out
+
+let three : str -> str -> str -> str -> mut (vec u32) -> () / alloc, fail oom, state :=
+  | name a b c out -> push (hash.start |> mixed name |> mixed a |> mixed b |> mixed c) out
+
+// 単語 lo..hi の文における「単語 i から文節が始まる」の素性。
+let {pub} chunk_features : ref doc -> u32 -> u32 -> u32 -> mut (vec u32) -> () / alloc, fail oom, state :=
+  | d lo i hi out -> (
+    let t0 := tag d i;
+    let t1 := tag d (before lo i 1);
+    let t2 := tag d (before lo i 2);
+    let f0 := form d i;
+    let f1 := form d (before lo i 1);
+    let n := after hi i;
+    let tn := tag d n;
+    one "c-bias" "" out;
+    one "c-t0" t0 out;
+    one "c-t1" t1 out;
+    one "c-f0" f0 out;
+    one "c-f1" f1 out;
+    two "c-t10" t1 t0 out;
+    two "c-f0t1" f0 t1 out;
+    two "c-f1t0" f1 t0 out;
+    two "c-f10" f1 f0 out;
+    three "c-t210" t2 t1 t0 out;
+    two "c-t0n" t0 tn out;
+    two "c-t1m" (major t1) (major t0) out
+  )
+
+// 文より前の単語番号にはタグがない。vec.len はわざと範囲外の値にしている。
+let before : u32 -> u32 -> u32 -> u32 :=
+  | lo i k when lo <= i && k <= i - lo -> i - k
+  | _ _ _ -> 4294967295
+
+let after : u32 -> u32 -> u32 :=
+  | hi i when i < hi && 1 < hi - i -> i + 1
+  | _ _ -> 4294967295
+
+// ----- 文節 -----
+
+// 文節ごとに 6 つの数: 先頭の単語、末尾の次の単語、主辞の単語、機能語、
+// フラグ (1 読点、2 句点、4 括弧)、未使用。
+let {pub} unit_size : u32 := 6
+
+let {pub} units_in : ref (vec u32) -> u32 :=
+  | u -> vec.len u >> 2
+
+let at : ref (vec u32) -> u32 -> u32 :=
+  | v i when i < vec.len v -> v[i]
+  | _ _ -> 0
+
+let {pub} unit_start : ref (vec u32) -> u32 -> u32 :=
+  | u b -> at u (4 * b)
+
+let {pub} unit_stop : ref (vec u32) -> u32 -> u32 :=
+  | u b -> at u (4 * b + 1)
+
+let head_word : ref (vec u32) -> u32 -> u32 :=
+  | u b -> at u (4 * b + 2)
+
+let func_word : ref (vec u32) -> u32 -> u32 :=
+  | u b -> at u (4 * b + 3) & 16777215
+
+let flags : ref (vec u32) -> u32 -> u32 :=
+  | u b -> at u (4 * b + 3) >> 24
+
+let function_like : str -> bool :=
+  | m -> text.equal m "助詞" || text.equal m "助動詞" || text.equal m "補助記号" || text.equal m "空白"
+
+// s から e の中で、助詞・助動詞・記号でない最後の単語。なければ s。
+let content : ref doc -> u32 -> u32 -> u32 / diverge :=
+  | d s e when s < e && 0 < e -> (
+    let j := e - 1;
+    match function_like (major (tag d j)) with
+      | true -> content d s j
+      | false -> j
+  )
+  | _ s _ -> s
+
+let last_word : ref doc -> u32 -> u32 -> u32 / diverge :=
+  | d s e when s < e && 0 < e -> (
+    let j := e - 1;
+    match text.equal (major (tag d j)) "補助記号" with
+      | true -> last_word d s j
+      | false -> j
+  )
+  | _ s _ -> s
+
+let marks : ref doc -> u32 -> u32 -> u32 -> u32 / diverge :=
+  | d s e bits when s < e -> marks d (s + 1) e (bits | mark_of (tag d s))
+  | _ _ _ bits -> bits
+
+let mark_of : str -> u32 :=
+  | t when text.has "読点" t -> 1
+  | t when text.has "句点" t -> 2
+  | t when text.has "括弧" t -> 4
+  | _ -> 0
+
+// 単語 s..e からなる文節を追加する。
+let {pub} add_unit : ref doc -> u32 -> u32 -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | d s e out -> (
+    let h := content d s e;
+    let f := last_word d s e;
+    let m := marks d s e 0;
+    let _ := vec.push s out;
+    let _ := vec.push e out;
+    let _ := vec.push h out;
+    let _ := vec.push ((f & 16777215) | (m << 24)) out;
+    ()
+  )
+
+let flag_text : u32 -> str :=
+  | 0 -> "0"
+  | 1 -> "1"
+  | 2 -> "2"
+  | 3 -> "3"
+  | 4 -> "4"
+  | 5 -> "5"
+  | 6 -> "6"
+  | _ -> "7"
+
+let distance : u32 -> str :=
+  | 1 -> "1"
+  | 2 -> "2"
+  | n when n <= 4 -> "4"
+  | n when n <= 7 -> "7"
+  | _ -> "8"
+
+let small : u32 -> str :=
+  | 0 -> "0"
+  | 1 -> "1"
+  | _ -> "2"
+
+// 文節 i と j の間にあるもの: 読点。ビット 1 は i と同じ助詞を持つ別の文節。
+// bit 2: a は; bit 4: a verb.
+let between : ref doc -> ref (vec u32) -> u32 -> u32 -> str -> u32 -> u32 -> (u32, u32) / diverge :=
+  | d u k j mine commas bits when k < j -> (
+    let f := form d (func_word u k);
+    let c := commas + (flags u k & 1);
+    let same := bit (text.equal f mine) 1;
+    let topic := bit (text.equal f "は") 2;
+    let verb := bit (text.equal (major (tag d (head_word u k))) "動詞") 4;
+    between d u (k + 1) j mine c (bits | same | topic | verb)
+  )
+  | _ _ _ _ _ commas bits -> (commas, bits)
+
+let bit : bool -> u32 -> u32 :=
+  | true n -> n
+  | false _ -> 0
+
+// 「文節 i が文節 j に係る」の素性。ここで i < j < n。
+let {pub} pair_features : ref doc -> ref (vec u32) -> u32 -> u32 -> u32 -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | d u n i j out -> (
+    let at_ := tag d (head_word u i);
+    let af := form d (head_word u i);
+    let bt := tag d (func_word u i);
+    let b := form d (func_word u i);
+    let ct := tag d (head_word u j);
+    let cf := form d (head_word u j);
+    let dt := tag d (func_word u j);
+    let df := form d (func_word u j);
+    let ds := distance (gap i j);
+    let ci := flag_text (flags u i);
+    let cj := flag_text (flags u j);
+    lexical at_ af bt b ct cf dt df out;
+    shape at_ bt b ct dt df ds ci cj out;
+    let nt := tag d (head_word u (i + 1));
+    let nb := form d (func_word u (i + 1));
+    let after_j := after_unit n j;
+    let jb := tag d (head_word u after_j);
+    let jf := form d (func_word u after_j);
+    around bt b ct nt nb jb jf ds df out;
+    match between d u (i + 1) j b 0 0 with
+      | (commas, bits) -> context bt b ct ds (small commas) (flag_text bits) (flag_text (is_last n j)) out
+  )
+
+// j の次の文節。j が最後の場合は存在しない番号になる。
+let after_unit : u32 -> u32 -> u32 :=
+  | n j when j < n && 1 < n - j -> j + 1
+  | _ _ -> 4294967295
+
+let around : str -> str -> str -> str -> str -> str -> str -> str -> str -> mut (vec u32) -> () / alloc, fail oom, state :=
+  | bt b ct nt nb jb jf ds df out -> (
+    two "n-bn" b nt out;
+    three "n-bnc" b nt ct out;
+    two "n-bnb" b nb out;
+    three "n-btnd" bt nb ds out;
+    two "n-bj" b jb out;
+    two "n-bjf" b jf out;
+    three "n-bcj" b ct jb out;
+    three "n-bdfjf" b df jf out
+  )
+
+let gap : u32 -> u32 -> u32 :=
+  | i j when i <= j -> j - i
+  | _ _ -> 0
+
+let is_last : u32 -> u32 -> u32 :=
+  | n j when j < n && (n - j = 1) -> 1
+  | _ _ -> 0
+
+let lexical : str -> str -> str -> str -> str -> str -> str -> str -> mut (vec u32) -> () / alloc, fail oom, state :=
+  | at_ af bt b ct cf dt df out -> (
+    one "p-b" b out;
+    one "p-bt" bt out;
+    one "p-a" at_ out;
+    one "p-c" ct out;
+    one "p-cf" cf out;
+    one "p-af" af out;
+    two "p-bcf" b cf out;
+    two "p-afcf" af cf out;
+    two "p-afc" af ct out;
+    two "p-acf" at_ cf out;
+    two "p-bdf" b df out;
+    two "p-bc" b ct out;
+    two "p-ac" at_ ct out
+  )
+
+let shape : str -> str -> str -> str -> str -> str -> str -> str -> str -> mut (vec u32) -> () / alloc, fail oom, state :=
+  | at_ bt b ct dt df ds ci cj out -> (
+    one "p-d" ds out;
+    two "p-bd" b ds out;
+    two "p-btd" bt ds out;
+    two "p-bci" b ci out;
+    two "p-cid" ci ds out;
+    two "p-cjd" cj ds out;
+    two "p-bcj" b cj out;
+    three "p-bcd" b ct ds out;
+    three "p-btcci" bt ct ci out;
+    three "p-bdci" b ds ci out;
+    three "p-acd" at_ ct ds out;
+    three "p-bdfd" b df ds out;
+    three "p-btdtd" bt dt ds out;
+    two "p-btct" bt ct out;
+    two "p-btdt" bt dt out;
+    two "p-major" (major at_) (major ct) out
+  )
+
+let context : str -> str -> str -> str -> str -> str -> str -> mut (vec u32) -> () / alloc, fail oom, state :=
+  | bt b ct ds commas bits last out -> (
+    two "p-bk" b commas out;
+    two "p-bm" b bits out;
+    three "p-bmc" b bits ct out;
+    three "p-btkd" bt commas ds out;
+    three "p-blc" b last ct out;
+    two "p-kd" commas ds out;
+    two "p-btm" bt bits out
+  )
+
+// ----- モデル -----
+
+// w: 重み。g: 勾配の二乗和 (読み込んだ後は空)。
+let {pub} model := (
+  w : vec f32,
+  g : vec f32,
+)
+
+let nothing : u32 -> f32 :=
+  | _ -> f32 0
+
+let none_yet : u32 -> f64 :=
+  | _ -> 0.0
+
+let {pub} empty_model : () -> model / alloc, fail oom, state, diverge :=
+  | () -> (
+    let m := mut (model (w := vec.empty_in r (), g := vec.empty_in r ()));
+    vec.grow features nothing m.w;
+    vec.grow features nothing m.g;
+    m
+  )
+
+let weight : ref (vec f32) -> u32 -> f64 :=
+  | w i when i < vec.len w -> f64.of_f32 w[i]
+  | _ _ -> 0
+
+// リストの from..to の素性の重みの和。
+let {pub} score : ref model -> ref (vec u32) -> u32 -> u32 -> f64 -> f64 / diverge :=
+  | m fs from to acc when from < to && from < vec.len fs -> score m fs (from + 1) to (acc + weight m.w fs[from])
+  | _ _ _ _ acc -> acc
+
+// 素性 from..to に対し、勾配 `grad` で大きさ 0.1 の AdaGrad を 1 ステップ実行する。
+let {pub} update : mut model -> ref (vec u32) -> u32 -> u32 -> f64 -> () / state, diverge :=
+  | m fs from to grad when from < to && from < vec.len fs -> (
+    let k := fs[from];
+    learn k grad m;
+    update m fs (from + 1) to grad
+  )
+  | _ _ _ _ _ -> ()
+
+let learn : u32 -> f64 -> mut model -> () / state :=
+  | k grad m when k < vec.len m.w && k < vec.len m.g -> (
+    let total := f64.of_f32 m.g[k] + grad * grad;
+    m.g[k] := f64.to_f32 total;
+    let step := 0.05 * grad / math.sqrt (total + 0.000001);
+    let next := f64.of_f32 m.w[k] - step;
+    m.w[k] := f64.to_f32 next;
+  )
+  | _ _ _ -> ()
+
+let {pub} save : str -> ref model -> () / alloc, fail oom, fs.write, state, diverge :=
+  | name m -> (
+    let out := mut (vec.empty_in r ());
+    bytes_of 0 m.w out;
+    let path := "${name}";
+    let _ := fs.write (ref path) (vec.view out);
+    ()
+  )
+
+let bytes_of : u32 -> ref (vec f32) -> mut (vec u8) -> () / alloc, fail oom, state, diverge :=
+  | i w out when i < vec.len w -> (
+    let x := bits.u32 w[i];
+    let _ := vec.push (u8 (x & 255)) out;
+    let _ := vec.push (u8 ((x >> 8) & 255)) out;
+    let _ := vec.push (u8 ((x >> 16) & 255)) out;
+    let _ := vec.push (u8 (x >> 24)) out;
+    bytes_of (i + 1) w out
+  )
+  | _ _ _ -> ()
+
+let floats_of : u32 -> ref (vec u8) -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | i raw out when i < vec.len raw && 4 <= vec.len raw - i -> (
+    let x := u32 raw[i] | (u32 raw[i + 1] << 8) | (u32 raw[i + 2] << 16) | (u32 raw[i + 3] << 24);
+    let _ := vec.push (bits.f32 x) out;
+    floats_of (i + 4) raw out
+  )
+  | _ _ _ -> ()
+
+let {pub} bare_model : () -> model :=
+  | () -> model (w := vec.empty_in r (), g := vec.empty_in r ())
+
+// `save` が書き出した重みを読み込む。
+let {pub} load_into : str -> mut model -> () / alloc, fail oom, fs.read, state, diverge :=
+  | name m -> (
+    let raw := mut (vec.empty_in r ());
+    let path := "${name}";
+    let _ := fs.read_into (ref path) raw;
+    floats_of 0 raw m.w
+  )
+
+// ----- 復号 -----
+
+// 作業領域: 全候補の素性とその開始位置、スコア、動的計画法の表。
+let {pub} scratch := (
+  feats  : vec u32,
+  starts : vec u32,
+  table  : vec f64,
+  best   : vec f64,
+  back   : vec u32,
+)
+
+let {pub} empty_scratch : () -> scratch :=
+  | () -> scratch (
+    feats := vec.empty_in r (), starts := vec.empty_in r (), table := vec.empty_in r (),
+    best := vec.empty_in r (), back := vec.empty_in r ()
+  )
+
+let {pub} reset : mut scratch -> () / state :=
+  | s -> (
+    vec.truncate 0 s.feats;
+    vec.truncate 0 s.starts;
+  )
+
+// 単語 lo..hi を文節に分割する。
+let {pub} chunk : ref model -> ref doc -> u32 -> u32 -> mut scratch -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | m d lo hi s out -> (
+    vec.truncate 0 out;
+    chunk_from m d lo lo (lo + 1) hi s out
+  )
+
+let chunk_from : ref model -> ref doc -> u32 -> u32 -> u32 -> u32 -> mut scratch -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | m d lo start i hi s out when i < hi -> (
+    reset s;
+    chunk_features d lo i hi s.feats;
+    let n := vec.len s.feats;
+    match 0 < score m s.feats 0 n 0 with
+      | true -> (
+        add_unit d start i out;
+        chunk_from m d lo i (i + 1) hi s out
+      )
+      | false -> chunk_from m d lo start (i + 1) hi s out
+  )
+  | _ d _ start _ hi _ out when start < hi -> add_unit d start hi out
+  | _ _ _ _ _ _ _ _ -> ()
+
+let zeros : u32 -> mut scratch -> () / alloc, fail oom, state, diverge :=
+  | n s -> (
+    vec.truncate 0 s.table;
+    vec.truncate 0 s.best;
+    vec.truncate 0 s.back;
+    vec.grow n none_yet s.table;
+    vec.grow n none_yet s.best;
+    let zero : u32 := 0;
+    vec.fill zero n s.back;
+  )
+
+let get : ref (vec f64) -> u32 -> f64 :=
+  | v i when i < vec.len v -> v[i]
+  | _ _ -> 0
+
+let set : u32 -> f64 -> mut (vec f64) -> () / state :=
+  | i x v when i < vec.len v -> (
+    v[i] := x;
+  )
+  | _ _ _ -> ()
+
+let note : u32 -> u32 -> mut (vec u32) -> () / state :=
+  | i x v when i < vec.len v -> (
+    v[i] := x;
+  )
+  | _ _ _ -> ()
+
+// table[i*n+j]: 「i が j に係る」のスコア。
+let fill_row : ref model -> ref doc -> ref (vec u32) -> u32 -> u32 -> u32 -> mut scratch -> () / alloc, fail oom, state, diverge :=
+  | m d u n i j s when j < n -> (
+    reset s;
+    pair_features d u n i j s.feats;
+    let len := vec.len s.feats;
+    set (i * n + j) (score m s.feats 0 len 0) s.table;
+    fill_row m d u n i (j + 1) s
+  )
+  | _ _ _ _ _ _ _ -> ()
+
+// どの木も文節 i から出る辺はちょうど 1 本なので、i の行のスコアを対数確率に
+// 正規化しても最良の木は変わらない。そのため生のスコアを使う。
+let fill_rows : ref model -> ref doc -> ref (vec u32) -> u32 -> u32 -> mut scratch -> () / alloc, fail oom, state, diverge :=
+  | m d u n i s when i + 1 < n -> (
+    fill_row m d u n i (i + 1) s;
+    fill_rows m d u n (i + 1) s
+  )
+  | _ _ _ _ _ _ -> ()
+
+// best[i*n+j] (i <= j): 単語 i..j がすべて直接または間接に j に係るときの
+// 最良スコア (j 自身の辺は含まない)。back: j の直接の子のうち最も左の k。
+let split : u32 -> u32 -> u32 -> u32 -> f64 -> u32 -> mut scratch -> () / state, diverge :=
+  | n i j k top arg s when k < j -> (
+    let x := get s.best (i * n + k) + get s.table (k * n + j) + get s.best ((k + 1) * n + j);
+    match top < x with
+      | true -> split n i j (k + 1) x k s
+      | false -> split n i j (k + 1) top arg s
+  )
+  | n i j _ top arg s -> (
+    set (i * n + j) top s.best;
+    note (i * n + j) arg s.back
+  )
+
+let spans : u32 -> u32 -> u32 -> mut scratch -> () / state, diverge :=
+  | n width i s when width < n && i + width < n -> (
+    split n i (i + width) i (0 - 100000000.0) i s;
+    spans n width (i + 1) s
+  )
+  | n width _ s when width + 1 < n -> spans n (width + 1) 0 s
+  | _ _ _ _ -> ()
+
+let trace : u32 -> u32 -> u32 -> ref (vec u32) -> mut (vec u32) -> () / state, diverge :=
+  | n i j back heads when i < j -> (
+    let k := at back (i * n + j);
+    note k j heads;
+    trace n i k back heads;
+    trace n (k + 1) j back heads
+  )
+  | _ _ _ _ _ -> ()
+
+// u の各文節の係り先。最後の文節が根で、自分自身の番号を持つ。
+let {pub} parse_units : ref model -> ref doc -> ref (vec u32) -> mut scratch -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | m d u s heads -> (
+    let n := units_in u;
+    vec.truncate 0 heads;
+    let zero : u32 := 0;
+    vec.fill zero n heads;
+    match 1 < n with
+      | true -> (
+        zeros (n * n) s;
+        fill_rows m d u n 0 s;
+        spans n 1 0 s;
+        trace n 0 (n - 1) s.back heads;
+        note (n - 1) (n - 1) heads
+      )
+      | false -> ()
+  )

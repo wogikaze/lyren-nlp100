@@ -1,0 +1,44 @@
+// 37. 名詞の出現頻度: コーパス中の出現頻度上位 20 の名詞 (数詞を除く)。
+let env.core.(
+  array.(vec),
+  bool.(false, true),
+  effect.(diverge, fail, log, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  num.(u32),
+  option.(none, some),
+  text.(str, string),
+)
+let env.deps.nlp.util.tally
+let env.std.(hash_map, hash_map.(hash_map), host.(success), io.(println), text, vec)
+
+let r := arena 4000000000
+
+let step : mut (hash_map string u32) -> u32 -> str -> u32 / alloc, fail oom, state, diverge :=
+  | counts total line -> match tally.token line with
+    | some (surface, p1, p2) -> (
+      match tally.is_noun surface p1 p2 with
+        | true -> (tally.add surface counts; total + 1)
+        | false -> total
+    )
+    | none -> total
+
+let printed : u32 -> ref (vec tally.row) -> () / log, diverge :=
+  | i v when i < 20 && i < vec.len v -> (
+    println "${i + 1}\t${v[i].word}\t${v[i].count}";
+    printed (i + 1) v
+  )
+  | _ _ -> ()
+
+let main :=
+  | () -> (
+    let body := tally.tokens ();
+    let counts : hash_map string u32 := mut (hash_map.empty_in r);
+    let total := text.lines (step counts) 0 (string.view body);
+    let rows := mut (vec.empty_in r ());
+    tally.ranked counts rows;
+    println "総名詞数(数詞を除く): ${total}、異なり語数: ${hash_map.size counts}";
+    println "順位\t名詞\t出現頻度";
+    printed 0 rows;
+    success
+  )

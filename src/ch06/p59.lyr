@@ -1,0 +1,118 @@
+// 59: 国ベクトルを t-SNE で平面に写し、57 の k-means クラスタで色分けして
+// public/ch06/tsne.svg に書き出す。
+let env.core.(
+  array.(vec),
+  bool.(bool, decide_bool, false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f64, u32, u64),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.deps.nlp.embed.cluster
+let env.deps.nlp.embed.countries
+let env.deps.nlp.util.num
+let env.deps.nlp.util.svgplot
+let env.std.(fs, host.(success), io.(println), num.f64, vec)
+
+let r := arena 100000000
+
+// 位置 i から 1 つおきに並ぶ y の数の最小値と最大値。
+let range : u32 -> ref (vec f64) -> f64 -> f64 -> (f64, f64) / diverge :=
+  | i y low high when i < vec.len y -> (
+    let v := y[i];
+    let l := match v < low with
+      | true -> v
+      | false -> low;
+    let h := match high < v with
+      | true -> v
+      | false -> high;
+    range (i + 2) y l h
+  )
+  | _ _ low high -> (low, high)
+
+let points : u32 -> ref (vec f64) -> ref (vec u32) -> ref (vec string) -> f64 -> f64 -> f64 -> f64 -> mut svgplot.canvas -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i y labels names xlow xwide ylow ywide picture when i < vec.len names -> (
+    let px := 30.0 + 900.0 * (y[i * 2] - xlow) / xwide;
+    let py := 30.0 + 700.0 * (y[i * 2 + 1] - ylow) / ywide;
+    let fill := svgplot.color labels[i];
+    svgplot.circle px py 4.0 fill picture;
+    label (px + 5.0) (py + 3.0) fill names[i] picture;
+    points (i + 1) y labels names xlow xwide ylow ywide picture
+  )
+  | _ _ _ _ _ _ _ _ _ -> ()
+
+let label : f64 -> f64 -> str -> ref string -> mut svgplot.canvas -> () / alloc, fail oom, state, diverge :=
+  | x y fill name picture -> svgplot.text x y "start" fill (string.view name) picture
+
+let coordinates : u32 -> ref (vec f64) -> ref (vec u32) -> ref (vec string) -> () / alloc, fail oom, fail bounds, log, diverge :=
+  | i y labels names when i < vec.len names && i < 10 -> (
+    let a := num.fixed 3 y[i * 2];
+    let b := num.fixed 3 y[i * 2 + 1];
+    line names[i] a b labels[i];
+    coordinates (i + 1) y labels names
+  )
+  | _ _ _ _ -> ()
+
+let line : ref string -> string -> string -> u32 -> () / log :=
+  | name a b c -> println "${string.view name}: (${a}, ${b}) cluster ${c}"
+
+// 57 のラベル: seed 0..19 のうち最良のもの (どれかはプログラム 57 が表示する)。
+let best : u32 -> u32 -> f64 -> u32 -> ref (vec f64) -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | seed n least at x when seed < 20 -> (
+    let labels := mut (vec.empty_in r ());
+    match cluster.kmeans n 5 300 (u64 seed) x labels with
+      | (_, total) -> match total < least with
+        | true -> best (seed + 1) n total seed x
+        | false -> best (seed + 1) n least at x
+  )
+  | _ _ _ at _ -> at
+
+let plot : ref (vec f64) -> ref (vec u32) -> ref (vec string) -> () / alloc, fail oom, fail bounds, fs.write, log, state, diverge :=
+  | y labels names -> (
+    match 1 < vec.len y with
+      | false -> println "no points"
+      | true -> match range 0 y y[0] y[0] with
+        | (xlow, xhigh) -> match range 1 y y[1] y[1] with
+          | (ylow, yhigh) -> (
+            let picture := mut (svgplot.empty_in r);
+            svgplot.begin 1040.0 760.0 picture;
+            points 0 y labels names xlow (xhigh - xlow) ylow (yhigh - ylow) picture;
+            svgplot.finish picture;
+            save picture
+          )
+  )
+
+let save : ref svgplot.canvas -> () / alloc, fail oom, fs.write, log :=
+  | picture -> (
+    let path := "${"public/ch06/tsne.svg"}";
+    let body := svgplot.whole picture;
+    match fs.write_text (ref path) (ref body) with
+      | ok _ -> println "plot written to public/ch06/tsne.svg"
+      | err _ -> println "cannot write public/ch06/tsne.svg"
+  )
+
+let main :=
+  | () -> (
+    let names := mut (vec.empty_in r ());
+    let x := mut (vec.empty_in r ());
+    match countries.load names x with
+      | false -> println "cannot load the country vectors"
+      | true -> (
+        let n := vec.len names;
+        let seed := best 0 n 1000000000000.0 0 x;
+        let labels := mut (vec.empty_in r ());
+        let _ := cluster.kmeans n 5 300 (u64 seed) x labels;
+        let y := mut (vec.empty_in r ());
+        let kl := cluster.tsne n 300 20.0 1000 100.0 (u64 1) x y;
+        let shown := num.fixed 4 kl;
+        println "${n} countries, perplexity 20, 1000 iterations, learning rate 100";
+        println "final KL divergence: ${shown}";
+        println "k-means seed for the colours: ${seed}";
+        coordinates 0 y labels names;
+        println "...";
+        plot y labels names
+      );
+    success
+  )

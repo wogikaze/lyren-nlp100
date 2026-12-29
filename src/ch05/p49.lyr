@@ -1,0 +1,67 @@
+// 49. 『吾輩は猫である』の冒頭のトークン数を数える。
+//
+// 第 10 章で使った 3 つのトークナイザ(Qwen2.5、SmolLM2、GPT-2)を比べる。
+let env.core.(
+  array.(slice, vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u8, u32),
+  text.(str, string),
+)
+let env.deps.nlp.llm.bpe
+let env.deps.nlp.ml.fmath
+let env.std.(host.(success), io.(println), text.builder, vec)
+
+let r := arena 4000000000
+
+// 段落の間は改行 1 つ。
+let passage := "吾輩は猫である。名前はまだ無い。\nどこで生れたかとんと見当がつかぬ。何でも薄暗いじめじめした所でニャーニャー泣いていた事だけは記憶している。吾輩はここで始めて人間というものを見た。しかもあとで聞くとそれは書生という人間中で一番獰悪な種族であったそうだ。この書生というのは時々我々を捕えて煮て食うという話である。しかしその当時は何という考もなかったから別段恐しいとも思わなかった。ただ彼の掌に載せられてスーと持ち上げられた時何だかフワフワした感じがあったばかりである。掌の上で少し落ちついて書生の顔を見たのがいわゆる人間というものの見始であろう。この時妙なものだと思った感じが今でも残っている。第一毛をもって装飾されべきはずの顔がつるつるしてまるで薬缶だ。その後猫にもだいぶ逢ったがこんな片輪には一度も出会わした事がない。のみならず顔の真中があまりに突起している。そうしてその穴の中から時々ぷうぷうと煙を吹く。どうも咽せぽくて実に弱った。これが人間の飲む煙草というものである事はようやくこの頃知った。"
+
+// UTF-8 の先頭バイト(継続バイトでないもの)を数える。
+let characters : u32 -> u32 -> slice u8 -> u32 / diverge :=
+  | i n bytes when i < slice.len bytes -> (
+    let next := n + starts bytes[i];
+    characters (i + 1) next bytes
+  )
+  | _ n _ -> n
+
+let starts : u8 -> u32 :=
+  | b when (128 <= b) && (b < 192) -> 0
+  | _ -> 1
+
+// 先頭の count 個のトークンを「|」で区切って並べる。
+let pieces : u32 -> u32 -> ref (vec u32) -> ref bpe.tok -> mut builder.builder -> () / alloc, fail oom, state, diverge :=
+  | i count ids t out when i < count && i < vec.len ids -> (
+    let text := bpe.piece ids[i] t;
+    builder.add (string.view text) out;
+    builder.add "|" out;
+    pieces (i + 1) count ids t out
+  )
+  | _ _ _ _ _ -> ()
+
+let measure : str -> ref string -> u32 -> () / alloc, fail oom, fail bounds, fs.read, log, state, diverge :=
+  | label name chars -> (
+    let t := mut (bpe.new ());
+    bpe.load (string.view name) t;
+    let ids := mut (vec.empty_in r ());
+    bpe.encode passage ids t;
+    let ratio := fmath.shown4 (fmath.of_u32 (vec.len ids) / fmath.of_u32 chars);
+    println "${label}: ${vec.len ids} tokens (${ratio} tokens per character)";
+    let head := mut (builder.empty_in r);
+    pieces 0 20 ids t head;
+    println "  first 20: ${builder.view head}"
+  )
+
+let main :=
+  | () -> (
+    let chars := characters 0 0 (str.bytes passage);
+    println "characters: ${chars}";
+    let qwen := "${"qwen"}";
+    let smol := "${"smollm2"}";
+    let gpt := "${"gpt2"}";
+    measure "Qwen2.5" (ref qwen) chars;
+    measure "SmolLM2" (ref smol) chars;
+    measure "GPT-2" (ref gpt) chars;
+    success
+  )

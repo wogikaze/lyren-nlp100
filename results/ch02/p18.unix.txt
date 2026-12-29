@@ -1,0 +1,24 @@
+$ cut -f 1 $F | sort | uniq -c | sort -k1,1nr -k2 | head -n 10
+    118 James
+    111 William
+    108 John
+    108 Robert
+     92 Mary
+     75 Charles
+     74 Michael
+     73 Elizabeth
+     70 Joseph
+     60 Margaret
+$ cmp <(.work/bin/ch02_p18) <(cut -f 1 $F | sort | uniq -c | sort -k1,1nr -k2 | awk '{print $1, $2}') && echo 'all lines: same'
+all lines: same
+$ cut -f 1 $F | sort | uniq -c | sort -rn | head -n 10
+    118 James
+    111 William
+    108 Robert
+    108 John
+     92 Mary
+     75 Charles
+     74 Michael
+     73 Elizabeth
+     70 Joseph
+     60 Margaret

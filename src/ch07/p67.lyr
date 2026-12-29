@@ -1,0 +1,54 @@
+// 67. train.tsv と dev.tsv の正解率、適合率、再現率、F1。
+let env.core.(
+  array.(slice, vec),
+  bool.(true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, f64, i64, u32),
+  option.(none, some),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.deps.nlp.util.num
+let env.deps.nlp.ml.sst
+let env.std.(host.(success), io.(println), num.f64, vec)
+
+let r := arena 4000000000
+let answer : mut sst.vocab -> mut sst.data -> mut sst.data -> mut sst.model -> () / alloc, fail oom, fail bounds, log, state, diverge :=
+  | v train dev m -> (
+    println "       accuracy  precision  recall  F1";
+    report "train" train m;
+    report "dev  " dev m
+  )
+
+let report : str -> ref sst.data -> ref sst.model -> () / alloc, fail oom, fail bounds, log, diverge :=
+  | name d m -> match sst.confusion d m with
+    | (tn, fp, fneg, tp) -> (
+      let accuracy := ratio (tn + tp) (tn + fp + fneg + tp);
+      let precision := ratio tp (tp + fp);
+      let recall := ratio tp (tp + fneg);
+      let f1 := ratio (tp + tp) (tp + tp + fp + fneg);
+      println "${name}  ${num.fixed 4 accuracy}    ${num.fixed 4 precision}     ${num.fixed 4 recall}  ${num.fixed 4 f1}"
+    )
+
+let ratio : u32 -> u32 -> f64 :=
+  | a b -> f64.of_i64 (i64 a) / f64.of_i64 (i64 b)
+
+// train と dev のデータと、p62 が保存したモデルを用意して本体を呼ぶ。
+let main :=
+  | () -> (
+    let v := mut (sst.new_vocab ());
+    let train := mut (sst.new_data ());
+    let dev := mut (sst.new_data ());
+    match sst.load_both v train dev with
+      | ok () -> (
+        let m := mut (sst.new_model (vec.len v.words));
+        let path := "${"data/ch07_model.f32"}";
+        match sst.load_model (ref path) m with
+          | ok true -> answer v train dev m
+          | _ -> println "run p62 first"
+      )
+      | err _ -> println "run p60 first";
+    success
+  )

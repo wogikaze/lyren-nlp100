@@ -1,0 +1,81 @@
+// 46. お題を決めて川柳の案を 10 個作らせる。作った案は問題 47、48 で使うので data/llm/senryu.txt に保存する。
+let env.core.(
+  array.(vec),
+  option.(none, some),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32, u64),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.deps.nlp.llm.bpe
+let env.deps.nlp.llm.llm
+let env.deps.nlp.llm.llmchat
+let env.deps.nlp.llm.llmgen
+let env.std.(fs, host.(success), io.(println), text, text.builder, vec)
+
+let r := arena 4000000000
+
+// 1 回目は「10 個作って」とまとめて頼む。このモデルは断ることがあるので、
+// 2 回目以降は 1 句ずつ、乱数の種を変えて 10 回頼む。
+let all_at_once := "お題「月曜日」で川柳を10個作ってください。川柳は五・七・五の17音の短い詩です。1行に1つずつ、番号を付けて書いてください。"
+
+let one_by_one := "お題「月曜日」で、五・七・五の川柳を一句詠んでください。句だけを1行で答えてください。"
+
+// 会話 (system と user) を作り、温度 0.8、top-p 0.9 で応答を生成する。
+let ask : str -> u64 -> u32 -> mut builder.builder -> mut llm.model -> ref bpe.tok -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | request seed max reply m t -> (
+    let chat := mut (builder.empty_in r);
+    llmchat.begin chat;
+    llmgen.turn "user" request chat;
+    llmchat.respond (ref (llmchat.sampled max (f32 0.8) 90 seed)) chat reply m t
+  )
+
+let first_line : str -> str / diverge :=
+  | body -> match text.cut "\n" (text.trim body) with
+    | some (line, _) -> line
+    | none -> text.trim body
+
+let poems : u32 -> u64 -> mut builder.builder -> mut llm.model -> ref bpe.tok -> () / alloc, fail oom, fail bounds, state, log, diverge :=
+  | k seed saved m t when k <= 10 -> (
+    let reply := mut (builder.empty_in r);
+    ask one_by_one seed 40 reply m t;
+    let line := "${first_line (builder.view reply)}";
+    println "${k}. ${line}";
+    builder.add (string.view line) saved;
+    builder.add "\n" saved;
+    poems (k + 1) (seed + 1) saved m t
+  )
+  | _ _ _ _ _ -> ()
+
+let compose : mut llm.model -> ref bpe.tok -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.write, state, log, diverge :=
+  | m t -> (
+    let reply := mut (builder.empty_in r);
+    ask all_at_once 7 350 reply m t;
+    println "user:";
+    println "${all_at_once}";
+    println "";
+    println "assistant:";
+    println "${builder.view reply}";
+    println "";
+    println "user (10 回):";
+    println "${one_by_one}";
+    println "";
+    let saved := mut (builder.empty_in r);
+    poems 1 1 saved m t;
+    let path := "${"data/llm/senryu.txt"}";
+    let body := "${builder.view saved}";
+    match fs.write_text (ref path) (ref body) with
+      | ok _ -> ()
+      | err _ -> println "cannot write data/llm/senryu.txt"
+  )
+
+let main :=
+  | () -> (
+    let t := mut (bpe.new ());
+    let m := mut (llm.new ());
+    llmchat.load 1024 t m;
+    compose m t;
+    success
+  )

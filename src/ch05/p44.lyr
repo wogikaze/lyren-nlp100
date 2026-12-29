@@ -1,0 +1,40 @@
+// 44. 路線についての問いかけに答えさせる。
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  text.(str, string),
+)
+let env.deps.nlp.llm.bpe
+let env.deps.nlp.llm.llm
+let env.deps.nlp.llm.llmchat
+let env.deps.nlp.llm.llmgen
+let env.deps.nlp.llm.llmq2
+let env.std.(host.(success), io.(println), text.builder, vec)
+
+let r := arena 4000000000
+
+let ask : mut llm.model -> ref bpe.tok -> () / alloc, fail oom, fail bounds, state, log, diverge :=
+  | m t -> (
+    let chat := mut (builder.empty_in r);
+    llmchat.begin chat;
+    llmgen.turn "user" llmq2.first chat;
+    let reply := mut (builder.empty_in r);
+    llmchat.respond (ref (llmchat.greedy 200)) chat reply m t;
+    println "user:";
+    println "${llmq2.first}";
+    println "";
+    println "assistant:";
+    println "${builder.view reply}"
+  )
+
+let main :=
+  | () -> (
+    let t := mut (bpe.new ());
+    let m := mut (llm.new ());
+    llmchat.load 1024 t m;
+    ask m t;
+    success
+  )

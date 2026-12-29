@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.vite/
+.work/
+data/
+*.log
+__pycache__/
+reference/*.html

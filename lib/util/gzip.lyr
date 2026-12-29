@@ -1,0 +1,77 @@
+// env.deps.nlp.util.gzip: .gz ファイルの中身を取り出す。DEFLATE ストリームを包む RFC 1952 の
+// 枠を読み、中身の展開は env.std.compress.deflate が行う。CRC は検査せず、
+// 末尾に記録された長さは検査する。複数メンバーからなるファイルは最後まで読む。
+let env.core.(
+  array.(slice, vec),
+  bool.(false, true),
+  effect.(diverge, fail, state),
+  failure.(oom),
+  mem.(alloc, mut),
+  num.(u32, u8),
+  option.(none, option, some),
+  text.(bytes),
+)
+let env.std.(compress.deflate, compress.deflate.(cut, damaged, flaw), vec)
+
+// gzip のバイト列が表す内容を out に追加する。`limit` は展開後サイズの上限。
+// deflate と同じく、damaged または cut で失敗する。
+let {pub} unpack :
+  u32 -> bytes -> mut {r} (vec u8) -> () / alloc, fail oom, fail flaw, state r, diverge :=
+  | limit data out -> member limit data 0 out
+
+let member :
+  u32 -> bytes -> u32 -> mut {r} (vec u8) -> () / alloc, fail oom, fail flaw, state r, diverge :=
+  | limit data at out when at < slice.len data && 18 <= slice.len data - at -> (
+    if_gzip data at;
+    let start := body data at;
+    let stop  := deflate.stream limit out start data;
+    match stop < slice.len data && 8 <= slice.len data - stop with
+      | true  -> member limit data (stop + 8) out
+      | false -> ()
+  )
+  | _ data at _ -> (
+    match at < slice.len data with
+      | true  -> fail cut
+      | false -> ()
+  )
+
+let if_gzip : bytes -> u32 -> () / fail flaw :=
+  | data at when at < slice.len data && 2 <= slice.len data - at -> (
+    match (data[at], data[at + 1]) with
+      | (31, 139) -> ()
+      | _ -> fail (damaged at)
+  )
+  | _ at -> fail (damaged at)
+
+// 位置 `at` から始まるメンバーの deflate ストリームの先頭バイトの位置。
+let body : bytes -> u32 -> u32 / fail flaw, diverge :=
+  | data at when at < slice.len data && 10 <= slice.len data - at -> (
+    let flags := data[at + 3];
+    let p := at + 10;
+    let q := match flags & 4 with
+      | 0 -> p
+      | _ -> extra data p;
+    let s := match flags & 8 with
+      | 0 -> q
+      | _ -> past_zero data q;
+    let t := match flags & 16 with
+      | 0 -> s
+      | _ -> past_zero data s;
+    match flags & 2 with
+      | 0 -> t
+      | _ -> t + 2
+  )
+  | _ at -> fail (damaged at)
+
+let extra : bytes -> u32 -> u32 / fail flaw :=
+  | data p when p < slice.len data && 2 <= slice.len data - p ->
+    p + 2 + (u32 data[p] | (u32 data[p + 1] << 8))
+  | _ p -> fail (damaged p)
+
+let past_zero : bytes -> u32 -> u32 / diverge :=
+  | data p when p < slice.len data -> (
+    match data[p] with
+      | 0 -> p + 1
+      | _ -> past_zero data (p + 1)
+  )
+  | _ p -> p

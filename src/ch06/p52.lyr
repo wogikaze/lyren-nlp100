@@ -1,0 +1,47 @@
+// 52: "United_States" に最も類似する 10 語 (全語彙が対象)。
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  result.(err, ok),
+  text.(string),
+)
+let env.deps.nlp.util.num
+let env.deps.nlp.embed.w2v
+let env.std.(host.(success), io.(println), num.f64, vec)
+
+let r := arena 1000000
+
+let show : u32 -> ref w2v.best -> () / alloc, fail oom, fail bounds, log, diverge :=
+  | i hits when i < vec.len hits.scores -> (
+    let cos := num.fixed 6 (f64.of_f32 hits.scores[i]);
+    line cos hits.words[i];
+    show (i + 1) hits
+  )
+  | _ _ -> ()
+
+let line : string -> ref string -> () / log :=
+  | cos w -> println "${cos}  ${string.view w}"
+
+let main :=
+  | () -> (
+    let wanted := mut (vec.empty_in r ());
+    let _ := vec.push "${"United_States"}" wanted;
+    let vals := mut (vec.empty_in r ());
+    let ids := mut (vec.empty_in r ());
+    match w2v.find wanted vals ids with
+      | err _ -> println "cannot read the vector file"
+      | ok 0 -> println "United_States is not in the file"
+      | ok _ -> (
+        let hits := mut (w2v.empty_best ());
+        match w2v.nearest vals 10 ids hits with
+          | err _ -> println "cannot read the vector file"
+          | ok n -> (
+            println "${n} words compared";
+            show 0 hits
+          )
+      );
+    success
+  )

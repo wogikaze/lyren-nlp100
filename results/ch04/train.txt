@@ -1,0 +1,13 @@
+$ lyr run --memory 1024 src/ch04/train.lyr
+train sentences: 7050, test sentences: 543
+epoch done
+epoch done
+epoch done
+epoch done
+epoch done
+epoch done
+epoch done
+epoch done
+bunsetsu boundaries: precision 98.28% recall 99.06% F1 98.67%
+dependency accuracy (gold bunsetsu): 3435/4023 = 85.38%
+sentences with every arc right: 245/543 = 45.12%

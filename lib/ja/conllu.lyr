@@ -1,0 +1,146 @@
+// env.deps.nlp.ja.conllu: UD_Japanese-GSD の CoNLL-U ファイルの文。単語、XPOS、
+// 係り先、MISC 列の文節境界、正解の文節係り受け木。
+let env.core.(
+  array.(vec),
+  bool.(bool, false, true),
+  effect.(diverge, fail, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  num.(u32),
+  option.(none, option, some),
+  result.(err, ok, result),
+  text.(str, string),
+)
+let env.deps.nlp.ja.dep
+let env.std.(fs, host.(io_error), parse, text, vec)
+
+let r := arena 4000000000
+
+let {pub} corpus := (
+  words  : dep.doc,
+  // 単語ごと: 係り先 (文内の 1 始まりの番号、根は 0) と「文節の先頭かどうか」
+  heads  : vec u32,
+  begins : vec u32,
+  // 各文の最初の単語の番号と、末尾に全単語数
+  starts : vec u32,
+  // 各文の生テキスト
+  texts  : vec string,
+)
+
+let {pub} sentences : ref corpus -> u32 :=
+  | c when 0 < vec.len c.starts -> vec.len c.starts - 1
+  | _ -> 0
+
+let {pub} first : ref corpus -> u32 -> u32 :=
+  | c i when i < vec.len c.starts -> c.starts[i]
+  | _ _ -> 0
+
+let value : ref (vec u32) -> u32 -> u32 :=
+  | v i when i < vec.len v -> v[i]
+  | _ _ -> 0
+
+let number : str -> u32 :=
+  | s -> match parse.natural 1000000 s with
+    | ok n when n <= 1000000 -> u32 n
+    | _ -> 0
+
+let next_column : str -> (str, str) :=
+  | line -> match text.cut "\t" line with
+    | some (a, b) -> (a, b)
+    | none -> (line, "")
+
+// ID FORM LEMMA UPOS XPOS FEATS HEAD DEPREL DEPS MISC (各列)
+let word_line : str -> mut corpus -> () / alloc, fail oom, state :=
+  | line c -> match next_column line with
+    | (id, a) -> match next_column a with
+      | (form, b) -> match next_column b with
+        | (_, d) -> match next_column d with
+          | (_, e) -> match next_column e with
+            | (xpos, f) -> match next_column f with
+              | (_, g) -> (
+                match next_column g with
+                  | (head, h) -> (
+                    dep.push_word form xpos c.words;
+                    let _ := vec.push (number head) c.heads;
+                    let _ := vec.push (begin_of h) c.begins;
+                    ()
+                  )
+              )
+
+let begin_of : str -> u32 :=
+  | misc when text.has "BunsetuBILabel=B" misc -> 1
+  | _ -> 0
+
+let line_in : mut corpus -> () -> str -> () / alloc, fail oom, state :=
+  | c () line -> match text.drop_start "# text = " line with
+    | some t -> (
+      let _ := vec.push (vec.len c.heads) c.starts;
+      let _ := vec.push "${t}" c.texts;
+      ()
+    )
+    | none -> (
+      match text.starts "#" line || text.has "-\t" line with
+        | true -> ()
+        | false -> (
+          match text.has "\t" line with
+            | true -> word_line line c
+            | false -> ()
+        )
+    )
+
+let {pub} read : str -> mut corpus -> () / alloc, fail oom, fs.read, state, diverge :=
+  | name c -> (
+    let path := "${name}";
+    match fs.read_to_string (ref path) with
+      | ok body -> text.lines (line_in c) () (string.view body)
+      | err _ -> ();
+    let _ := vec.push (vec.len c.heads) c.starts;
+    ()
+  )
+
+let {pub} empty : () -> corpus :=
+  | () -> corpus (
+    words := dep.empty_doc (), heads := vec.empty_in r (), begins := vec.empty_in r (),
+    starts := vec.empty_in r (), texts := vec.empty_in r ()
+  )
+
+// ----- 1 文 (単語 lo..hi) の正解文節 -----
+
+let {pub} units : ref corpus -> u32 -> u32 -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | c lo hi out -> (
+    vec.truncate 0 out;
+    units_from c lo (lo + 1) hi out
+  )
+
+let units_from : ref corpus -> u32 -> u32 -> u32 -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | c start i hi out when i < hi -> (
+    match value c.begins i with
+      | 1 -> (
+        dep.add_unit c.words start i out;
+        units_from c i (i + 1) hi out
+      )
+      | _ -> units_from c start (i + 1) hi out
+  )
+  | c start _ hi out when start < hi -> dep.add_unit c.words start hi out
+  | _ _ _ _ _ -> ()
+
+// 単語 w を含む文節。
+let {pub} unit_of : ref (vec u32) -> u32 -> u32 -> u32 / diverge :=
+  | u w b when b + 1 < dep.units_in u && dep.unit_stop u b <= w -> unit_of u w (b + 1)
+  | _ _ b -> b
+
+// 文節 b の正解の係り先。文節内の単語のうち、係り先が文節の外にあるものの
+// 係り先を使う。根の文節は自分自身の番号を持つ。
+let {pub} gold_head : ref corpus -> ref (vec u32) -> u32 -> u32 -> u32 -> u32 / diverge :=
+  | c u lo b w when w < dep.unit_stop u b -> (
+    let h := value c.heads w;
+    match 0 < h with
+      | true -> (
+        let target := unit_of u (lo + h - 1) 0;
+        match target < b || b < target with
+          | true -> target
+          | false -> gold_head c u lo b (w + 1)
+      )
+      | false -> b
+  )
+  | _ _ _ b _ -> b

@@ -1,0 +1,25 @@
+$ lyr run --memory 1024 src/ch10/p95.lyr
+prompt (40 tokens):
+<|im_start|>system
+You are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>
+<|im_start|>user
+What do you call a sweet eaten after dinner?<|im_end|>
+<|im_start|>assistant
+
+response:
+A sweet eaten after dinner is called a "dessert." It's a delightful combination of sweet and savory ingredients, often served with a side of bread, cheese, or crackers.
+
+prompt (103 tokens):
+<|im_start|>system
+You are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>
+<|im_start|>user
+What do you call a sweet eaten after dinner?<|im_end|>
+<|im_start|>assistant
+A sweet eaten after dinner is called a "dessert." It's a delightful combination of sweet and savory ingredients, often served with a side of bread, cheese, or crackers.<|im_end|>
+<|im_start|>user
+Please give me the plural form of the word with its spelling in reverse order.<|im_end|>
+<|im_start|>assistant
+
+response:
+A dessert is called a "dessert."
+

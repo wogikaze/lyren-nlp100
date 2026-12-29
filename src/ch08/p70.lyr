@@ -1,0 +1,114 @@
+// 70. GoogleNews から単語埋め込み行列 E を切り出す。SST-2 が使う単語だけで、0 行目は <PAD>。
+let env.core.(
+  arith.(bits),
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  option.(none, some),
+  result.(err, ok, result),
+  text.(str, string),
+)
+let env.deps.nlp.ml.emb
+let env.deps.nlp.util.tio
+let env.std.(fs, host.(io_error, success), io.(println), text, text.builder, text.builder.(builder), vec)
+
+let r := arena 4000000000
+
+// SST の tsv ファイルの全単語を、欲しい単語の表に入れる。
+let want_word : mut emb.table -> u32 -> str -> u32 / alloc, fail oom, state, diverge :=
+  | t n word -> (
+    match emb.id_of word t with
+      | 0 -> emb.push_word word t
+      | _ -> ();
+    n
+  )
+
+let want_line : mut emb.table -> u32 -> str -> u32 / alloc, fail oom, state, diverge :=
+  | t n line when 0 < n -> (
+    match text.cut "\t" line with
+      | some (sentence, _) -> (let _ := text.words (want_word t) 0 sentence; ())
+      | none -> ();
+    n + 1
+  )
+  | _ n _ -> n + 1
+
+let want_file : ref string -> mut emb.table -> () / alloc, fail oom, fs.read, log, state, diverge :=
+  | path t -> match fs.read_to_string path with
+    | ok content -> (let _ := text.lines (want_line t) 0 (string.view content); ())
+    | err _ -> println "cannot read ${string.view path}; run problem 60 first"
+
+let lines : u32 -> mut builder -> ref emb.table -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i out t when i < vec.len t.words -> (
+    add_line i out t;
+    lines (i + 1) out t
+  )
+  | _ _ _ -> ()
+
+let add_line : u32 -> mut builder -> ref emb.table -> () / alloc, fail oom, fail bounds, state :=
+  | i out t -> (
+    let line := "${t.words[i]}\n";
+    builder.add (string.view line) out
+  )
+
+let save : ref emb.table -> ref (vec f32) -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.write, log, state, diverge :=
+  | t e -> (
+    let out := mut (builder.empty_in r);
+    lines 0 out t;
+    let words := "${"data/ch08_words.txt"}";
+    let body := "${builder.view out}";
+    let numbers := "${"data/ch08_E.f32"}";
+    let _ := fs.write_text (ref words) (ref body);
+    match tio.save (ref numbers) 0 (vec.len e) e with
+      | ok () -> println "saved data/ch08_words.txt and data/ch08_E.f32"
+      | err _ -> println "cannot save"
+  )
+
+let id_line : str -> ref emb.table -> () / alloc, fail oom, fail bounds, log, diverge :=
+  | word t -> (
+    let id := emb.id_of word t;
+    println "word -> id: ${word} -> ${id};  id -> word: ${id} -> ${name_at id t}"
+  )
+
+let name_at : u32 -> ref emb.table -> string / alloc, fail oom, fail bounds :=
+  | id t -> "${t.words[id]}"
+
+let report : ref emb.table -> ref (vec f32) -> () / alloc, fail oom, fail bounds, log, diverge :=
+  | t e -> (
+    let v := vec.len t.words;
+    println "|V| = ${v}, d_emb = 300, E has ${vec.len e} numbers";
+    println "first words: ${t.words[1]} ${t.words[2]} ${t.words[3]} ${t.words[4]} ${t.words[5]}";
+    id_line "the" t;
+    id_line "movie" t;
+    println "E[0][0..3] as bits: ${bits.u32 e[0]} ${bits.u32 e[1]} ${bits.u32 e[2]} (the zero row)"
+  )
+
+let main :=
+  | () -> (
+    let want := mut (emb.new_table ());
+    let a := "${"data/SST-2/train.tsv"}";
+    let b := "${"data/SST-2/dev.tsv"}";
+    want_file (ref a) want;
+    want_file (ref b) want;
+    println "distinct words in SST-2 train and dev: ${vec.len want.words - 1}";
+    let t := mut (emb.new_table ());
+    let e := mut (vec.empty_in r ());
+    zero_row 0 e;
+    let path := "${"data/GoogleNews-vectors-negative300.bin"}";
+    match emb.scan (ref path) want t e with
+      | ok n -> (
+        println "vectors read from GoogleNews: ${n}, kept: ${vec.len t.words - 1}";
+        report t e;
+        save t e
+      )
+      | err _ -> println "cannot read data/GoogleNews-vectors-negative300.bin (gzip -dk the .gz first)";
+    success
+  )
+
+let zero_row : u32 -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | i e when i < 300 -> (
+    let _ := vec.push (f32 0.0) e;
+    zero_row (i + 1) e
+  )
+  | _ _ -> ()

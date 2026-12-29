@@ -1,0 +1,6 @@
+$ lyr run src/ch07/p61.lyr
+train: 67349 examples, dev: 872 examples, vocabulary: 15756 words
+first example of train:
+{'text': 'hide new secretions from the parental units', 'label': '0', 'feature': {'hide': 1, 'new': 1, 'secretions': 1, 'from': 1, 'the': 1, 'parental': 1, 'units': 1}}
+first example of dev:
+{'text': "it 's a charming and often affecting journey .", 'label': '1', 'feature': {'it': 1, "'s": 1, 'a': 1, 'charming': 1, 'and': 1, 'often': 1, 'affecting': 1, 'journey': 1, '.': 1}}

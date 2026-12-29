@@ -1,0 +1,216 @@
+// 77. Lyren から GPU を呼び出せないので、代わりに問題 76 の学習を複数プロセスに分ける。各エポックで
+// ワーカーは同じ初期の重みから自分の担当の事例を学習し、親がその重みの平均を取る
+// (parameter averaging)。
+//
+// 使い方: p77 [workers]                 親プロセス(省略時はワーカー 8 個)
+//         p77 work k of epoch           ワーカー 1 個(親が起動する)
+let env.core.(
+  arith.(div, mod),
+  array.(vec),
+  effect.(attempt, diverge, fail, log, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32, u64),
+  option.(none, option, some),
+  result.(err, ok),
+  task.(async),
+  text.(str, string),
+)
+let env.deps.nlp.ml.emb
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.ml.optim
+let env.deps.nlp.ml.tape
+let env.deps.nlp.ml.textnet
+let env.deps.nlp.util.tio
+let env.std.(host, host.(program, success, with_argument), io.(println), parse, process, vec)
+
+let r := arena 4000000000
+
+// ワーカー k が作った重みのファイル(k = 100 は開始時の重み)。
+let file_of : u32 -> string / alloc, fail oom :=
+  | k -> "data/ch08_p77_${k}.f32"
+
+// ---- ワーカー ----
+
+let take : u32 -> u32 -> u32 -> u32 -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | i n k of order when i < n && 0 < of -> (
+    if_mine i (mod i of) k order;
+    take (i + 1) n k of order
+  )
+  | _ _ _ _ _ -> ()
+
+let if_mine : u32 -> u32 -> u32 -> mut (vec u32) -> () / alloc, fail oom, state :=
+  | i m k order when m = k -> (
+    let _ := vec.push i order;
+    ()
+  )
+  | _ _ _ _ -> ()
+
+// ファイルの 301 個の重みを `head` 以降のパラメータに入れる。
+let restore : u32 -> u32 -> ref (vec f32) -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | i head w t when i < vec.len w -> (
+    t.params[head + i] := w[i];
+    restore (i + 1) head w t
+  )
+  | _ _ _ _ -> ()
+
+// 開始時の重みを読み込む。
+let start_from : u32 -> u32 -> mut tape.tape -> () / alloc, fail oom, fail bounds, fs.read, log, state, diverge :=
+  | k head t -> (
+    let start := mut (vec.empty_in r ());
+    let from := file_of 100;
+    match tio.load (ref from) start with
+      | ok _ -> restore 0 head start t
+      | err _ -> println "worker ${k}: no start weights"
+  )
+
+// 担当の事例で 1 エポック学習し、重みを書き出す。
+let train_share : u32 -> u32 -> u32 -> ref textnet.net -> ref emb.set -> mut tape.tape -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.write, state, diverge :=
+  | k of round n train t -> (
+    let order := mut (vec.empty_in r ());
+    take 0 (emb.size train) k of order;
+    let _ := textnet.shuffle (2463534242 + round * 97 + k) order;
+    let a := mut (optim.adam_new (vec.len t.params));
+    let bt := mut (textnet.new_batch ());
+    let _ := textnet.epoch n 0 64 n.head (f32 0.01) (f32 0.0) order train bt a t;
+    let to := file_of k;
+    let _ := tio.save (ref to) n.head 301 t.params;
+    ()
+  )
+
+let work : u32 -> u32 -> u32 -> ref (vec f32) -> ref emb.set -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, log, state, diverge :=
+  | k of round e train -> (
+    let t := mut (tape.new ());
+    let n := textnet.build 0 (vec.len e) e t;
+    start_from k n.head t;
+    train_share k of round (ref n) train t
+  )
+
+// ---- 親 ----
+
+let goal : u32 -> u32 -> u32 -> () / async, process, fail u32, alloc, fail oom :=
+  | of round k -> (
+    let command := program ".work/bin/ch08_p77" |> with_argument "work" |> with_argument "${k}"
+      |> with_argument "${of}" |> with_argument "${round}";
+    match process.output command with
+      | ok _ -> ()
+      | err _ -> fail k
+  )
+
+// k 番から of-1 番のファイルの重みを sum に足す。
+let gather_up : u32 -> u32 -> mut (vec f32) -> () / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | k of sum when k < of -> (
+    let w := mut (vec.empty_in r ());
+    let from := file_of k;
+    match tio.load (ref from) w with
+      | ok _ -> add 0 w sum
+      | err _ -> ();
+    gather_up (k + 1) of sum
+  )
+  | _ _ _ -> ()
+
+let add : u32 -> ref (vec f32) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | i w sum when i < vec.len w && i < vec.len sum -> (
+    sum[i] := sum[i] + w[i];
+    add (i + 1) w sum
+  )
+  | _ _ _ -> ()
+
+let average : u32 -> u32 -> u32 -> ref (vec f32) -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | i head of sum t when i < vec.len sum -> (
+    t.params[head + i] := sum[i] / fmath.of_u32 of;
+    average (i + 1) head of sum t
+  )
+  | _ _ _ _ _ -> ()
+
+let zeros : u32 -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | n out when 0 < n -> (
+    let _ := vec.push (f32 0.0) out;
+    zeros (n - 1) out
+  )
+  | _ _ -> ()
+
+// 開始時の重みを書き出し、ワーカーを起動して終了を待つ。
+let spawn : u32 -> u32 -> u32 -> ref (vec f32) -> () / alloc, fail oom, fail bounds, fail out_of_range, async, process, fs.write, log, state, diverge :=
+  | of round head params -> (
+    let path := file_of 100;
+    let _ := tio.save (ref path) head 301 params;
+    run_workers of round
+  )
+
+let run_workers : u32 -> u32 -> () / alloc, fail oom, async, process, log, state, diverge :=
+  | of round -> match with attempt (process.spread of of (| (k : u32) -> goal of round k)) with
+    | ok _ -> ()
+    | err _ -> println "a worker failed"
+
+// ワーカーの重みの平均をパラメータに入れる。
+let merge : u32 -> u32 -> mut tape.tape -> () / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | of head t -> (
+    let sum := mut (vec.empty_in r ());
+    zeros 301 sum;
+    gather_up 0 of sum;
+    average 0 head of sum t
+  )
+
+let rounds : u32 -> u32 -> ref textnet.net -> ref emb.set -> mut textnet.batch -> mut tape.tape -> () / alloc, fail oom, fail bounds, fail out_of_range, async, process, clock, fs.read, fs.write, log, state, diverge :=
+  | round of n dev bt t when round <= 8 -> (
+    let t0 := host.now ();
+    spawn of round n.head t.params;
+    merge of n.head t;
+    let t1 := host.now ();
+    let hit := textnet.correct n dev bt t;
+    report round hit dev (div (t1 - t0) 1000000);
+    rounds (round + 1) of n dev bt t
+  )
+  | _ _ _ _ _ _ -> ()
+
+let report : u32 -> u32 -> ref emb.set -> u64 -> () / alloc, fail oom, log :=
+  | round hit dev ms -> (
+    let accuracy := fmath.shown4 (fmath.of_u32 hit / fmath.of_u32 (emb.size dev));
+    println "epoch ${round}: dev accuracy ${accuracy} (${hit}/${emb.size dev})  wall time ${ms} ms"
+  )
+
+let parent : u32 -> ref (vec f32) -> ref emb.set -> () / alloc, fail oom, fail bounds, fail out_of_range, async, process, clock, fs.read, fs.write, log, state, diverge :=
+  | of e dev -> (
+    println "${of} worker processes, parameter averaging after each epoch";
+    let t := mut (tape.new ());
+    let n := textnet.build 0 (vec.len e) e t;
+    let bt := mut (textnet.new_batch ());
+    rounds 1 of (ref n) dev bt t
+  )
+
+// ---- 引数 ----
+
+let number : u32 -> u32 -> u32 / io, alloc, fail oom :=
+  | i other -> match host.argument i with
+    | none -> other
+    | some a -> match parse.natural 1000 (string.view a) with
+      | ok n when n <= 1000 -> u32_of n
+      | _ -> other
+
+let u32_of : u64 -> u32 :=
+  | n when n <= 1000 -> u32 n
+  | _ -> 0
+
+let is_worker : () -> u32 / io, alloc, fail oom :=
+  | () -> match host.argument 0 with
+    | none -> 0
+    | some a -> match string.view a with
+      | "work" -> 1
+      | _ -> 0
+
+let main :=
+  | () -> (
+    let t := mut (emb.new_table ());
+    let e := mut (vec.empty_in r ());
+    let train := mut (emb.new_set ());
+    let dev := mut (emb.new_set ());
+    match emb.load_all t e train dev with
+      | ok () -> (
+        match is_worker () with
+          | 0 -> parent (number 0 8) e dev
+          | _ -> work (number 1 0) (number 2 1) (number 3 0) e train
+      )
+      | err _ -> println "run problems 60 and 70 first";
+    success
+  )

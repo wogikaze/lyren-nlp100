@@ -1,0 +1,57 @@
+// 41. 4 つの例題と解答を与えてから、問題 40 の質問を解かせる(4-shot)。
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  text.(str, string),
+)
+let env.deps.nlp.llm.bpe
+let env.deps.nlp.llm.llm
+let env.deps.nlp.llm.llmchat
+let env.deps.nlp.llm.llmgen
+let env.deps.nlp.llm.llmq
+let env.std.(host.(success), io.(println), text.builder, vec)
+
+let r := arena 4000000000
+
+// 例題を「user の質問と assistant の解答」の組として会話に並べる。
+let shot : str -> str -> mut builder.builder -> () / alloc, fail oom, state, diverge :=
+  | question answer chat -> (
+    let request := "${llmq.instruction}\n\n${question}";
+    llmgen.turn "user" (string.view request) chat;
+    llmgen.turn "assistant" answer chat
+  )
+
+let shots : mut builder.builder -> () / alloc, fail oom, state, diverge :=
+  | chat -> (
+    shot llmq.example1 llmq.answer1 chat;
+    shot llmq.example2 llmq.answer2 chat;
+    shot llmq.example3 llmq.answer3 chat;
+    shot llmq.example4 llmq.answer4 chat
+  )
+
+let ask : mut llm.model -> ref bpe.tok -> () / alloc, fail oom, fail bounds, state, log, diverge :=
+  | m t -> (
+    let chat := mut (builder.empty_in r);
+    llmchat.begin chat;
+    shots chat;
+    let request := "${llmq.instruction}\n\n${llmq.question}";
+    llmgen.turn "user" (string.view request) chat;
+    println "prompt:";
+    println "${builder.view chat}";
+    let reply := mut (builder.empty_in r);
+    llmchat.respond (ref (llmchat.greedy 100)) chat reply m t;
+    println "assistant:";
+    println "${builder.view reply}"
+  )
+
+let main :=
+  | () -> (
+    let t := mut (bpe.new ());
+    let m := mut (llm.new ());
+    llmchat.load 1024 t m;
+    ask m t;
+    success
+  )

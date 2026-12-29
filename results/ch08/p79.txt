@@ -1,0 +1,5 @@
+$ lyr run --memory 1024 src/ch08/p79.lyr
+parameters: 90201 trained
+epoch 1: loss 0.3234  dev accuracy 0.8257 (720/872)  training 101275 ms
+epoch 2: loss 0.2226  dev accuracy 0.8268 (721/872)  training 79312 ms
+epoch 3: loss 0.1710  dev accuracy 0.8291 (723/872)  training 137407 ms

@@ -1,0 +1,57 @@
+let env.core.(
+  failure.(oom),
+  mem.(alloc, ref),
+  result.(err, ok),
+  text.(str, string),
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds),
+  mem.(arena, mut),
+  num.(u32),
+)
+let env.deps.nlp.util.filelines
+let env.std.(cmp.(by, texts, then, reversed, words), fs, hash_map, hash_map.(hash_map), host.(failure, success), io.(println), vec)
+
+let r := arena 1000000
+
+let entry := (
+  name  : string,
+  count : u32,
+)
+
+// 出現回数の多い順。同数なら名前順。
+let frequent_first :=
+  words |> by (| (e : ref entry) -> e.count) |> reversed |> then (texts |> by (| (e : ref entry) -> string.view e.name))
+
+let keep : mut (vec entry) -> () -> ref string -> ref u32 -> () / alloc, fail oom, state :=
+  | out () name n -> (
+    let _ := vec.push (entry (name := "${name}", count := n + 0)) out;
+    ()
+  )
+
+let print_entry : ref entry -> () / log :=
+  | e -> println "${e.count} ${e.name}"
+
+let frequencies : str -> () / alloc, fail oom, state, log, diverge :=
+  | t -> (
+    let counts : hash_map string u32 := mut (hash_map.empty_in r);
+    filelines.count_column1 t counts;
+    let entries := mut (vec.empty_in r ());
+    hash_map.look (keep entries) () counts;
+    vec.sort frequent_first entries;
+    vec.each print_entry entries
+  )
+
+let main :=
+  | () -> (
+    let path := filelines.argument_or 0 "data/popular-names.txt";
+    match fs.read_to_string (ref path) with
+      | ok content -> (
+        frequencies (string.view content);
+        success
+      )
+      | err _ -> (
+        println "cannot read ${path}";
+        failure 1
+      )
+  )

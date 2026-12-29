@@ -1,0 +1,157 @@
+// env.deps.nlp.bert.bertparent: 学習全体の進行役。ラウンドごとに子プロセス (src/ch09/worker.lyr)
+// を W 個起動して重みを平均し、各エポックの終わりに評価プログラム (src/ch09/eval.lyr) で
+// 開発セットの正解率を測る。子と評価は別のプログラムである(1 つのプログラムに収まる
+// 大きさに上限があるため)。
+let env.core.(
+  arith.(div, mod),
+  array.(vec),
+  bool.(false, true),
+  effect.(attempt, diverge, fail, log, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32, u64),
+  result.(err, ok),
+  task.(async),
+  text.(str, string),
+)
+let env.deps.nlp.bert.bertjob
+let env.deps.nlp.bert.bertjob.(job)
+let env.deps.nlp.util.chunkio
+let env.deps.nlp.util.tio
+let env.std.(fs, host, host.(tool, with_argument), io.(println), num.f64, process, text, vec)
+
+let r := arena 4000000000
+
+let {pub} train : u32 -> () / alloc, fail oom, fail bounds, fail out_of_range, async, process, clock, fs.read, fs.write, log, state, diverge :=
+  | head -> (
+    let j := bertjob.job_of head;
+    let dir := "${j.dir}";
+    let _ := fs.create_dir_all (ref dir);
+    let start := mut (vec.empty_in r ());
+    let from := "${"data/ch09/init.f32"}";
+    match tio.load (ref from) start with
+      | err _ -> println "先に .work/bin/ch09_init を実行してください"
+      | ok n -> (
+        let to := bertjob.file_of j.dir "avg" 0;
+        let _ := chunkio.save (ref to) 0 n start;
+        println "prajjwal1/bert-mini の重み ${n} 個から開始 (ワーカー ${j.workers} 個、${j.epochs} エポック)";
+        let since := host.now ();
+        round 0 head since (ref j)
+      )
+  )
+
+let round : u32 -> u32 -> u64 -> ref job -> () / alloc, fail oom, fail bounds, fail out_of_range, async, process, clock, fs.read, fs.write, log, state, diverge :=
+  | k head since j when k < j.epochs * j.parts -> (
+    run_workers head k j.workers;
+    average j;
+    let loss := mean_loss 0 j (f32 0.0);
+    let seconds := div (host.now () - since) 1000000000;
+    let shown := f64.shown (f64.of_f32 loss);
+    let number := k + 1;
+    println "round ${number}: 訓練損失 ${shown}  経過 ${seconds} 秒";
+    after_round k head j;
+    round (k + 1) head since j
+  )
+  | _ _ _ _ -> ()
+
+let after_round : u32 -> u32 -> ref job -> () / alloc, fail oom, async, process, log, state, diverge :=
+  | k head j -> match ends_epoch (k + 1) j.parts with
+    | 1 -> evaluate head (quotient (k + 1) j.parts)
+    | _ -> ()
+
+let ends_epoch : u32 -> u32 -> u32 :=
+  | n parts when 0 < parts -> is_zero (mod n parts)
+  | _ _ -> 0
+
+let is_zero : u32 -> u32 :=
+  | 0 -> 1
+  | _ -> 0
+
+let quotient : u32 -> u32 -> u32 :=
+  | a b when 0 < b -> div a b
+  | _ _ -> 0
+
+let evaluate : u32 -> u32 -> () / alloc, fail oom, async, process, log, state, diverge :=
+  | head epoch -> (
+    let command := host.program ".work/bin/ch09_eval" |> with_argument "eval" |> with_argument "${head}"
+      |> with_argument "${epoch}";
+    match process.output command with
+      | ok done -> println "${text.trim (string.view done.text)}"
+      | err _ -> println "評価に失敗した"
+  )
+
+let goal : u32 -> u32 -> u32 -> () / async, process, fail u32, alloc, fail oom :=
+  | head round k -> (
+    let command := host.program ".work/bin/ch09_worker" |> with_argument "${head}" |> with_argument "${k}"
+      |> with_argument "${round}";
+    match process.output command with
+      | ok _ -> ()
+      | err _ -> fail k
+  )
+
+let run_workers : u32 -> u32 -> u32 -> () / alloc, fail oom, async, process, log, state, diverge :=
+  | head round n -> match with attempt (process.spread n n (| (k : u32) -> goal head round k)) with
+    | ok _ -> ()
+    | err _ -> println "ワーカーが失敗した"
+
+// 子が書いた W 個の重みを平均して avg に保存する。
+let average : ref job -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, state, diverge :=
+  | j -> (
+    let sum := mut (vec.empty_in r ());
+    let first := bertjob.file_of j.dir "w" 0;
+    match tio.load (ref first) sum with
+      | err _ -> ()
+      | ok n -> (
+        add_from 1 j sum;
+        scale 0 (f32 1.0 / f32_of j.workers) sum;
+        let to := bertjob.file_of j.dir "avg" 0;
+        let _ := chunkio.save (ref to) 0 n sum;
+        ()
+      )
+  )
+
+let f32_of : u32 -> f32 :=
+  | 1 -> f32 1.0
+  | 2 -> f32 2.0
+  | 4 -> f32 4.0
+  | 6 -> f32 6.0
+  | _ -> f32 8.0
+
+let add_from : u32 -> ref job -> mut (vec f32) -> () / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | k j sum when k < j.workers -> (
+    let w := mut (vec.empty_in r ());
+    let path := bertjob.file_of j.dir "w" k;
+    match tio.load (ref path) w with
+      | ok _ -> add 0 w sum
+      | err _ -> ();
+    add_from (k + 1) j sum
+  )
+  | _ _ _ -> ()
+
+let add : u32 -> ref (vec f32) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | i w sum when i < vec.len w && i < vec.len sum -> (
+    sum[i] := sum[i] + w[i];
+    add (i + 1) w sum
+  )
+  | _ _ _ -> ()
+
+let scale : u32 -> f32 -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | i f v when i < vec.len v -> (
+    v[i] := v[i] * f;
+    scale (i + 1) f v
+  )
+  | _ _ _ -> ()
+
+let mean_loss : u32 -> ref job -> f32 -> f32 / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | k j acc when k < j.workers -> (
+    let v := mut (vec.empty_in r ());
+    let path := bertjob.file_of j.dir "loss" k;
+    match tio.load (ref path) v with
+      | ok _ -> mean_loss (k + 1) j (acc + first_of v)
+      | err _ -> mean_loss (k + 1) j acc
+  )
+  | _ j acc -> acc / f32_of j.workers
+
+let first_of : ref (vec f32) -> f32 :=
+  | v when 0 < vec.len v -> v[0]
+  | _ -> f32 0.0

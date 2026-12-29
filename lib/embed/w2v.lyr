@@ -1,0 +1,482 @@
+// env.deps.nlp.embed.w2v: word2vec のバイナリファイル (Google News ベクトルの形式:
+// "count dim\n" の後、単語ごとに単語、空白、dim 個のリトルエンディアン f32) を逐次読み込む。
+// ファイルは 64 KiB ずつ読み、レコードのブロック単位で渡すので、全体を
+// メモリに置くことはない。
+let env.core.(
+  arith.(bits),
+  array.(slice, vec),
+  bool.(bool, decide_bool, false, true),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, f64, u32, u8),
+  option.(none, option, some),
+  result.(err, ok, result),
+  text.(str, string),
+)
+let env.std.(fs, host.(io_error), math, num.f64, vec)
+
+let {pub} path : str := "data/GoogleNews-vectors-negative300.bin"
+let {pub} dim : u32 := 300
+let {pub} record_bytes : u32 := 1200
+
+// buf: 読み込み済みで未使用のバイト。at[0]: buf 内の位置。at[1]: 次のレコードの番号。
+// at[2]: ヘッダ行を読み終えたら 1。
+let {pub} reader := (
+  buf : vec u8,
+  at  : vec u32,
+)
+
+// ブロック内の単語は names に続けて並び、単語 i は ends[i] の直前で終わる。
+// vals は単語ごとに 300 個の数を持つ。index[i] は単語 i のファイル内の位置。
+let {pub} block := (
+  names : vec u8,
+  ends  : vec u32,
+  vals  : vec f32,
+  index : vec u32,
+)
+
+let {pub} start : mut reader -> () / alloc, fail oom, state :=
+  | r -> (
+    let _ := vec.push 0 r.at;
+    let _ := vec.push 0 r.at;
+    let _ := vec.push 0 r.at;
+    ()
+  )
+
+// ブロックを空にし、番号が `lo` 以上 `hi` 未満のレコードを最大 `most` 個入れる。
+// 入れた個数を返す。0 は範囲かファイルの終わりを意味する。
+let {pub} next :
+  ref fs.handle -> u32 -> u32 -> u32 -> mut reader -> mut block -> result u32 io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | file lo hi most r b -> (
+    vec.truncate 0 b.names;
+    vec.truncate 0 b.ends;
+    vec.truncate 0 b.vals;
+    vec.truncate 0 b.index;
+    fill file lo hi most r b
+  )
+
+let fill :
+  ref fs.handle -> u32 -> u32 -> u32 -> mut reader -> mut block -> result u32 io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | file lo hi most r b -> (
+    take lo hi most r b;
+    match full hi most r b with
+      | true -> ok (vec.len b.ends)
+      | false -> (
+        compact r;
+        match fs.read_from file 65536 r.buf with
+          | err e -> err e
+          | ok 0 -> ok (vec.len b.ends)
+          | ok _ -> fill file lo hi most r b
+      )
+  )
+
+let full : u32 -> u32 -> ref reader -> ref block -> bool :=
+  | hi most r b -> (
+    let n := vec.len b.ends;
+    match n < most with
+      | false -> true
+      | true -> (
+        match 1 < vec.len r.at with
+          | true -> (
+            match r.at[1] < hi with
+              | true -> false
+              | false -> true
+          )
+          | false -> true
+      )
+  )
+
+let compact : mut reader -> () / state, fail bounds :=
+  | r when 0 < vec.len r.at -> (
+    let p := r.at[0];
+    match p <= vec.len r.buf with
+      | true -> (
+        vec.rotate p r.buf;
+        vec.truncate (vec.len r.buf - p) r.buf;
+        r.at[0] := 0;
+      )
+      | false -> ()
+  )
+  | _ -> ()
+
+// p 以降で最初に現れる `wanted` のバイトの位置。なければ長さ。
+let seek : u8 -> u32 -> ref (vec u8) -> u32 / diverge :=
+  | wanted p raw when p < vec.len raw -> (
+    match decide_bool (raw[p] = wanted) with
+      | true -> p
+      | false -> seek wanted (p + 1) raw
+  )
+  | _ _ raw -> vec.len raw
+
+// バッファから完全なレコードを取り出す。
+let take : u32 -> u32 -> u32 -> mut reader -> mut block -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | lo hi most r b when 2 < vec.len r.at -> (
+    match r.at[2] with
+      | 0 -> (
+        let e := seek (u8 10) 0 r.buf;
+        match e < vec.len r.buf with
+          | true -> (
+            r.at[0] := e + 1;
+            r.at[2] := 1;
+            take lo hi most r b
+          )
+          | false -> ()
+      )
+      | _ -> (
+        let p := r.at[0];
+        let n := r.at[1];
+        match n < hi && vec.len b.ends < most with
+          | false -> ()
+          | true -> (
+            let from := skip_newline p r.buf;
+            let gap := seek (u8 32) from r.buf;
+            match gap < vec.len r.buf && record_bytes < vec.len r.buf - gap with
+              | false -> ()
+              | true -> (
+                match lo <= n with
+                  | true -> (
+                    copy from gap r.buf b.names;
+                    let _ := vec.push (vec.len b.names) b.ends;
+                    let _ := vec.push n b.index;
+                    numbers 0 (gap + 1) r.buf b.vals
+                  )
+                  | false -> ();
+                r.at[0] := gap + 1 + record_bytes;
+                r.at[1] := n + 1;
+                take lo hi most r b
+              )
+          )
+      )
+  )
+  | _ _ _ _ _ -> ()
+
+let skip_newline : u32 -> ref (vec u8) -> u32 :=
+  | p raw when p < vec.len raw -> (
+    match decide_bool (raw[p] = u8 10) with
+      | true -> p + 1
+      | false -> p
+  )
+  | p _ -> p
+
+let copy : u32 -> u32 -> ref (vec u8) -> mut (vec u8) -> () / alloc, fail oom, state, diverge :=
+  | i end raw out when i < end && i < vec.len raw -> (
+    let _ := vec.push raw[i] out;
+    copy (i + 1) end raw out
+  )
+  | _ _ _ _ -> ()
+
+let numbers : u32 -> u32 -> ref (vec u8) -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | k i raw out when k < dim && i < vec.len raw && 3 < vec.len raw - i -> (
+    match (raw[i], raw[i + 1], raw[i + 2], raw[i + 3]) with
+      | (a, b, c, d) -> (
+        let w := u32 a | (u32 b << 8) | (u32 c << 16) | (u32 d << 24);
+        let _ := vec.push (bits.f32 w) out;
+        numbers (k + 1) (i + 4) raw out
+      )
+  )
+  | _ _ _ _ -> ()
+
+// ブロックの単語 i が names の中で始まる位置と終わる位置。
+let {pub} from_of : u32 -> ref block -> u32 :=
+  | i b when 0 < i && i - 1 < vec.len b.ends -> b.ends[i - 1]
+  | _ _ -> 0
+
+let {pub} to_of : u32 -> ref block -> u32 :=
+  | i b when i < vec.len b.ends -> b.ends[i]
+  | _ _ -> 0
+
+// names[from..to] のバイト列がテキスト w と一致するかどうか。
+let {pub} same_at : u32 -> u32 -> str -> ref (vec u8) -> bool / diverge :=
+  | from to w names when from <= to && (to - from = str.len w) -> same_from 0 from w names
+  | _ _ _ _ -> false
+
+let same_from : u32 -> u32 -> str -> ref (vec u8) -> bool / diverge :=
+  | k from w names when k < str.len w -> (
+    let p := from + k;
+    match p < vec.len names with
+      | true -> (
+        let have := names[p];
+        let want := byte_at k (str.bytes w);
+        match decide_bool (have = want) with
+          | true -> same_from (k + 1) from w names
+          | false -> false
+      )
+      | false -> false
+  )
+  | _ _ _ _ -> true
+
+let byte_at : u32 -> ref (slice u8) -> u8 :=
+  | k s when k < slice.len s -> s[k]
+  | _ _ -> u8 0
+
+// ブロックの単語 i を独立したテキストにする。
+let {pub} word : u32 -> ref block -> string / alloc, fail oom, fail bounds :=
+  | i b -> (
+    let from := from_of i b;
+    let to := to_of i b;
+    match from <= to && to <= vec.len b.names with
+      | true -> (
+        match str.from_utf8 (vec.view b.names)[from..to] with
+          | ok w -> "${w}"
+          | err _ -> "?"
+      )
+      | false -> ""
+  )
+
+// x の xi から、y の yi からの n 個の数の内積。
+let {pub} dot : u32 -> u32 -> u32 -> ref (vec f32) -> ref (vec f32) -> f32 -> f32 / diverge :=
+  | n xi yi x y sum when 0 < n && xi < vec.len x && yi < vec.len y ->
+    dot (n - 1) (xi + 1) (yi + 1) x y (sum + x[xi] * y[yi])
+  | _ _ _ _ _ sum -> sum
+
+let {pub} norm : u32 -> ref (vec f32) -> f64 / diverge :=
+  | xi x -> math.sqrt (f64.of_f32 (dot dim xi xi x x (f32 0)))
+
+// ---- 指定した単語の検索 -------------------------------------------------------------
+
+let {pub} unknown : u32 := 4294967295
+
+let room := arena 4000000000
+
+// `wanted` の単語をファイルから探す。vals には単語ごとに 300 個の数 (ない場合はゼロ)、
+// ids にはファイル内の位置 (ない場合は `unknown`) が入る。全部見つかった時点で
+// 読み込みを打ち切る。見つかった個数を返す。バイト列に対するオープンアドレス法の
+// 表を使うので、ファイルの 3,000,000 語それぞれにテキストを作らずに済む。
+let {pub} find :
+  ref (vec string) -> mut (vec f32) -> mut (vec u32) -> result u32 io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | wanted vals ids -> (
+    let name := "${path}";
+    fs.open name (looking wanted vals ids)
+  )
+
+let looking :
+  ref (vec string) -> mut (vec f32) -> mut (vec u32) -> ref fs.handle -> result u32 io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | wanted vals ids file -> (
+    let table := mut (vec.empty_in room ());
+    zeros_u32 65536 table;
+    enter 0 wanted table;
+    zeros_f32 (vec.len wanted * dim) vals;
+    fill_u32 (vec.len wanted) unknown ids;
+    let r := mut (reader (buf := vec.empty_in room (), at := vec.empty_in room ()));
+    start r;
+    let b := mut (block (names := vec.empty_in room (), ends := vec.empty_in room (), vals := vec.empty_in room (), index := vec.empty_in room ()));
+    rounds file wanted table vals ids r b 0
+  )
+
+let rounds :
+  ref fs.handle -> ref (vec string) -> ref (vec u32) -> mut (vec f32) -> mut (vec u32) -> mut reader -> mut block -> u32 -> result u32 io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | file wanted table vals ids r b found when found < vec.len wanted -> (
+    match next file 0 4294967295 256 r b with
+      | err e -> err e
+      | ok 0 -> ok found
+      | ok _ -> (
+        let more := each 0 wanted table vals ids b found;
+        rounds file wanted table vals ids r b more
+      )
+  )
+  | _ _ _ _ _ _ _ found -> ok found
+
+let each : u32 -> ref (vec string) -> ref (vec u32) -> mut (vec f32) -> mut (vec u32) -> ref block -> u32 -> u32 / state, diverge :=
+  | i wanted table vals ids b found when i < vec.len b.ends -> (
+    let from := from_of i b;
+    let to := to_of i b;
+    let h := hash from to b.names 2166136261;
+    let slot := probe (h & 65535) from to wanted table b.names;
+    let more := match slot < vec.len ids && i < vec.len b.index with
+      | true -> (
+        match decide_bool (ids[slot] = unknown) with
+          | true -> (
+            ids[slot] := b.index[i];
+            move 0 (i * dim) (slot * dim) b.vals vals;
+            found + 1
+          )
+          | false -> found
+      )
+      | false -> found;
+    each (i + 1) wanted table vals ids b more
+  )
+  | _ _ _ _ _ _ found -> found
+
+let move : u32 -> u32 -> u32 -> ref (vec f32) -> mut (vec f32) -> () / state, diverge :=
+  | k from to x y when k < dim && from < vec.len x && to < vec.len y -> (
+    y[to] := x[from];
+    move (k + 1) (from + 1) (to + 1) x y
+  )
+  | _ _ _ _ _ -> ()
+
+let hash : u32 -> u32 -> ref (vec u8) -> u32 -> u32 / diverge :=
+  | i to names h when i < to && i < vec.len names ->
+    hash (i + 1) to names ((h ^ u32 names[i]) * 16777619)
+  | _ _ _ h -> h
+
+let text_hash : u32 -> str -> u32 -> u32 / diverge :=
+  | k w h when k < str.len w -> text_hash (k + 1) w ((h ^ u32 (byte_at k (str.bytes w))) * 16777619)
+  | _ _ h -> h
+
+// names[from..to] と一致する探索語のスロット。なければ `unknown`。
+let probe : u32 -> u32 -> u32 -> ref (vec string) -> ref (vec u32) -> ref (vec u8) -> u32 / diverge :=
+  | p from to wanted table names when p < vec.len table -> (
+    match table[p] with
+      | 0 -> unknown
+      | stored -> (
+        let slot := stored - 1;
+        match slot < vec.len wanted with
+          | true -> (
+            match is_word from to wanted[slot] names with
+              | true -> slot
+              | false -> probe ((p + 1) & 65535) from to wanted table names
+          )
+          | false -> unknown
+      )
+  )
+  | _ _ _ _ _ _ -> unknown
+
+let is_word : u32 -> u32 -> ref string -> ref (vec u8) -> bool / diverge :=
+  | from to w names -> same_at from to (string.view w) names
+
+let enter : u32 -> ref (vec string) -> mut (vec u32) -> () / state, diverge :=
+  | i wanted table when i < vec.len wanted -> (
+    place_of i wanted[i] table;
+    enter (i + 1) wanted table
+  )
+  | _ _ _ -> ()
+
+let place_of : u32 -> ref string -> mut (vec u32) -> () / state, diverge :=
+  | i w table -> place (text_hash 0 (string.view w) 2166136261 & 65535) i table
+
+let place : u32 -> u32 -> mut (vec u32) -> () / state, diverge :=
+  | p i table when p < vec.len table -> (
+    match table[p] with
+      | 0 -> (table[p] := i + 1;)
+      | _ -> place ((p + 1) & 65535) i table
+  )
+  | _ _ _ -> ()
+
+let {pub} zeros_f32 : u32 -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | n xs when 0 < n -> (
+    let _ := vec.push (f32 0) xs;
+    zeros_f32 (n - 1) xs
+  )
+  | _ _ -> ()
+
+let zeros_u32 : u32 -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | n xs -> fill_u32 n 0 xs
+
+let {pub} fill_u32 : u32 -> u32 -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | n x xs when 0 < n -> (
+    let _ := vec.push x xs;
+    fill_u32 (n - 1) x xs
+  )
+  | _ _ _ -> ()
+
+// ---- コサイン類似度による近傍語 ----------------------------------------------------
+
+// これまでに見つかった上位 k 語 (良い順): scores[i] は words[i] のスコア。
+let {pub} best := (
+  scores : vec f32,
+  words  : vec string,
+)
+
+// ファイルの全単語をベクトル query (300 次元) と比較し、コサイン類似度の高い k 語を
+// `out` に残す。ファイル内の位置が `skip` にある単語は除外する。
+// 比較した単語数を返す。
+let {pub} nearest :
+  ref (vec f32) -> u32 -> ref (vec u32) -> mut best -> result u32 io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | query k skip out -> (
+    let name := "${path}";
+    fs.open name (nearing query k skip out)
+  )
+
+let nearing :
+  ref (vec f32) -> u32 -> ref (vec u32) -> mut best -> ref fs.handle -> result u32 io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | query k skip out file -> (
+    let r := mut (reader (buf := vec.empty_in room (), at := vec.empty_in room ()));
+    start r;
+    let b := mut (block (names := vec.empty_in room (), ends := vec.empty_in room (), vals := vec.empty_in room (), index := vec.empty_in room ()));
+    let qn := f64.to_f32 (norm 0 query);
+    over file query qn k skip out r b 0
+  )
+
+let over :
+  ref fs.handle -> ref (vec f32) -> f32 -> u32 -> ref (vec u32) -> mut best -> mut reader -> mut block -> u32 -> result u32 io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | file query qn k skip out r b seen -> (
+    match next file 0 4294967295 256 r b with
+      | err e -> err e
+      | ok 0 -> ok seen
+      | ok n -> (
+        score 0 query qn k skip out b;
+        over file query qn k skip out r b (seen + n)
+      )
+  )
+
+let score : u32 -> ref (vec f32) -> f32 -> u32 -> ref (vec u32) -> mut best -> ref block -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i query qn k skip out b when i < vec.len b.ends -> (
+    let s := cosine (i * dim) query qn b.vals;
+    match better s k out && !(among 0 b.index[i] skip) with
+      | true -> (
+        let w := word i b;
+        keep s w k out
+      )
+      | false -> ();
+    score (i + 1) query qn k skip out b
+  )
+  | _ _ _ _ _ _ _ -> ()
+
+// query と、x の xi から始まる 300 個の数とのコサイン類似度。ゼロベクトルなら 0。
+let cosine : u32 -> ref (vec f32) -> f32 -> ref (vec f32) -> f32 / diverge :=
+  | xi query qn x -> (
+    let d := dot dim 0 xi query x (f32_zero ());
+    let n := f64.to_f32 (norm xi x);
+    match f32_zero () < n * qn with
+      | true -> d / (n * qn)
+      | false -> f32_zero ()
+  )
+
+let f32_zero : () -> f32 :=
+  | () -> f32 0.0
+
+let better : f32 -> u32 -> ref best -> bool :=
+  | s k out when vec.len out.scores < k -> true
+  | s k out -> (
+    let n := vec.len out.scores;
+    match 0 < n && (n - 1 < n) with
+      | true -> (
+        match out.scores[n - 1] < s with
+          | true -> true
+          | false -> false
+      )
+      | false -> false
+  )
+
+let among : u32 -> u32 -> ref (vec u32) -> bool / diverge :=
+  | i x xs when i < vec.len xs -> (
+    match decide_bool (xs[i] = x) with
+      | true -> true
+      | false -> among (i + 1) x xs
+  )
+  | _ _ _ -> false
+
+let keep : f32 -> string -> u32 -> mut best -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | s w k out -> (
+    let _ := vec.push s out.scores;
+    let _ := vec.push w out.words;
+    rise (vec.len out.scores - 1) out;
+    vec.truncate k out.scores;
+    vec.truncate k out.words
+  )
+
+let rise : u32 -> mut best -> () / fail bounds, state, diverge :=
+  | i out when 0 < i -> (
+    match out.scores[i - 1] < out.scores[i] with
+      | true -> (
+        vec.swap (i - 1) i out.scores;
+        vec.swap (i - 1) i out.words;
+        rise (i - 1) out
+      )
+      | false -> ()
+  )
+  | _ _ -> ()
+
+let {pub} empty_best : () -> best / alloc, fail oom :=
+  | () -> best (scores := vec.empty_in room (), words := vec.empty_in room ())

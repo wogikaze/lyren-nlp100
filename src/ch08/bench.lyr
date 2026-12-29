@@ -1,0 +1,126 @@
+// 共有数値ライブラリ(lib/ml/la.lyr、lib/ml/tape.lyr、lib/ml/fmath.lyr)の速度。
+let env.core.(arith.(bits, div), array.(slice, vec), effect.(diverge, fail, log, state), failure.(bounds, oom), mem.(alloc, arena, mut, ref), num.(f32, u32, u64))
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.ml.la
+let env.deps.nlp.ml.tape
+let env.deps.nlp.ml.tape_tf
+let env.std.(host, host.(success), io.(println), vec)
+
+let r := arena 4000000000
+
+let products : u32 -> ref la.mm -> ref (vec f32) -> ref (vec f32) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | n d a b c when 0 < n -> (la.gemm d a b c; products (n - 1) d a b c)
+  | _ _ _ _ _ -> ()
+
+let naive : u32 -> u32 -> u32 -> f32 -> u32 -> u32 -> ref (vec f32) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | k i n s bi ci b c when k < n -> (
+    la.axpy n s (k * n) b (i * n) c;
+    naive (k + 1) i n s bi ci b c
+  )
+  | _ _ _ _ _ _ _ _ -> ()
+
+let plain : u32 -> u32 -> ref (vec f32) -> ref (vec f32) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | i n a b c when i < n -> (
+    plain_row 0 i n a b c;
+    plain (i + 1) n a b c
+  )
+  | _ _ _ _ _ -> ()
+
+let plain_row : u32 -> u32 -> u32 -> ref (vec f32) -> ref (vec f32) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | k i n a b c when k < n -> (
+    la.axpy n a[i * n + k] (k * n) b (i * n) c;
+    plain_row (k + 1) i n a b c
+  )
+  | _ _ _ _ _ _ -> ()
+
+// 1 秒あたりの浮動小数点演算数(百万単位)。
+let rate : u64 -> u64 -> u64 :=
+  | flops ns when 0 < ns -> div (flops * 1000) ns
+  | _ _ -> 0
+
+let kernel : mut (vec f32) -> mut (vec f32) -> mut (vec f32) -> () / clock, log, alloc, fail oom, fail bounds, state, diverge :=
+  | a b c -> (
+    let t0 := host.now ();
+    plain 0 512 a b c;
+    let t1 := host.now ();
+    println "axpy loop      512x512x512      : ${rate 268435456 (t1 - t0)} MFLOP/s";
+    let d := la.nn 512 512 512 0 0 0;
+    products 4 (ref d) a b c;
+    let t2 := host.now ();
+    println "la.gemm        512x512x512      : ${rate 1073741824 (t2 - t1)} MFLOP/s";
+    let e := la.nn 128 3072 768 0 0 0;
+    products 1 (ref e) a b c;
+    let t3 := host.now ();
+    println "la.gemm        128x768 . 768x3072: ${rate 603979776 (t3 - t2)} MFLOP/s";
+    let g := la.nn 32 300 300 0 0 0;
+    products 200 (ref g) a b c;
+    let t4 := host.now ();
+    println "la.gemm        32x300 . 300x300 : ${rate 1152000000 (t4 - t3)} MFLOP/s"
+  )
+
+let steps : u32 -> u32 -> u32 -> mut tape.tape -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | n a b t when 0 < n -> (
+    tape.reset t;
+    let x := tape.param a 128 256 t;
+    let y := tape.param b 256 256 t;
+    let z := tape.matmul x y t;
+    let lens := [32, 32, 32, 32];
+    let m := tape.mean_rows z lens[0..4] t;
+    let targets := [0, 1, 2, 3];
+    let l := tape.cross_entropy m targets[0..4] t;
+    tape.backward l t;
+    steps (n - 1) a b t
+  )
+  | _ _ _ _ -> ()
+
+let attend : u32 -> u32 -> mut tape.tape -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | n a t when 0 < n -> (
+    tape.reset t;
+    let x := tape.param a 128 128 t;
+    let lens := [64, 64];
+    let z := tape_tf.attention x x x 4 0 lens[0..2] t;
+    let m := tape.mean_rows z lens[0..2] t;
+    let targets := [0, 1];
+    let l := tape.cross_entropy m targets[0..2] t;
+    tape_tf.backward l t;
+    attend (n - 1) a t
+  )
+  | _ _ _ -> ()
+
+let math_loop : u32 -> f32 -> f32 -> f32 :=
+  | 0 _ acc -> acc
+  | n x acc when 0 < n -> math_loop (n - 1) (x + f32 0.000001) (acc + fmath.gelu x)
+  | _ _ acc -> acc
+
+let others : mut tape.tape -> () / clock, log, alloc, fail oom, fail bounds, state, diverge :=
+  | t -> (
+    let a := tape.param_new 128 256 (f32 0.01) t;
+    let b := tape.param_new 256 256 (f32 0.01) t;
+    let t0 := host.now ();
+    steps 20 a b t;
+    let t1 := host.now ();
+    println "tape matmul 128x256x256, forward+backward+loss: ${div (t1 - t0) 20000} us/step";
+    attend 100 a t;
+    let t2 := host.now ();
+    println "tape attention 2x64 tokens, 128 wide, 4 heads, forward+backward: ${div (t2 - t1) 100000} us/step";
+    let v := math_loop 10000000 (f32 0.0) (f32 0.0);
+    let t3 := host.now ();
+    println "fmath.gelu: ${div (t3 - t2) 10000} ps per call (sum ${bits_of v})"
+  )
+
+let bits_of : f32 -> u32 :=
+  | x -> bits.u32 x
+
+let main :=
+  | () -> (
+    let a := mut (vec.empty_in r ());
+    let b := mut (vec.empty_in r ());
+    let c := mut (vec.empty_in r ());
+    la.push_n 2359296 (f32 0.001) a;
+    la.push_n 2359296 (f32 0.001) b;
+    la.push_n 2359296 (f32 0.0) c;
+    kernel a b c;
+    let t := mut (tape.new ());
+    others t;
+    success
+  )

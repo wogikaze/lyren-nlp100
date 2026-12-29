@@ -1,0 +1,136 @@
+// env.deps.nlp.ml.sstids: トークン ID に変換した SST-2 と、パディング付きのミニバッチ。
+//
+// ファイル(問題 85 が書き出す)は f32 の列で、事例ごとに [ラベル, 長さ n, ID n 個] が並ぶ。
+// ID は [CLS] と [SEP] を含む。2^24 未満の整数は f32 で誤差なく表せる。
+let env.core.(
+  array.(vec),
+  bool.(bool, false, true),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  result.(err, ok),
+  text.(string),
+)
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.util.tio
+let env.std.vec
+
+let r := arena 4000000000
+
+let {pub} set := (
+  labels : vec u32,
+  starts : vec u32,   // ids の中の開始位置
+  lens   : vec u32,
+  ids    : vec u32,
+)
+
+let {pub} new_set : () -> set / alloc, fail oom :=
+  | () -> set (labels := vec.empty_in r (), starts := vec.empty_in r (), lens := vec.empty_in r (), ids := vec.empty_in r ())
+
+let {pub} size : ref set -> u32 :=
+  | s -> vec.len s.labels
+
+let {pub} load : ref string -> mut set -> bool / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | path s -> (
+    let raw := mut (vec.empty_in r ());
+    match tio.load path raw with
+      | ok _ -> (
+        examples 0 raw s;
+        true
+      )
+      | err _ -> false
+  )
+
+let examples : u32 -> ref (vec f32) -> mut set -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i raw s when i < vec.len raw -> (
+    let label := fmath.round_u32 raw[i];
+    let n := fmath.round_u32 raw[i + 1];
+    let _ := vec.push label s.labels;
+    let _ := vec.push (vec.len s.ids) s.starts;
+    let _ := vec.push n s.lens;
+    copy n (i + 2) raw s.ids;
+    examples (i + 2 + n) raw s
+  )
+  | _ _ _ -> ()
+
+let copy : u32 -> u32 -> ref (vec f32) -> mut (vec u32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | n at raw out when 0 < n -> (
+    let _ := vec.push (fmath.round_u32 raw[at]) out;
+    copy (n - 1) (at + 1) raw out
+  )
+  | _ _ _ _ -> ()
+
+// ---- ミニバッチ ----
+
+// ids と pos は [B x T] を行優先に並べたもの。pos は行内の位置。
+let {pub} batch := (
+  ids    : vec u32,
+  pos    : vec u32,
+  types  : vec u32,
+  lens   : vec u32,
+  labels : vec u32,
+  emb    : vec f32,   // 単語埋め込みを並べる作業領域
+)
+
+let {pub} new_batch : () -> batch / alloc, fail oom :=
+  | () -> batch (ids := vec.empty_in r (), pos := vec.empty_in r (), types := vec.empty_in r (),
+      lens := vec.empty_in r (), labels := vec.empty_in r (), emb := vec.empty_in r ())
+
+// order[from..from+count] の事例を 1 つのミニバッチにし、長さ T(バッチ内の最大長)を返す。
+// 短い事例の後ろは [PAD] (ID 0) で埋める。
+let {pub} fill_batch : u32 -> u32 -> ref (vec u32) -> ref set -> mut batch -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | from count order s b -> (
+    vec.truncate 0 b.ids;
+    vec.truncate 0 b.pos;
+    vec.truncate 0 b.types;
+    vec.truncate 0 b.lens;
+    vec.truncate 0 b.labels;
+    let t := longest from count 0 order s;
+    rows from count t order s b;
+    t
+  )
+
+let longest : u32 -> u32 -> u32 -> ref (vec u32) -> ref set -> u32 / fail bounds, diverge :=
+  | i count most order s when 0 < count -> (
+    let n := s.lens[order[i]];
+    longest (i + 1) (count - 1) (larger most n) order s
+  )
+  | _ _ most _ _ -> most
+
+let larger : u32 -> u32 -> u32 :=
+  | a b when a < b -> b
+  | a _ -> a
+
+let rows : u32 -> u32 -> u32 -> ref (vec u32) -> ref set -> mut batch -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i count t order s b when 0 < count -> (
+    let at := order[i];
+    let n := s.lens[at];
+    let _ := vec.push n b.lens;
+    let _ := vec.push s.labels[at] b.labels;
+    cells 0 t n s.starts[at] s b;
+    rows (i + 1) (count - 1) t order s b
+  )
+  | _ _ _ _ _ _ -> ()
+
+let cells : u32 -> u32 -> u32 -> u32 -> ref set -> mut batch -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | j t n start s b when j < t -> (
+    let id := token j n start s;
+    let _ := vec.push id b.ids;
+    let _ := vec.push j b.pos;
+    let _ := vec.push 0 b.types;
+    cells (j + 1) t n start s b
+  )
+  | _ _ _ _ _ _ -> ()
+
+let token : u32 -> u32 -> u32 -> ref set -> u32 / fail bounds :=
+  | j n start s when j < n -> s.ids[start + j]
+  | _ _ _ _ -> 0
+
+// 0, 1, ..., n-1 を out に入れる。
+let {pub} count_up : u32 -> u32 -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | i n out when i < n -> (
+    let _ := vec.push i out;
+    count_up (i + 1) n out
+  )
+  | _ _ _ -> ()

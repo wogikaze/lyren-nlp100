@@ -1,0 +1,69 @@
+// 81. BERT の MLM ヘッドで [MASK] に入る最も確率の高いトークンを求める。
+let env.core.(
+  array.(vec),
+  bool.(false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  result.(err, ok),
+  text.(string),
+)
+let env.deps.nlp.bert.bert
+let env.deps.nlp.bert.wordpiece
+let env.std.(host.(success), io.(println), vec)
+
+let r := arena 4000000000
+
+let sentence := "The movie was full of [MASK]."
+
+// [MASK] (ID 103) の位置。
+let mask_at : u32 -> ref (vec u32) -> u32 / diverge :=
+  | i ids when i < vec.len ids -> (
+    match ids[i] with
+      | 103 -> i
+      | _ -> mask_at (i + 1) ids
+  )
+  | i _ -> i
+
+// v[at..] の先頭 n 個のうち最大の値の位置。
+let best : u32 -> u32 -> u32 -> u32 -> f32 -> ref (vec f32) -> u32 / fail bounds, diverge :=
+  | i n at most top v when i < n -> (
+    let x := v[at + i];
+    match top < x with
+      | true -> best (i + 1) n at i x v
+      | false -> best (i + 1) n at most top v
+  )
+  | _ _ _ most _ _ -> most
+
+let predict : ref bert.model -> ref wordpiece.vocab -> () / alloc, fail oom, fail bounds, state, log, diverge :=
+  | m v -> (
+    let ids := mut (vec.empty_in r ());
+    wordpiece.encode_masked sentence v ids;
+    let work := mut (vec.empty_in r ());
+    let out := bert.forward ids m work;
+    let at := out + mask_at 0 ids * m.h;
+    let scores := bert.mlm_logits at m work;
+    let id := best 0 m.size scores 0 (f32 0.0 - f32 1000000.0) work;
+    let token := wordpiece.word id v;
+    println "${sentence} -> ${token} (ID ${id})"
+  )
+
+let run : ref wordpiece.vocab -> () / alloc, fail oom, fail bounds, fs.read, state, log, diverge :=
+  | v -> (
+    let path := "${"data/ch09/bert-base-uncased/model.safetensors"}";
+    let m := mut (bert.new ());
+    match bert.load (ref path) m with
+      | true -> predict m v
+      | false -> println "cannot read the model"
+  )
+
+let main :=
+  | () -> (
+    let path := "${"data/ch09/bert-base-uncased/vocab.txt"}";
+    let v := mut (wordpiece.new ());
+    match wordpiece.load (ref path) v with
+      | ok _ -> run v
+      | err _ -> println "cannot read vocab.txt";
+    success
+  )

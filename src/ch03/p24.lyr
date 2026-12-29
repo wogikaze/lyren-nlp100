@@ -1,0 +1,67 @@
+// 24. 記事が参照しているメディアファイル: [[ファイル:x|..]] 形式のリンク、
+// <gallery> ブロックと基礎情報の画像フィールド。
+let env.core.effect.(attempt, diverge, fail, log, state)
+let env.core.failure.(oom)
+let env.core.mem.(alloc, arena, mut, ref)
+let env.core.option.(none, some)
+let env.core.result.(err, ok)
+let env.core.text.(str, string)
+let env.std.(fs, host.(success), io.(println), list, list.(cons, list, nil), regex, regex.(hit), text)
+
+let r := arena 4000000000
+
+let uk : () -> string / alloc, fail oom, fs.read :=
+  | () -> (
+    let path := "${"data/uk.txt"}";
+    match fs.read_to_string (ref path) with
+      | ok body -> body
+      | err _ -> ""
+  )
+
+// 正規表現のすべての一致について、グループ 1 の内容を出力する。
+let group_one : str -> str -> mut regex.regex -> () / alloc, fail oom, state, diverge, log :=
+  | body found pattern -> (
+    let hits := regex.fold collect nil body pattern;
+    list.reverse hits |> list.fold (show body pattern) ()
+  )
+
+let collect : list hit -> hit -> list hit / alloc, fail oom :=
+  | seen found -> cons (found, seen)
+
+let show : str -> mut regex.regex -> () -> hit -> () / alloc, fail oom, state, diverge, log :=
+  | body pattern () found -> (
+    match regex.group 1 (regex.groups_of found body pattern) with
+      | some name -> println (regex.part name body)
+      | none -> ()
+  )
+
+// 1 つの <gallery> ブロック内のファイル。"name.ext|説明" の行ごとに 1 つ。
+let gallery : str -> mut regex.regex -> () / alloc, fail oom, state, diverge, log :=
+  | body line -> match text.cut "<gallery>" body with
+    | none -> ()
+    | some (_, after) -> match text.cut "</gallery>" after with
+      | none -> ()
+      | some (inside, rest) -> (
+        group_one inside "" line;
+        gallery rest line
+      )
+
+let search : str -> () / alloc, fail oom, fail regex.problem, state, diverge, log :=
+  | body -> (
+    let link := mut (regex.parse_in r raw "\[\[(?:ファイル|File|file):([^|\]]+)");
+    let line := mut (regex.parse_in r raw "(?m)^([^|\n]+\.[A-Za-z]+)(?:\||$)");
+    let field := mut (regex.parse_in r raw "(?m)^\|[^=\n]*画像[0-9]*[ \t]*=[ \t]*([^\[{|\n]+\.[A-Za-z]+)");
+    println "== [[ファイル:...]] ==";
+    group_one body "" link;
+    println "== <gallery> ==";
+    gallery body line;
+    println "== 基礎情報の画像フィールド ==";
+    group_one body "" field
+  )
+
+let main :=
+  | () -> (
+    let body := uk ();
+    let _ := with (attempt regex.problem) (search (string.view body));
+    success
+  )

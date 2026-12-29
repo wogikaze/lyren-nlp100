@@ -1,0 +1,51 @@
+// GUIDE.md の例: hash_map.get、浮動小数点数のパース、乱数、f64 経由の f32、ラムダ。
+let env.core.effect.(diverge, fail, log, state)
+let env.core.failure.(oom)
+let env.core.mem.(alloc, arena, mut, ref)
+let env.core.num.(f32, u32)
+let env.core.option.(none, option, some)
+let env.core.result.(err, ok)
+let env.core.text.(str, string)
+let env.std.(hash_map, hash_map.(hash_map), host.(success), io.(println), list, list.(cons, list, nil), math, num.f64, random, text, text.utf8)
+let env.deps.nlp.util.keys
+let env.deps.nlp.util.num
+
+let r := arena 1000000
+
+let one_more : mut u32 -> () / state :=
+  | n -> (
+    n := n + 1;
+  )
+
+let found : option (ref u32) -> str :=
+  | (some _) -> "yes"
+  | none -> "no"
+
+let draw : random.source -> () / log, diverge, alloc, fail oom :=
+  | src -> match random.up_to 9 src with
+    | (k, next) -> match random.unit next with
+      | (u, _) -> println "${k} ${num.fixed 3 u}"
+
+let added : u32 -> u32 -> list u32 -> list u32 / alloc, fail oom :=
+  | k _ xs -> list.map (| (x : u32) -> x + k) xs
+
+let sum : u32 -> list u32 -> u32 :=
+  | n (cons (x, rest)) -> sum (n + x) rest
+  | n nil -> n
+
+let main :=
+  | () -> (
+    let m : hash_map string u32 := mut (hash_map.empty_in r);
+    let key := "${"a"}";
+    hash_map.update keys.hash_of keys.same one_more 0 "${key}" m;
+    println "${found (hash_map.get keys.hash_of keys.same (ref key) m)}";
+    match f64.parse "-2.5e-1" with
+      | ok x -> println (num.fixed 3 x)
+      | err _ -> println "not a number";
+    let x := f64.to_f32 (math.exp (f64.of_f32 (f32 1)));
+    println (num.fixed 5 (f64.of_f32 x));
+    draw (random.xoshiro 7);
+    println "${utf8.count "日本語abc"} ${str.len "日本語abc"}";
+    println "${sum 0 (added 10 0 (cons (1, cons (2, nil))))}";
+    success
+  )

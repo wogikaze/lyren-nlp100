@@ -1,0 +1,5 @@
+$ lyr run src/ch07/p65.lyr
+text:       the worst movie I 've ever seen
+tokens:     7 distinct
+P(positive) = 0.018122
+prediction: negative (0)

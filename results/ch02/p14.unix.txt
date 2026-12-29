@@ -1,0 +1,13 @@
+$ head -n 10 $F | cut -f 1
+Mary
+Anna
+Emma
+Elizabeth
+Minnie
+Margaret
+Ida
+Alice
+Bertha
+Sarah
+$ cmp <(.work/bin/ch02_p14) <(head -n 10 $F | cut -f 1) && echo same
+same

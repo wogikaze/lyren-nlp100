@@ -1,0 +1,3 @@
+$ lyr run src/ch07/p60.lyr
+train.tsv: positive (1) 37569, negative (0) 29780, total 67349
+dev.tsv  : positive (1) 444, negative (0) 428, total 872

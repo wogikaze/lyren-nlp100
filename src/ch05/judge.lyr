@@ -1,0 +1,139 @@
+// 問題 48 の作業用プログラム。採点のプロンプトを読ませ、1〜10 点の確率を書き出す。
+//
+//   judge WORKERS K   WORKERS 個中の K 番目の担当分
+//
+// 先に lyr build --memory 1024 src/ch05/judge.lyr --out .work/bin/ch05_judge で作る。
+// 入力 data/llm/judge.f32 = [数字 0〜9 のトークン番号, プロンプトごとの (長さ, トークン...)]。
+// 出力は 1 プロンプトにつき [1 トークン目が数字になる確率, 1 点の確率, ..., 10 点の確率]。
+//
+// 応答の 1 トークン目が数字 d である確率を取り出す。"1" の場合は次が "0" なら 10 点なので、
+// もう 1 トークン読んで分ける。数字以外の応答は除いて正規化する。
+let env.core.(
+  arith.(mod),
+  array.(vec),
+  bool.(bool, false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  option.(none, some),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.llm.llm
+let env.deps.nlp.llm.llmgen
+let env.deps.nlp.util.tio
+let env.std.(host, host.(success), io.(println), parse, vec)
+
+let r := arena 4000000000
+
+let at : u32 -> ref (vec f32) -> f32 :=
+  | i v when i < vec.len v -> v[i]
+  | _ _ -> f32 0.0
+
+let int : u32 -> ref (vec f32) -> u32 :=
+  | i v -> fmath.round_u32 (at i v)
+
+// 各数字の(全語彙に対する)確率を out に足す。
+let probabilities : u32 -> ref (vec f32) -> ref (vec f32) -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | d data logits out when d < 10 -> (
+    let p := llmgen.prob (int d data) logits;
+    let _ := vec.push p out;
+    probabilities (d + 1) data logits out
+  )
+  | _ _ _ _ -> ()
+
+let digit_mass : u32 -> f32 -> ref (vec f32) -> f32 / diverge :=
+  | d sum p when d < 10 -> digit_mass (d + 1) (sum + at d p) p
+  | _ sum _ -> sum
+
+let fill : u32 -> f32 -> f32 -> ref (vec f32) -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | score total ten p out when score < 10 -> (
+    let x := share score ten p;
+    let _ := vec.push (x / total) out;
+    fill (score + 1) total ten p out
+  )
+  | score total ten p out when score = 10 -> (
+    let _ := vec.push (at 1 p * ten / total) out;
+    ()
+  )
+  | _ _ _ _ _ -> ()
+
+let share : u32 -> f32 -> ref (vec f32) -> f32 :=
+  | 1 ten p -> at 1 p * (f32 1.0 - ten)
+  | s _ p -> at s p
+
+let feed : u32 -> u32 -> ref (vec f32) -> mut llm.model -> () / fail bounds, state, diverge :=
+  | from count data m when 0 < count -> (
+    llm.step (int from data) m;
+    feed (from + 1) (count - 1) data m
+  )
+  | _ _ _ _ -> ()
+
+// data[from..] の count トークンを読ませて、確率 11 個を out に足す。
+let distribution : u32 -> u32 -> ref (vec f32) -> mut llm.model -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | from count data m out -> (
+    llm.rewind 0 m;
+    feed from count data m;
+    let logits := mut (vec.empty_in r ());
+    llm.logits logits m;
+    let p := mut (vec.empty_in r ());
+    probabilities 0 data logits p;
+    llm.step (int 1 data) m;
+    llm.logits logits m;
+    let ten := llmgen.prob (int 0 data) logits;
+    let total := digit_mass 1 (f32 0.0) p;
+    let _ := vec.push total out;
+    fill 1 total ten p out
+  )
+
+let examples : u32 -> u32 -> u32 -> u32 -> ref (vec f32) -> mut llm.model -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | from i of k data m out when from + 1 < vec.len data -> (
+    let count := int from data;
+    let mine := own i of k;
+    match mine with
+      | true -> distribution (from + 1) count data m out
+      | false -> ();
+    examples (from + 1 + count) (i + 1) of k data m out
+  )
+  | _ _ _ _ _ _ _ -> ()
+
+let own : u32 -> u32 -> u32 -> bool :=
+  | i of k when (0 < of) && (mod i of = k) -> true
+  | _ _ _ -> false
+
+let work : u32 -> u32 -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, log, state, diverge :=
+  | of k -> (
+    let data := mut (vec.empty_in r ());
+    let input := "${"data/llm/judge.f32"}";
+    match tio.load (ref input) data with
+      | ok _ -> ()
+      | err _ -> println "the prompt file is missing";
+    let m := mut (llm.new ());
+    llm.load "qwen" 512 m;
+    let out := mut (vec.empty_in r ());
+    examples 10 0 of k data m out;
+    let path := "data/llm/judge_${k}.out";
+    match tio.save (ref path) 0 (vec.len out) out with
+      | ok () -> ()
+      | err _ -> println "cannot write the result"
+  )
+
+let arg : u32 -> string / alloc, fail oom, io :=
+  | i -> match host.argument i with
+    | some a -> a
+    | none -> "${""}"
+
+let number : str -> u32 :=
+  | t -> match parse.natural 1000000 t with
+    | ok n when n <= 1000000 -> u32 n
+    | _ -> 0
+
+let main :=
+  | () -> (
+    let of := arg 0;
+    let k := arg 1;
+    work (number (string.view of)) (number (string.view k));
+    success
+  )

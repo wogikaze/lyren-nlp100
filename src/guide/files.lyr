@@ -1,0 +1,68 @@
+// GUIDE.md の例: ファイルの読み書き、大きなファイルを全体を読み込まずに行ごとに
+// 処理する方法、子プロセスの実行、バイナリ f32 の読み込み。
+let env.core.(
+  arith.(bits),
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32, u64, u8),
+  option.(none, some),
+  result.(err, ok, result),
+  task.(async),
+  text.(str, string),
+)
+let env.deps.nlp.util.binio
+let env.std.(fs, host, host.(success, tool, with_argument), io.(println), process, text, text.scan, vec)
+
+let r := arena 4000000000
+
+// プログラム全体のエフェクトは main が呼ぶ関数に列挙する。main 自体には不要。
+let count : u32 -> str -> u32 :=
+  | n _ -> n + 1
+
+let lines_of : ref fs.handle -> result u32 host.io_error / alloc, fail oom, fs.read, state, diverge :=
+  | file -> (
+    let s := mut (scan.empty_in r ());
+    scan.lines count 0 (fs.read_from file) s
+  )
+
+let word_count : () -> () / alloc, fail oom, async, process, log :=
+  | () -> (
+    let command := tool "wc" |> with_argument "-l" |> with_argument "data/guide.txt";
+    match process.output command with
+      | ok done -> println "wc says ${text.trim (string.view done.text)}"
+      | err _ -> println "wc failed"
+  )
+
+let first_bits : ref (vec f32) -> u32 :=
+  | v when 0 < vec.len v -> bits.u32 v[0]
+  | _ -> 0
+
+let main :=
+  | () -> (
+    let path := "${"data/guide.txt"}";
+    let body := "${"first\nsecond\nthird\n"}";
+    let _ := fs.write_text (ref path) (ref body);
+    match fs.read_to_string (ref path) with
+      | ok content -> println "bytes: ${str.len (string.view content)}"
+      | err _ -> println "cannot read";
+    match fs.open path lines_of with
+      | ok n -> println "lines: ${n}"
+      | err _ -> println "cannot open";
+    word_count ();
+    // f32 の 1.0 を 4 バイトで書き、読み戻す
+    let bytes := mut (vec.empty_in r ());
+    let _ := vec.push (u8 0) bytes;
+    let _ := vec.push (u8 0) bytes;
+    let _ := vec.push (u8 128) bytes;
+    let _ := vec.push (u8 63) bytes;
+    let target := "${"data/guide.f32"}";
+    let _ := fs.write (ref target) (vec.view bytes);
+    let buffer := mut (vec.empty_in r ());
+    let numbers := mut (vec.empty_in r ());
+    match binio.read_f32 (ref target) buffer numbers with
+      | ok n -> println "read ${n} floats, first bits ${first_bits numbers}"
+      | err _ -> println "cannot read";
+    success
+  )

@@ -1,0 +1,11 @@
+$ lyr run src/ch02/p14.lyr
+Mary
+Anna
+Emma
+Elizabeth
+Minnie
+Margaret
+Ida
+Alice
+Bertha
+Sarah

@@ -1,0 +1,431 @@
+// Hugging Face の safetensors を推論用の形式(data/llm/NAME.bin と .idx)に変換する。
+//
+//   lyr run --memory 1024 src/ch10/convert.lyr -- gpt2|smollm2|qwen
+//
+// 重み行列は bf16 (1 語に 2 個) か int8 (行ごとのスケール 1 語 + 1 語に 4 個)、1 次元は f32。
+// テンソル名はモデルによらない共通の名前 (L.0.q.w など) にそろえる。GPT-2 の Conv1D は
+// 転置し、まとめられた q, k, v は分ける。
+let env.core.(
+  arith.(bits, div, mod),
+  array.(slice, vec),
+  bool.(bool, false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32, u64, u8),
+  option.(none, option, some),
+  result.(err, ok, result),
+  text.(str, string),
+)
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.ml.safetensors
+let env.std.(fs, host, host.(io_error, success), io.(println), text, vec)
+
+let r := arena 4000000000
+
+// 変換中の状態。src は入力の種類 (1 = f32、3 = bf16)、kind は出力 (0 = f32、1 = bf16、2 = int8)。
+let job := (
+  quant : u32,     // 行列に使う出力形式
+  gpt2 : u32,
+  out : vec u8,
+  idx : vec u8,
+)
+
+// ---- バイト列 ----
+
+let push_byte : u32 -> mut (vec u8) -> () / alloc, fail oom, state, fail out_of_range :=
+  | w out -> (let _ := vec.push (u8 (w & 255)) out; ())
+
+let push16 : u32 -> mut (vec u8) -> () / alloc, fail oom, state, fail out_of_range :=
+  | w out -> (
+    push_byte w out;
+    push_byte (w >> 8) out
+  )
+
+let push32 : u32 -> mut (vec u8) -> () / alloc, fail oom, state, fail out_of_range :=
+  | w out -> (
+    push16 w out;
+    push16 (w >> 16) out
+  )
+
+// raw の i 番目の数値を f32 として読む。
+let value : u32 -> u32 -> ref (vec u8) -> f32 / fail bounds :=
+  | 1 i raw -> (
+    let p := i * 4;
+    bits.f32 (u32 raw[p] | (u32 raw[p + 1] << 8) | (u32 raw[p + 2] << 16) | (u32 raw[p + 3] << 24))
+  )
+  | _ i raw -> (
+    let p := i * 2;
+    bits.f32 ((u32 raw[p] << 16) | (u32 raw[p + 1] << 24))
+  )
+
+// ---- 1 行の書き出し ----
+
+// 行は raw の要素 at, at+step, ... (step は転置のため)。
+let row_f32 : u32 -> u32 -> u32 -> u32 -> ref (vec u8) -> mut (vec u8) -> () / alloc, fail oom, fail bounds, fail out_of_range, state, diverge :=
+  | n at step src raw out when 0 < n -> (
+    push32 (bits.u32 (value src at raw)) out;
+    row_f32 (n - 1) (at + step) step src raw out
+  )
+  | _ _ _ _ _ _ -> ()
+
+let row_bf16 : u32 -> u32 -> u32 -> u32 -> ref (vec u8) -> mut (vec u8) -> () / alloc, fail oom, fail bounds, fail out_of_range, state, diverge :=
+  | n at step src raw out when 0 < n -> (
+    push16 ((bits.u32 (value src at raw) + 32767) >> 16) out;
+    row_bf16 (n - 1) (at + step) step src raw out
+  )
+  | _ _ _ _ _ _ -> ()
+
+let row_max : u32 -> u32 -> u32 -> u32 -> f32 -> ref (vec u8) -> f32 / fail bounds, diverge :=
+  | n at step src top raw when 0 < n -> (
+    let v := value src at raw;
+    let a := magnitude v;
+    row_max (n - 1) (at + step) step src (larger a top) raw
+  )
+  | _ _ _ _ top _ -> top
+
+let magnitude : f32 -> f32 :=
+  | v when v < f32 0.0 -> f32 0.0 - v
+  | v -> v
+
+let larger : f32 -> f32 -> f32 :=
+  | a b when b < a -> a
+  | _ b -> b
+
+// round(v / s) + 128 を 1 バイトにする。
+let row_q : u32 -> u32 -> u32 -> u32 -> f32 -> ref (vec u8) -> mut (vec u8) -> () / alloc, fail oom, fail bounds, fail out_of_range, state, diverge :=
+  | n at step src inv raw out when 0 < n -> (
+    let q := fmath.round_u32 (value src at raw * inv + f32 128.0);
+    push_byte q out;
+    row_q (n - 1) (at + step) step src inv raw out
+  )
+  | _ _ _ _ _ _ _ -> ()
+
+let row_int8 : u32 -> u32 -> u32 -> u32 -> ref (vec u8) -> mut (vec u8) -> () / alloc, fail oom, fail bounds, fail out_of_range, state, diverge :=
+  | n at step src raw out -> (
+    let top := row_max n at step src (f32 0.000001) raw;
+    push32 (bits.u32 (top / f32 127.0)) out;
+    row_q n at step src (f32 127.0 / top) raw out
+  )
+
+let row : u32 -> u32 -> u32 -> u32 -> u32 -> ref (vec u8) -> mut (vec u8) -> () / alloc, fail oom, fail bounds, fail out_of_range, state, diverge :=
+  | 0 n at step src raw out -> row_f32 n at step src raw out
+  | 1 n at step src raw out -> row_bf16 n at step src raw out
+  | _ n at step src raw out -> row_int8 n at step src raw out
+
+// ---- 索引と出力ファイル ----
+
+let push_text : slice u8 -> u32 -> mut (vec u8) -> () / alloc, fail oom, state, diverge :=
+  | s i out when i < slice.len s -> (
+    let _ := vec.push s[i] out;
+    push_text s (i + 1) out
+  )
+  | _ _ _ -> ()
+
+// 索引の 1 行: 名前 形式 行数 列数
+let note : str -> u32 -> u32 -> u32 -> mut (vec u8) -> () / alloc, fail oom, state, diverge :=
+  | name kind rows cols idx -> (
+    let line := "${name} ${kind} ${rows} ${cols}\n";
+    push_text (str.bytes (string.view line)) 0 idx
+  )
+
+let flush : ref string -> u32 -> mut (vec u8) -> () / fs.write, log, state :=
+  | path limit out when limit < vec.len out -> (
+    match fs.append path (vec.view out) with
+      | ok () -> ()
+      | err _ -> println "write failed";
+    vec.truncate 0 out
+  )
+  | _ _ _ -> ()
+
+// ---- テンソル 1 個 ----
+
+// 行を順に書き出す。転置しないテンソルは 1 行ぶんずつ raw を消費する。
+let straight_rows : u32 -> u32 -> u32 -> u32 -> ref string -> ref fs.handle -> mut (vec u8) -> mut (vec u8) -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, log, state, diverge :=
+  | left kind cols src path file raw out when 0 < left -> (
+    let need := cols * width src;
+    ensure need file raw;
+    row kind cols 0 1 src raw out;
+    drop_front need raw;
+    flush path 4000000 out;
+    straight_rows (left - 1) kind cols src path file raw out
+  )
+  | _ _ _ _ _ _ _ _ -> ()
+
+let width : u32 -> u32 :=
+  | 1 -> 4
+  | _ -> 2
+
+let ensure : u32 -> ref fs.handle -> mut (vec u8) -> () / alloc, fail oom, fs.read, log, state, diverge :=
+  | need file raw when vec.len raw < need -> (
+    match fs.read_from file 65536 raw with
+      | ok 0 -> println "unexpected end of file"
+      | ok _ -> ensure need file raw
+      | err _ -> println "read failed"
+  )
+  | _ _ _ -> ()
+
+let drop_front : u32 -> mut (vec u8) -> () / state, diverge :=
+  | n raw -> (
+    vec.rotate n raw;
+    vec.truncate (vec.len raw - n) raw
+  )
+
+// 転置して [cols x rows] にし、行 from から count 行を書き出す。
+let turned_rows : u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> ref (vec u8) -> mut (vec u8) -> () / alloc, fail oom, fail bounds, fail out_of_range, state, diverge :=
+  | from count rows cols kind src raw out when 0 < count -> (
+    row kind rows from cols src raw out;
+    turned_rows (from + 1) (count - 1) rows cols kind src raw out
+  )
+  | _ _ _ _ _ _ _ _ -> ()
+
+// ---- 名前の対応 ----
+
+let kind_for : u32 -> u32 -> u32 :=
+  | rows quant when 1 < rows -> quant
+  | _ _ -> 0
+
+// Llama 系の名前の末尾部分を共通の名前にする。
+let short : str -> str :=
+  | "input_layernorm.weight" -> "ln1.w"
+  | "post_attention_layernorm.weight" -> "ln2.w"
+  | "self_attn.q_proj.weight" -> "q.w"
+  | "self_attn.q_proj.bias" -> "q.b"
+  | "self_attn.k_proj.weight" -> "k.w"
+  | "self_attn.k_proj.bias" -> "k.b"
+  | "self_attn.v_proj.weight" -> "v.w"
+  | "self_attn.v_proj.bias" -> "v.b"
+  | "self_attn.o_proj.weight" -> "o.w"
+  | "mlp.gate_proj.weight" -> "gate.w"
+  | "mlp.up_proj.weight" -> "up.w"
+  | "mlp.down_proj.weight" -> "down.w"
+  | "ln_1.weight" -> "ln1.w"
+  | "ln_1.bias" -> "ln1.b"
+  | "ln_2.weight" -> "ln2.w"
+  | "ln_2.bias" -> "ln2.b"
+  | "attn.c_attn.weight" -> "c_attn.w"
+  | "attn.c_attn.bias" -> "c_attn.b"
+  | "attn.c_proj.weight" -> "o.w"
+  | "attn.c_proj.bias" -> "o.b"
+  | "mlp.c_fc.weight" -> "up.w"
+  | "mlp.c_fc.bias" -> "up.b"
+  | "mlp.c_proj.weight" -> "down.w"
+  | "mlp.c_proj.bias" -> "down.b"
+  | _ -> ""
+
+let layered : str -> string / alloc, fail oom, diverge :=
+  | rest -> match text.cut "." rest with
+    | some (i, tail) -> numbered i (short tail)
+    | none -> ""
+
+// 使わないテンソル(GPT-2 の因果マスクなど)は空の名前にする
+let numbered : str -> str -> string / alloc, fail oom :=
+  | _ tail when str.len tail = 0 -> ""
+  | i tail -> "L.${i}.${tail}"
+
+let canonical : str -> string / alloc, fail oom, diverge :=
+  | name when text.starts "model.layers." name -> layered (after 13 name)
+  | name when text.starts "h." name -> layered (after 2 name)
+  | "model.embed_tokens.weight" -> "${"emb"}"
+  | "model.norm.weight" -> "${"norm.w"}"
+  | "wte.weight" -> "${"emb"}"
+  | "wpe.weight" -> "${"pos"}"
+  | "ln_f.weight" -> "${"norm.w"}"
+  | "ln_f.bias" -> "${"norm.b"}"
+  | _ -> "${""}"
+
+let after : u32 -> str -> str :=
+  | 13 name -> or_same name (text.drop_start "model.layers." name)
+  | _ name -> or_same name (text.drop_start "h." name)
+
+let or_same : str -> option str -> str :=
+  | _ (some rest) -> rest
+  | name none -> name
+
+// ---- 全体 ----
+
+// GPT-2 の特別扱い: 1 = q,k,v の重み、2 = q,k,v のバイアス、3 = 転置する重み、0 = そのまま。
+let shape_of : u32 -> u32 -> str -> u32 / diverge :=
+  | g rows name when g = 1 -> gpt2_shape rows (text.ends "c_attn.w" name) (text.ends "c_attn.b" name) (turns name)
+  | _ _ _ -> 0
+
+let gpt2_shape : u32 -> bool -> bool -> bool -> u32 :=
+  | _ true _ _ -> 1
+  | _ false true _ -> 2
+  | rows false false true when 1 < rows -> 3
+  | _ _ _ _ -> 0
+
+let turns : str -> bool / diverge :=
+  | name -> text.starts "L." name && text.ends ".w" name
+
+let convert_one : str -> u32 -> u32 -> u32 -> ref string -> ref fs.handle -> mut (vec u8) -> mut job -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, log, state, diverge :=
+  | name rows cols src path file raw j -> (
+    match shape_of j.gpt2 rows name with
+      | 0 -> plain name rows cols src path file raw j
+      | how -> (
+        // ファイル上の並びを崩すテンソルは、全体を読み込んでから書き出す
+        let bytes := rows * cols * width src;
+        ensure bytes file raw;
+        whole how name rows cols src path raw j;
+        drop_front bytes raw;
+        flush path 4000000 j.out
+      )
+  )
+
+let plain : str -> u32 -> u32 -> u32 -> ref string -> ref fs.handle -> mut (vec u8) -> mut job -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, log, state, diverge :=
+  | name rows cols src path file raw j -> (
+    let kind := kind_for rows j.quant;
+    note name kind rows cols j.idx;
+    straight_rows rows kind cols src path file raw j.out
+  )
+
+let whole : u32 -> str -> u32 -> u32 -> u32 -> ref string -> ref (vec u8) -> mut job -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.write, log, state, diverge :=
+  // [d x 3d] を転置して q, k, v の [d x d] に分ける
+  | 1 name rows cols src path raw j -> (
+    match text.drop_end "c_attn.w" name with
+      | some prefix -> split_qkv prefix rows j.quant src path raw j
+      | none -> ()
+  )
+  | 2 name rows cols src path raw j -> (
+    match text.drop_end "c_attn.b" name with
+      | some prefix -> split_bias prefix (div cols 3) src raw j
+      | none -> ()
+  )
+  | _ name rows cols src path raw j -> (
+    let kind := j.quant;
+    note name kind cols rows j.idx;
+    turned_rows 0 cols rows cols kind src raw j.out
+  )
+
+let split_qkv : str -> u32 -> u32 -> u32 -> ref string -> ref (vec u8) -> mut job -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.write, log, state, diverge :=
+  | prefix d quant src path raw j -> (
+    part prefix "q.w" 0 d quant src raw j;
+    part prefix "k.w" 1 d quant src raw j;
+    part prefix "v.w" 2 d quant src raw j;
+    flush path 4000000 j.out
+  )
+
+let part : str -> str -> u32 -> u32 -> u32 -> u32 -> ref (vec u8) -> mut job -> () / alloc, fail oom, fail bounds, fail out_of_range, state, diverge :=
+  | prefix tail n d quant src raw j -> (
+    let name := "${prefix}${tail}";
+    note (string.view name) quant d d j.idx;
+    turned_rows (n * d) d d (d * 3) quant src raw j.out
+  )
+
+let split_bias : str -> u32 -> u32 -> ref (vec u8) -> mut job -> () / alloc, fail oom, fail bounds, fail out_of_range, state, diverge :=
+  | prefix d src raw j -> (
+    bias_part prefix "q.b" 0 d src raw j;
+    bias_part prefix "k.b" 1 d src raw j;
+    bias_part prefix "v.b" 2 d src raw j
+  )
+
+let bias_part : str -> str -> u32 -> u32 -> u32 -> ref (vec u8) -> mut job -> () / alloc, fail oom, fail bounds, fail out_of_range, state, diverge :=
+  | prefix tail n d src raw j -> (
+    let name := "${prefix}${tail}";
+    note (string.view name) 0 1 d j.idx;
+    row_f32 d (n * d) 1 src raw j.out
+  )
+
+// begins が floor 以上で最小のテンソル(ファイル内の順にたどる)。
+let next_tensor : u32 -> u64 -> u32 -> ref safetensors.archive -> u32 / fail bounds, diverge :=
+  | i floor best st when i < vec.len st.begins -> next_tensor (i + 1) floor (nearer i floor best st) st
+  | _ _ best _ -> best
+
+let nearer : u32 -> u64 -> u32 -> ref safetensors.archive -> u32 / fail bounds :=
+  | i floor best st -> (
+    let here := st.begins[i];
+    match floor <= here with
+      | true -> first_of i here best st
+      | false -> best
+  )
+
+let first_of : u32 -> u64 -> u32 -> ref safetensors.archive -> u32 / fail bounds :=
+  | i here best st when best < vec.len st.begins -> earlier i here best st.begins[best]
+  | i _ _ _ -> i
+
+let earlier : u32 -> u64 -> u32 -> u64 -> u32 :=
+  | i here _ other when here < other -> i
+  | _ _ best _ -> best
+
+// テンソルの間に使わない領域はないので、読んだ順にそのまま処理できる。
+let walk : u64 -> ref safetensors.archive -> ref string -> ref fs.handle -> mut (vec u8) -> mut job -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, log, state, diverge :=
+  | floor st path file raw j -> (
+    let i := next_tensor 0 floor (vec.len st.begins) st;
+    match i < vec.len st.begins with
+      | true -> (
+        one st.names[i] i st path file raw j;
+        walk (st.begins[i] + 1) st path file raw j
+      )
+      | false -> ()
+  )
+
+let one : ref string -> u32 -> ref safetensors.archive -> ref string -> ref fs.handle -> mut (vec u8) -> mut job -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, log, state, diverge :=
+  | full i st path file raw j -> (
+    let name := canonical (string.view full);
+    let rows := safetensors.rows_of i st;
+    let cols := safetensors.cols_of i st;
+    let src := st.kinds[i];
+    match str.len (string.view name) with
+      | 0 -> skip (rows * cols * width src) file raw
+      | _ -> convert_one (string.view name) rows cols src path file raw j
+  )
+
+let skip : u32 -> ref fs.handle -> mut (vec u8) -> () / alloc, fail oom, fs.read, log, state, diverge :=
+  | n file raw when vec.len raw < n -> (
+    let left := n - vec.len raw;
+    vec.truncate 0 raw;
+    ensure 1 file raw;
+    skip left file raw
+  )
+  | n _ raw -> drop_front n raw
+
+let run : str -> u32 -> u32 -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, log, state, diverge :=
+  | name quant gpt2 -> (
+    let source := "data/models/${name}/model.safetensors";
+    let target := "data/llm/${name}.bin";
+    let index := "data/llm/${name}.idx";
+    let folder := "${"data/llm"}";
+    let _ := fs.create_dir_all (ref folder);
+    let empty := "${""}";
+    let _ := fs.write_text (ref target) (ref empty);
+    let st := mut (safetensors.new ());
+    match safetensors.header (ref source) st with
+      | err _ -> println "cannot read ${name}"
+      | ok count -> (
+        let j := mut (job (quant := quant, gpt2 := gpt2, out := vec.empty_in r (), idx := vec.empty_in r ()));
+        match fs.open (ref source) (body st (ref target) j) with
+          | ok () -> ()
+          | err _ -> println "conversion failed";
+        flush (ref target) 0 j.out;
+        let _ := fs.write (ref index) (vec.view j.idx);
+        println "${name}: ${count} tensors -> data/llm/${name}.bin"
+      )
+  )
+
+let body : ref safetensors.archive -> ref string -> mut job -> ref fs.handle -> result () io_error / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, log, state, diverge :=
+  | st path j file -> (
+    let raw := mut (vec.empty_in r ());
+    // ヘッダ(データ部より前)を読み飛ばす
+    skip (header_bytes st.data_at) file raw;
+    walk 0 st path file raw j;
+    ok ()
+  )
+
+let header_bytes : u64 -> u32 :=
+  | n when n <= 100000000 -> u32 n
+  | _ -> 0
+
+let select : ref string -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, log, state, diverge :=
+  | name -> match string.view name with
+    | "gpt2" -> run "gpt2" 0 1
+    | "smollm2" -> run "smollm2" 1 0
+    | "qwen" -> run "qwen" 2 0
+    | _ -> println "usage: convert gpt2|smollm2|qwen"
+
+let main :=
+  | () -> (
+    match host.argument 0 with
+      | some a -> select (ref a)
+      | none -> println "usage: convert gpt2|smollm2|qwen";
+    success
+  )

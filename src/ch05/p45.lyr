@@ -1,0 +1,48 @@
+// 45. 問題 44 の応答に続けて、追加の問いかけをする(マルチターン)。
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  text.(str, string),
+)
+let env.deps.nlp.llm.bpe
+let env.deps.nlp.llm.llm
+let env.deps.nlp.llm.llmchat
+let env.deps.nlp.llm.llmgen
+let env.deps.nlp.llm.llmq2
+let env.std.(host.(success), io.(println), text.builder, vec)
+
+let r := arena 4000000000
+
+// 1 回の発言と応答。応答は chat に積まれるので、次の発言は会話全体を見て答える。
+let exchange : str -> mut builder.builder -> mut llm.model -> ref bpe.tok -> () / alloc, fail oom, fail bounds, state, log, diverge :=
+  | request chat m t -> (
+    llmgen.turn "user" request chat;
+    let reply := mut (builder.empty_in r);
+    llmchat.respond (ref (llmchat.greedy 200)) chat reply m t;
+    println "user:";
+    println "${request}";
+    println "";
+    println "assistant:";
+    println "${builder.view reply}";
+    println ""
+  )
+
+let talk : mut llm.model -> ref bpe.tok -> () / alloc, fail oom, fail bounds, state, log, diverge :=
+  | m t -> (
+    let chat := mut (builder.empty_in r);
+    llmchat.begin chat;
+    exchange llmq2.first chat m t;
+    exchange llmq2.second chat m t
+  )
+
+let main :=
+  | () -> (
+    let t := mut (bpe.new ());
+    let m := mut (llm.new ());
+    llmchat.load 1024 t m;
+    talk m t;
+    success
+  )

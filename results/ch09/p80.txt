@@ -1,0 +1,2 @@
+$ lyr run src/ch09/p80.lyr
+[the, movie, was, full, of, inc, ##omp, ##re, ##hen, ##si, ##bilities, .]

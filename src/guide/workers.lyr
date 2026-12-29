@@ -1,0 +1,43 @@
+// GUIDE.md: scope の下のワーカースレッド (fork)。結果は小さな値か文字列。
+let env.core.(
+  array.(slice, vec),
+  effect.(diverge, fail, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  num.(u32),
+  task.(async, fork, future, scope),
+)
+let env.std.(host.(success), io.(println), vec)
+
+let r := arena 4000000000
+
+let fill : u32 -> u32 -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | i n xs when i < n -> (
+    let _ := vec.push i xs;
+    fill (i + 1) n xs
+  )
+  | _ _ _ -> ()
+
+let sum : u32 -> u32 -> u32 -> ref (vec u32) -> u32 / diverge :=
+  | i end acc xs when i < end && i < vec.len xs -> sum (i + 1) end (acc + xs[i]) xs
+  | _ _ acc _ -> acc
+
+let work : u32 -> u32 -> ref (vec u32) -> u32 / diverge :=
+  | k acc xs when k < 100 -> work (k + 1) (acc + sum 0 1000000 k xs) xs
+  | _ acc _ -> acc
+
+let par : ref (vec u32) -> u32 / async, diverge :=
+  | xs -> with scope 8
+    let a := fork (future (work 1 0 xs))
+    let b := fork (future (work 2 0 xs))
+    let c := fork (future (work 3 0 xs))
+    let d := fork (future (work 4 0 xs))
+    a.await + b.await + c.await + d.await
+
+let main :=
+  | () -> (
+    let xs := mut (vec.empty_in r ());
+    fill 0 1000000 xs;
+    println "${par xs}";
+    success
+  )

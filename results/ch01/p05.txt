@@ -1,0 +1,17 @@
+$ lyr run src/ch01/p05.lyr
+character tri-grams:
+['I', ' ', 'a']
+[' ', 'a', 'm']
+['a', 'm', ' ']
+['m', ' ', 'a']
+[' ', 'a', 'n']
+['a', 'n', ' ']
+['n', ' ', 'N']
+[' ', 'N', 'L']
+['N', 'L', 'P']
+['L', 'P', 'e']
+['P', 'e', 'r']
+word bi-grams:
+['I', 'am']
+['am', 'an']
+['an', 'NLPer']

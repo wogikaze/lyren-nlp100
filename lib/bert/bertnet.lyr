@@ -1,0 +1,168 @@
+// env.deps.nlp.bert.bertnet: テープ(自動微分)に載せた BERT の分類器。ファインチューニングと、
+// 学習した重みでの予測に使う。重みはすべて tape.params に次の順で並べる。
+//
+//   位置 [512 x h]、segment [2 x h]、LayerNorm
+//   層ごと(env.deps.nlp.bert.bert の 1 層ぶんと同じ順)
+//   pooler [h x h] とバイアス、分類層 [h x 2] とバイアス
+//
+// 単語埋め込み [size x h] は固定して学習しないので params に入れず、別の vec (words) で渡す。
+// (メモリを節約するためで、残りの重みはすべて学習する。)
+//
+// GELU はテープの tanh 近似(推論専用の env.deps.nlp.bert.bert は誤差関数版)。
+let env.core.(
+  array.(vec),
+  bool.(false, true),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+)
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.ml.la
+let env.deps.nlp.ml.sstids
+let env.deps.nlp.ml.tape
+let env.deps.nlp.ml.tape_tf
+let env.std.vec
+
+let r := arena 4000000000
+
+// head は 0 なら [CLS] + pooler、1 なら全トークンの最大値プーリング。
+let {pub} shape := (
+  h      : u32,
+  layers : u32,
+  size   : u32,
+  head   : u32,
+)
+
+// 1 層ぶんの重みの数。
+let block_size : u32 -> u32 :=
+  | h -> 4 * (h * h + h) + 2 * h + (h * (4 * h) + 4 * h) + (4 * h * h + h) + 2 * h
+
+let {pub} blocks_at : ref shape -> u32 :=
+  | s -> 512 * s.h + 2 * s.h + 2 * s.h
+
+let {pub} pooler_at : ref shape -> u32 :=
+  | s -> blocks_at s + s.layers * block_size s.h
+
+let {pub} total : ref shape -> u32 :=
+  | s -> pooler_at s + s.h * s.h + s.h + 2 * s.h + 2
+
+// x W + b。params[from..] が W [n x m]、その直後が b。
+let dense : u32 -> u32 -> u32 -> u32 -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | x from n m t -> (
+    let w := tape.param from n m t;
+    let y := tape.matmul x w t;
+    let b := tape.param (from + n * m) 1 m t;
+    tape.add_row y b t
+  )
+
+let normed : u32 -> u32 -> u32 -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | x from h t -> (
+    let g := tape.param from 1 h t;
+    let b := tape.param (from + h) 1 h t;
+    tape_tf.layernorm x g b (f32 0.000000000001) t
+  )
+
+let layer : u32 -> u32 -> u32 -> ref sstids.batch -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | x base h b t -> (
+    let a := h * h + h;
+    let q := dense x base h h t;
+    let k := dense x (base + a) h h t;
+    let v := dense x (base + 2 * a) h h t;
+    let c := tape_tf.attention q k v (h >> 6) 0 (vec.view b.lens) t;
+    let o := dense c (base + 3 * a) h h t;
+    let sum := tape.add x o t;
+    let y := normed sum (base + 4 * a) h t;
+    feed y (base + 4 * a + 2 * h) h t
+  )
+
+let feed : u32 -> u32 -> u32 -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | x base h t -> (
+    let n := 4 * h;
+    let mid := dense x base h n t;
+    let act := tape.gelu mid t;
+    let second := base + h * n + n;
+    let y := dense act second n h t;
+    let sum := tape.add x y t;
+    normed sum (second + n * h + h) h t
+  )
+
+let layers_from : u32 -> u32 -> ref shape -> ref sstids.batch -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | i x s b t when i < s.layers -> (
+    let base := blocks_at s + i * block_size s.h;
+    let y := layer x base s.h b t;
+    layers_from (i + 1) y s b t
+  )
+  | _ x _ _ _ -> x
+
+// 単語埋め込みの行を b.emb に並べる(固定なので勾配は要らない)。
+let look_up : u32 -> u32 -> ref (vec f32) -> mut sstids.batch -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i h words b when i < vec.len b.ids -> (
+    la.push_range h (b.ids[i] * h) words b.emb;
+    look_up (i + 1) h words b
+  )
+  | _ _ _ _ -> ()
+
+let embed : ref shape -> ref (vec f32) -> mut sstids.batch -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | s words b t -> (
+    let h := s.h;
+    vec.truncate 0 b.emb;
+    look_up 0 h words b;
+    let looked := tape.input (vec.len b.ids) h b.emb 0 t;
+    let places := tape.gather 0 h (vec.view b.pos) t;
+    let sum := tape.add looked places t;
+    let segment := tape.param (512 * h) 1 h t;
+    let all := tape.add_row sum segment t;
+    normed all (514 * h) h t
+  )
+
+// 各事例の最初の行 ([CLS]) の番号。
+let firsts : u32 -> u32 -> u32 -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | i count len out when i < count -> (
+    let _ := vec.push (i * len) out;
+    firsts (i + 1) count len out
+  )
+  | _ _ _ _ -> ()
+
+// 確率 drop で 0、それ以外は 1/(1-drop) のマスクを掛ける(学習時だけ)。
+let dropout : u32 -> u32 -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | x 0 t -> x
+  | x _ t -> (
+    let rows := tape.rows x t;
+    let cols := tape.cols x t;
+    let mask := tape.constant rows cols (f32 0.0) t;
+    let at := tape.offset mask t;
+    mask_from (rows * cols) at t;
+    tape.mul x mask t
+  )
+
+let mask_from : u32 -> u32 -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | n at t when 0 < n -> (
+    let u := tape.uniform t;
+    match f32 0.1 < u with
+      | true -> (t.vals[at] := f32 1.1111111; ())
+      | false -> ();
+    mask_from (n - 1) (at + 1) t
+  )
+  | _ _ _ -> ()
+
+let pooled : u32 -> ref shape -> u32 -> ref sstids.batch -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | x s len b t -> match s.head with
+    | 0 -> (
+      let ids := mut (vec.empty_in r ());
+      firsts 0 (vec.len b.lens) len ids;
+      let first := tape_tf.pick x (vec.view ids) t;
+      let p := dense first (pooler_at s) s.h s.h t;
+      tape.tanh p t
+    )
+    | _ -> tape.max_rows x (vec.view b.lens) t
+
+// ミニバッチ(長さ len)の分類スコア [B x 2]。training は 1 なら dropout を使う。
+let {pub} logits : ref shape -> u32 -> u32 -> ref (vec f32) -> mut sstids.batch -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | s len training words b t -> (
+    let x := embed s words b t;
+    let y := layers_from 0 x s b t;
+    let p := pooled y s len b t;
+    let d := dropout p training t;
+    dense d (pooler_at s + s.h * s.h + s.h) s.h 2 t
+  )

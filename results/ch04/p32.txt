@@ -1,0 +1,3 @@
+$ lyr run --memory 1024 src/ch04/p32.lyr
+暴虐の王
+村の牧人

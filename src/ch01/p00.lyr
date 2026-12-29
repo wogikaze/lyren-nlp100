@@ -1,0 +1,12 @@
+let env.core.text.(str, string)
+let env.deps.nlp.util.strs
+let env.std.(host.(success), io.(println), list, text)
+
+let main :=
+  | () -> (
+    let joined := strs.chars "パトカー"
+      |> list.zip (strs.chars "タクシー")
+      |> list.map (| (p : (str, str)) -> match p with | (a, b) -> "${a}${b}");
+    println "${text.join "" joined}";
+    success
+  )

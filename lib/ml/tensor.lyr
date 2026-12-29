@@ -1,0 +1,49 @@
+// env.deps.nlp.ml.tensor: vec に格納した行優先の f32 行列。共有テンソルコードの出発点。
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom),
+  mem.(alloc, mut, ref),
+  num.(f32, u32),
+)
+let env.std.vec
+
+let {pub} matrix := (
+  rows : u32,
+  cols : u32,
+  data : vec f32,
+)
+
+// ゼロを n 個追加する。
+let {pub} zeros : u32 -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | 0 _ -> ()
+  | n xs -> (
+    let _ := vec.push (f32 0) xs;
+    zeros (n - 1) xs
+  )
+
+// x[xi] と y[yi] からの n 個の数について y += a * x。すべての行列積の内側ループ。
+let {pub} axpy : u32 -> f32 -> u32 -> u32 -> ref (vec f32) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | n a xi yi x y when 0 < n -> (
+    y[yi] := y[yi] + a * x[xi];
+    axpy (n - 1) a (xi + 1) (yi + 1) x y
+  )
+  | _ _ _ _ _ _ -> ()
+
+// c += a b。呼び出し側は c を a.rows * b.cols 個のゼロで用意する。
+let {pub} matmul : ref matrix -> ref matrix -> mut matrix -> () / fail bounds, state, diverge :=
+  | a b c -> over_rows 0 a b c
+
+let over_rows : u32 -> ref matrix -> ref matrix -> mut matrix -> () / fail bounds, state, diverge :=
+  | i a b c when i < a.rows -> (
+    over_inner 0 i a b c;
+    over_rows (i + 1) a b c
+  )
+  | _ _ _ _ -> ()
+
+let over_inner : u32 -> u32 -> ref matrix -> ref matrix -> mut matrix -> () / fail bounds, state, diverge :=
+  | k i a b c when k < a.cols -> (
+    axpy b.cols a.data[i * a.cols + k] (k * b.cols) (i * c.cols) b.data c.data;
+    over_inner (k + 1) i a b c
+  )
+  | _ _ _ _ _ -> ()

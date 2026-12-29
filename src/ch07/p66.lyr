@@ -1,0 +1,42 @@
+// 66. dev.tsv の混同行列。
+let env.core.(
+  array.(slice, vec),
+  bool.(true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, f64, u32),
+  option.(none, some),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.deps.nlp.util.num
+let env.deps.nlp.ml.sst
+let env.std.(host.(success), io.(println), num.f64, fmt, vec)
+
+let r := arena 4000000000
+let answer : mut sst.vocab -> mut sst.data -> mut sst.data -> mut sst.model -> () / alloc, fail oom, fail bounds, log, state, diverge :=
+  | v train dev m -> match sst.confusion dev m with
+    | (tn, fp, fneg, tp) -> (
+      println "            predicted 0  predicted 1";
+      println "actual 0    ${fmt.left 13 "${tn}"}${fp}";
+      println "actual 1    ${fmt.left 13 "${fneg}"}${tp}"
+    )
+
+// train と dev のデータと、p62 が保存したモデルを用意して本体を呼ぶ。
+let main :=
+  | () -> (
+    let v := mut (sst.new_vocab ());
+    let train := mut (sst.new_data ());
+    let dev := mut (sst.new_data ());
+    match sst.load_both v train dev with
+      | ok () -> (
+        let m := mut (sst.new_model (vec.len v.words));
+        let path := "${"data/ch07_model.f32"}";
+        match sst.load_model (ref path) m with
+          | ok true -> answer v train dev m
+          | _ -> println "run p62 first"
+      )
+      | err _ -> println "run p60 first";
+    success
+  )

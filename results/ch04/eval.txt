@@ -1,0 +1,8 @@
+$ lyr run --memory 1024 src/ch04/predict.lyr
+$ lyr run --memory 1024 src/ch04/score.lyr
+test sentences: 543
+	precision	recall	F1 (%)
+word boundaries	95.40	97.69	96.53
+word + POS	93.48	95.73	94.59
+bunsetsu	90.53	91.55	91.04
+dependencies	72.75	73.68	73.21

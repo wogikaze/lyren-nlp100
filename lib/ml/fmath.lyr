@@ -1,0 +1,93 @@
+// env.deps.nlp.ml.fmath: f32 の exp、log、tanh など。env.std.math は f64 だけでソフトウェア実装
+// なので、数値のビット表現と短い多項式で計算する(誤差は 1e-6 程度)。
+let env.core.(
+  arith.(bits, div, mod),
+  effect.(fail),
+  failure.(oom),
+  mem.(alloc),
+  num.(f32, u32),
+  text.(str, string),
+)
+
+// e^x。x は -87..87 に切り詰める。
+let {pub} exp : f32 -> f32 :=
+  | x when x < f32 0.0 - f32 87.0 -> f32 0.0
+  | x when f32 87.0 < x -> exp_in (f32 87.0)
+  | x -> exp_in x
+
+// 2^(x log2 e) を計算する。1.5 * 2^23 を足すと、最も近い整数が下位ビットに残る。
+let exp_in : f32 -> f32 :=
+  | x -> (
+    let y := x * f32 1.4426950408889634;
+    let t := y + f32 12582912.0;
+    let r := y - (t - f32 12582912.0);
+    let p := f32 1.0 + r * (f32 0.69314718 + r * (f32 0.24022651 + r * (f32 0.055504109 + r * (f32 0.0096181291 + r * f32 0.0013333558))));
+    p * bits.f32 ((bits.u32 t << 23) + 1065353216)
+  )
+
+// 正の正規化数の自然対数(それ以外には大きな負の値を返す)。
+let {pub} log : f32 -> f32 :=
+  | x when x <= f32 0.0 -> f32 0.0 - f32 103.0
+  | x -> (
+    let w := bits.u32 x;
+    let m := bits.f32 ((w & 8388607) | 1065353216);
+    let e := bits.f32 ((w >> 23) + 1262485504) - f32 12583039.0;
+    let s := (m - f32 1.0) / (m + f32 1.0);
+    let z := s * s;
+    let q := f32 1.0 + z * (f32 0.33333333 + z * (f32 0.2 + z * (f32 0.14285714 + z * (f32 0.11111111 + z * f32 0.090909091))));
+    e * f32 0.69314718 + f32 2.0 * s * q
+  )
+
+let {pub} sigmoid : f32 -> f32 :=
+  | x -> f32 1.0 / (f32 1.0 + exp (f32 0.0 - x))
+
+let {pub} tanh : f32 -> f32 :=
+  | x -> f32 1.0 - f32 2.0 / (exp (x + x) + f32 1.0)
+
+// ビット表現から作った初期値にニュートン法をかける平方根。x <= 0 なら 0。
+let {pub} sqrt : f32 -> f32 :=
+  | x when x <= f32 0.0 -> f32 0.0
+  | x -> (
+    let a := bits.f32 ((bits.u32 x >> 1) + 532487669);
+    let b := f32 0.5 * (a + x / a);
+    let c := f32 0.5 * (b + x / b);
+    f32 0.5 * (c + x / c)
+  )
+
+// GELU の tanh 近似(GPT-2 が使う形)と、その導関数。
+let {pub} gelu : f32 -> f32 :=
+  | x -> f32 0.5 * x * (f32 1.0 + tanh (f32 0.79788456 * (x + f32 0.044715 * x * x * x)))
+
+let {pub} gelu_slope : f32 -> f32 :=
+  | x -> (
+    let t := tanh (f32 0.79788456 * (x + f32 0.044715 * x * x * x));
+    f32 0.5 * (f32 1.0 + t) + f32 0.5 * x * (f32 1.0 - t * t) * (f32 0.79788456 * (f32 1.0 + f32 0.134145 * x * x))
+  )
+
+// 2^23 未満の整数を f32 にする。
+let {pub} of_u32 : u32 -> f32 :=
+  | n -> bits.f32 ((n & 8388607) + 1258291200) - f32 8388608.0
+
+// x に最も近い整数(0 <= x < 8388607)。
+let {pub} round_u32 : f32 -> u32 :=
+  | x -> bits.u32 (x + f32 8388608.0) & 8388607
+
+// x を小数点以下 4 桁で表示する(|x| < 800)。num.fixed のほうが高機能だが f64 の表示処理を
+// 引き込むため、大きなプログラムでは生成系の上限を超えることがある。
+let {pub} shown4 : f32 -> string / alloc, fail oom :=
+  | x when x < f32 0.0 -> signed "-" (round_u32 (f32 0.0 - x * f32 10000.0))
+  | x -> signed "" (round_u32 (x * f32 10000.0))
+
+let signed : str -> u32 -> string / alloc, fail oom :=
+  | sign n -> (
+    let whole := div n 10000;
+    let part := mod n 10000;
+    let gap := zeros part;
+    "${sign}${whole}.${gap}${part}"
+  )
+
+let zeros : u32 -> str :=
+  | n when n < 10 -> "000"
+  | n when n < 100 -> "00"
+  | n when n < 1000 -> "0"
+  | _ -> ""

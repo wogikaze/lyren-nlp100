@@ -1,0 +1,168 @@
+// 38. TF・IDF: 記事 日本 の名詞のうち TF-IDF の高い上位 20 語。
+//   TF(w)  = 記事中の w の出現回数 / 記事中の名詞数
+//   IDF(w) = ln(記事数 / w を含む記事数)
+//   「名詞」の定義は問題 37 と同じ。
+let env.core.(
+  array.(vec),
+  bool.(bool, decide_bool, false, true),
+  effect.(diverge, fail, log, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f64, i64, u32),
+  option.(none, some),
+  text.(str, string),
+)
+let env.deps.nlp.util.keys
+let env.deps.nlp.util.num
+let env.deps.nlp.util.tally
+let env.std.(cmp.(by, texts, then, reversed, words), hash_map, hash_map.(hash_map), host.(success), io.(println), math, num.f64, text, vec)
+
+let r := arena 4000000000
+
+// 名詞ごと: その番号。それを含む記事数、最後に含んでいた記事、
+// 記事 日本 での出現回数。
+let table := (
+  ids    : hash_map string u32,
+  words  : vec string,
+  df     : vec u32,
+  last   : vec u32,
+  tf     : vec u32,
+  cursor : vec u32,
+)
+
+// cursor: [0] 現在の記事の番号 (1 始まり)、[1] その記事が 日本 かどうか、[2] 日本 の名詞数
+let at : ref (vec u32) -> u32 -> u32 :=
+  | v i when i < vec.len v -> v[i]
+  | _ _ -> 0
+
+let put : u32 -> u32 -> mut (vec u32) -> () / state :=
+  | i x v when i < vec.len v -> (
+    v[i] := x;
+  )
+  | _ _ _ -> ()
+
+let number_of : str -> mut table -> u32 / alloc, fail oom, state, diverge :=
+  | w s -> (
+    let key := "${w}";
+    match hash_map.get keys.hash_of keys.same (ref key) s.ids with
+      | some n -> n + 0
+      | none -> (
+        let n := vec.len s.words;
+        let _ := hash_map.insert keys.hash_of keys.same "${w}" n s.ids;
+        let _ := vec.push "${w}" s.words;
+        let _ := vec.push 0 s.df;
+        let _ := vec.push 0 s.last;
+        let _ := vec.push 0 s.tf;
+        n
+      )
+  )
+
+let noun : str -> mut table -> () / alloc, fail oom, state, diverge :=
+  | w s -> (
+    let n := number_of w s;
+    let doc := at s.cursor 0;
+    match decide_bool (doc = at s.last n) with
+      | false -> (
+        put n doc s.last;
+        put n (at s.df n + 1) s.df
+      )
+      | true -> ();
+    match at s.cursor 1 with
+      | 1 -> (
+        put n (at s.tf n + 1) s.tf;
+        put 2 (at s.cursor 2 + 1) s.cursor
+      )
+      | _ -> ()
+  )
+
+let article : str -> mut table -> () / state :=
+  | title s -> (
+    put 0 (at s.cursor 0 + 1) s.cursor;
+    match text.equal title "日本" with
+      | true -> put 1 1 s.cursor
+      | false -> put 1 0 s.cursor
+  )
+
+let step : mut table -> () -> str -> () / alloc, fail oom, state, diverge :=
+  | s () line -> match text.drop_start "=" line with
+    | some title when str.len title < str.len line && text.has "\t" line -> word line s
+    | some title -> article title s
+    | none -> word line s
+
+let word : str -> mut table -> () / alloc, fail oom, state, diverge :=
+  | line s -> match tally.token line with
+    | some (surface, p1, p2) -> (
+      match tally.is_noun surface p1 p2 with
+        | true -> noun surface s
+        | false -> ()
+    )
+    | none -> ()
+
+let scored := (
+  word  : string,
+  tf    : f64,
+  idf   : f64,
+  score : f64,
+  // 並べ替えに使う、10^-9 を単位としたスコア
+  key   : u32,
+)
+
+let real : u32 -> f64 :=
+  | n -> f64.of_i64 (i64 n)
+
+let collect : u32 -> ref table -> mut (vec scored) -> () / alloc, fail oom, state, diverge :=
+  | n s out when n < vec.len s.words -> (
+    let count := at s.tf n;
+    match 0 < count with
+      | true -> (
+        let tf := real count / real (at s.cursor 2);
+        let idf := math.log (real (at s.cursor 0) / real (at s.df n));
+        push_scored n tf idf s out
+      )
+      | false -> ();
+    collect (n + 1) s out
+  )
+  | _ _ _ -> ()
+
+let push_scored : u32 -> f64 -> f64 -> ref table -> mut (vec scored) -> () / alloc, fail oom, state :=
+  | n tf idf s out when n < vec.len s.words -> (
+    let w := "${s.words[n]}";
+    let _ := vec.push (scored (word := w, tf := tf, idf := idf, score := tf * idf, key := units (tf * idf))) out;
+    ()
+  )
+  | _ _ _ _ _ -> ()
+
+let units : f64 -> u32 :=
+  | x -> match f64.to_i64 (math.round (x * 1000000000)) with
+    | some n when 0 <= n && n <= 4000000000 -> u32 n
+    | _ -> 0
+
+let by_score :=
+  words |> by (| (p : ref scored) -> p.key) |> reversed |> then (texts |> by (| (p : ref scored) -> string.view p.word))
+
+let printed : u32 -> ref (vec scored) -> () / alloc, fail oom, log, diverge :=
+  | i v when i < 20 && i < vec.len v -> (
+    let line := "${i + 1}\t${v[i].word}\t${num.fixed 6 v[i].tf}\t${num.fixed 4 v[i].idf}\t${num.fixed 6 v[i].score}";
+    println line;
+    printed (i + 1) v
+  )
+  | _ _ -> ()
+
+let main :=
+  | () -> (
+    let s := mut (table (
+      ids := hash_map.empty_in r, words := vec.empty_in r (), df := vec.empty_in r (),
+      last := vec.empty_in r (), tf := vec.empty_in r (), cursor := vec.empty_in r ()
+    ));
+    let zero : u32 := 0;
+    vec.fill zero 3 s.cursor;
+    let body := tally.tokens ();
+    text.lines (step s) () (string.view body);
+    let rows := mut (vec.empty_in r ());
+    collect 0 s rows;
+    vec.sort by_score rows;
+    println "記事数: ${at s.cursor 0}、「日本」の名詞数: ${at s.cursor 2}";
+    println "順位\t名詞\tTF\tIDF\tTF・IDF";
+    printed 0 rows;
+    success
+  )

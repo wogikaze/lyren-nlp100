@@ -1,0 +1,31 @@
+// 第 1 引数の解析結果を MeCab 風に出力する。lib/ja/morph.lyr を調べるための道具。
+let env.core.(
+  effect.(diverge, fail, log, state),
+  failure.(oom),
+  mem.(alloc, mut, ref),
+  num.(u32),
+  option.(none, some),
+  text.(str, string),
+)
+let env.deps.nlp.ja.morph
+let env.std.(host, host.(success), io.(println))
+
+let shown : u32 -> ref morph.tagger -> () / log, alloc, fail oom, diverge :=
+  | i t when i < morph.count t -> (
+    let s := "${morph.surface t i}\t${morph.pos t i}\t${morph.lemma t i}\t${morph.base t i}";
+    println s;
+    shown (i + 1) t
+  )
+  | _ _ -> ()
+
+let main :=
+  | () -> (
+    let t := mut (morph.load ());
+    match host.argument 0 with
+      | none -> println "analyze TEXT"
+      | some text -> (
+        morph.analyze (string.view text) t;
+        shown 0 t
+      );
+    success
+  )

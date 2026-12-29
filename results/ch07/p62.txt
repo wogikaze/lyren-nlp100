@@ -1,0 +1,4 @@
+$ lyr run src/ch07/p62.lyr
+67349 examples, 15756 features
+after 10 epochs: train accuracy 0.9383, bias 0.2565
+saved data/ch07_model.f32

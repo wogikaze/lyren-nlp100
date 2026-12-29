@@ -1,0 +1,2 @@
+$ lyr run src/ch06/p51.lyr
+cos(United_States, U.S.) = 0.731078

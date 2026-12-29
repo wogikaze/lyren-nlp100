@@ -1,0 +1,52 @@
+// 33. 係り受け解析: 係り先を持つ文節ごとに、係り元と係り先のテキストを
+// タブ区切りで出力する。
+let env.core.(
+  effect.(diverge, fail, log, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  num.(u32),
+  text.(str, string),
+)
+let env.deps.nlp.ja.kakari
+let env.deps.nlp.ja.melos
+let env.deps.nlp.ja.morph
+let env.std.(host.(success), io.(println), text.builder, text.builder.(builder))
+
+let r := arena 4000000000
+
+let pair : u32 -> ref kakari.parser -> mut builder -> mut builder -> () / alloc, fail oom, log, state, diverge :=
+  | b p left right -> (
+    let h := kakari.head p b;
+    kakari.phrase b p left;
+    kakari.phrase h p right;
+    let s := "${builder.view left}\t${builder.view right}";
+    println s
+  )
+
+let pairs : u32 -> ref kakari.parser -> mut builder -> mut builder -> () / alloc, fail oom, log, state, diverge :=
+  | b p left right when b + 1 < kakari.count p -> (
+    pair b p left right;
+    pairs (b + 1) p left right
+  )
+  | _ _ _ _ -> ()
+
+let each : u32 -> mut morph.tagger -> mut kakari.parser -> mut builder -> mut builder -> () / alloc, fail oom, log, state, diverge :=
+  | i t p left right when i < melos.lines -> (
+    kakari.run (melos.line i) t p;
+    kakari.link p;
+    pairs 0 p left right;
+    println "";
+    each (i + 1) t p left right
+  )
+  | _ _ _ _ _ -> ()
+
+let main :=
+  | () -> (
+    let t := mut (morph.load ());
+    let p := mut (kakari.load ());
+    let left := mut (builder.empty_in r);
+    let right := mut (builder.empty_in r);
+    println "係り元\t係り先";
+    each 0 t p left right;
+    success
+  )

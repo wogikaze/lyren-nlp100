@@ -1,0 +1,34 @@
+// 51: "United_States" と "U.S." のコサイン類似度
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  result.(err, ok),
+  text.(string),
+)
+let env.deps.nlp.util.num
+let env.deps.nlp.embed.w2v
+let env.std.(host.(success), io.(println), num.f64, vec)
+
+let r := arena 1000000
+
+let main :=
+  | () -> (
+    let wanted := mut (vec.empty_in r ());
+    let _ := vec.push "${"United_States"}" wanted;
+    let _ := vec.push "${"U.S."}" wanted;
+    let vals := mut (vec.empty_in r ());
+    let ids := mut (vec.empty_in r ());
+    match w2v.find wanted vals ids with
+      | err _ -> println "cannot read the vector file"
+      | ok n when n < 2 -> println "a word is not in the file"
+      | ok _ -> (
+        let xy := f64.of_f32 (w2v.dot 300 0 300 vals vals (f32 0.0));
+        let cos := xy / (w2v.norm 0 vals * w2v.norm 300 vals);
+        let shown := num.fixed 6 cos;
+        println "cos(United_States, U.S.) = ${shown}"
+      );
+    success
+  )

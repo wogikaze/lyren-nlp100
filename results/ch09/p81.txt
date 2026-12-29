@@ -1,0 +1,2 @@
+$ lyr run --memory 1024 src/ch09/p81.lyr
+The movie was full of [MASK]. -> fun (ID 4569)

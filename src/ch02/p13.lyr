@@ -1,0 +1,27 @@
+let env.core.(
+  failure.(oom),
+  mem.(alloc, ref),
+  result.(err, ok),
+  text.(str, string),
+  effect.(diverge, fail),
+  io.(print),
+)
+let env.deps.nlp.util.filelines
+let env.std.(fs, host.(failure, success), io.(println), text)
+
+let spaced : str -> string / alloc, fail oom, diverge :=
+  | t -> text.replace "\t" " " (filelines.first 10 t)
+
+let main :=
+  | () -> (
+    let path := filelines.argument_or 0 "data/popular-names.txt";
+    match fs.read_to_string (ref path) with
+      | ok content -> (
+        print (spaced (string.view content));
+        success
+      )
+      | err _ -> (
+        println "cannot read ${path}";
+        failure 1
+      )
+  )

@@ -1,0 +1,74 @@
+// GUIDE.md の例: vec、list、hash_map での数え上げ、結果の並べ替え、テキスト関数。
+let env.core.(
+  array.(slice, vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(u32, u64),
+  option.(none, some),
+  text.(str, string),
+)
+let env.deps.nlp.util.keys
+let env.std.(
+  cmp.(by, texts, then, reversed, words),
+  hash_map,
+  hash_map.(hash_map),
+  host.(success),
+  io.(println),
+  text,
+  text.builder,
+  text.builder.(builder),
+  vec,
+)
+
+// vec、map、builder はすべてプロバイダから領域を得る。大きな arena 1 つを共用する。
+// 数値は、合計で払い出せる要素スロット数の上限 (返却されることはない)。
+let r := arena 4000000000
+
+let pair := (
+  word  : string,
+  count : u32,
+)
+
+let one_more : mut u32 -> () / state :=
+  | n -> (
+    n := n + 1;
+  )
+
+let count_word : mut (hash_map string u32) -> () -> str -> () / alloc, fail oom, state, diverge :=
+  | counts () w -> (
+    hash_map.update keys.hash_of keys.same one_more 0 "${w}" counts
+  )
+
+let to_vec : mut (vec pair) -> () -> ref string -> ref u32 -> () / alloc, fail oom, state :=
+  | out () w n -> (
+    let _ := vec.push (pair (word := "${w}", count := n + 0)) out;
+    ()
+  )
+
+// 出現回数の多い順、次に単語順。
+let by_count :=
+  words |> by (| (p : ref pair) -> p.count) |> reversed |> then (texts |> by (| (p : ref pair) -> string.view p.word))
+
+let printed : u32 -> u32 -> ref (vec pair) -> () / log, diverge, fail bounds :=
+  | i n v when i < n && i < vec.len v -> (
+    println "${v[i].word}\t${v[i].count}";
+    printed (i + 1) n v
+  )
+  | _ _ _ -> ()
+
+let main :=
+  | () -> (
+    let counts : hash_map string u32 := mut (hash_map.empty_in r);
+    text.words (count_word counts) () "to be or not to be , that is the question";
+    let pairs := mut (vec.empty_in r ());
+    hash_map.look (to_vec pairs) () counts;
+    vec.sort by_count pairs;
+    printed 0 5 pairs;
+    // builder は断片から長いテキストを組み立てる
+    let out := mut (builder.empty_in r);
+    builder.add "size=" out;
+    builder.add_u64 (u64 (hash_map.size counts)) out;
+    println "${builder.view out}";
+    success
+  )

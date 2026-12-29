@@ -1,0 +1,35 @@
+// 30. 動詞: テキスト中の、品詞が 動詞 の単語。
+let env.core.(
+  bool.(false, true),
+  effect.(diverge, fail, log, state),
+  failure.(oom),
+  mem.(alloc, mut, ref),
+  num.(u32),
+)
+let env.deps.nlp.ja.melos
+let env.deps.nlp.ja.morph
+let env.std.(host.(success), io.(println))
+
+let shown : u32 -> ref morph.tagger -> () / log, diverge :=
+  | i t when i < morph.count t -> (
+    match morph.is "動詞" t i with
+      | true -> println (morph.surface t i)
+      | false -> ();
+    shown (i + 1) t
+  )
+  | _ _ -> ()
+
+let each : u32 -> mut morph.tagger -> () / alloc, fail oom, state, log, diverge :=
+  | i t when i < melos.lines -> (
+    morph.analyze (melos.line i) t;
+    shown 0 t;
+    each (i + 1) t
+  )
+  | _ _ -> ()
+
+let main :=
+  | () -> (
+    let t := mut (morph.load ());
+    each 0 t;
+    success
+  )

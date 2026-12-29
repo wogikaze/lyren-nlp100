@@ -1,0 +1,145 @@
+// 69. L2 正則化の強さを変えて dev.tsv の正解率を測り、グラフにする。
+let env.core.(
+  array.(slice, vec),
+  bool.(bool, false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, f64, i64, u32),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.deps.nlp.util.num
+let env.deps.nlp.ml.sst
+let env.std.(fs, math, host.(success), io.(println), num.f64, text.builder, text.builder.(builder), vec)
+
+let r := arena 4000000000
+
+let ratio : u32 -> u32 -> f64 :=
+  | a b -> f64.of_i64 (i64 a) / f64.of_i64 (i64 b)
+
+let accuracy : ref sst.data -> ref sst.model -> f64 / fail bounds, diverge :=
+  | d m -> match sst.confusion d m with
+    | (tn, _, _, tp) -> ratio (tn + tp) (sst.size d)
+
+// グラフの 1 点: 表示用の C と正解率。
+let point := (c : string, x : f64, train : f64, dev : f64)
+
+let trial : str -> f32 -> u32 -> ref sst.data -> ref sst.data -> mut (vec point) -> () / alloc, fail oom, fail bounds, log, state, diverge :=
+  | name c words train dev points -> (
+    let m := mut (sst.new_model words);
+    sst.train 10 c train m;
+    let a := accuracy train m;
+    let b := accuracy dev m;
+    println "C = ${name}\ttrain ${num.fixed 4 a}\tdev ${num.fixed 4 b}";
+    let _ := vec.push (point (c := "${name}", x := position (f64.of_f32 c), train := a, dev := b)) points;
+    ()
+  )
+
+let sweep : u32 -> ref sst.data -> ref sst.data -> mut (vec point) -> () / alloc, fail oom, fail bounds, log, state, diverge :=
+  | words train dev points -> (
+    trial "0.0001" (f32 0.0001) words train dev points;
+    trial "0.001" (f32 0.001) words train dev points;
+    trial "0.01" (f32 0.01) words train dev points;
+    trial "0.03" (f32 0.03) words train dev points;
+    trial "0.1" (f32 0.1) words train dev points;
+    trial "0.3" (f32 0.3) words train dev points;
+    trial "1" (f32 1.0) words train dev points;
+    trial "3" (f32 3.0) words train dev points;
+    trial "10" (f32 10.0) words train dev points;
+    trial "100" (f32 100.0) words train dev points
+  )
+
+// ピクセル位置。C は 0.0001〜100 の対数軸、正解率は 0.5〜1。
+let position : f64 -> f64 :=
+  | c -> 70.0 + 90.0 * (math.log c / math.log 10.0 + 4.0)
+
+let py : f64 -> f64 :=
+  | a -> 340.0 - (a - 0.5) * 600.0
+
+let line_to : bool -> u32 -> u32 -> string -> ref (vec point) -> string / alloc, fail oom, fail bounds, diverge :=
+  | dev i n made points when i < n && i < vec.len points -> (
+    let a := pick dev points[i].train points[i].dev;
+    let next := "${made}${num.fixed 1 points[i].x},${num.fixed 1 (py a)} ";
+    line_to dev (i + 1) n next points
+  )
+  | _ _ _ made _ -> made
+
+let pick : bool -> f64 -> f64 -> f64 :=
+  | true _ b -> b
+  | false a _ -> a
+
+// 穴埋め付きの文字列は所有型なので、builder にはそのビューを渡す。
+let put : string -> mut builder -> () / alloc, fail oom, state :=
+  | s out -> builder.add (string.view s) out
+
+let marks : u32 -> mut builder -> ref (vec point) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i out points when i < vec.len points -> (
+    let x := num.fixed 1 points[i].x;
+    let y := num.fixed 1 (py points[i].dev);
+    let z := num.fixed 1 (py points[i].train);
+    let label := num.fixed 3 points[i].dev;
+    let under := num.fixed 1 (py points[i].dev + 20.0);
+    put "<circle cx='${x}' cy='${z}' r='4' fill='#eb6834'/>\n" out;
+    put "<circle cx='${x}' cy='${y}' r='4' fill='#2a78d6'/>\n" out;
+    put "<text x='${x}' y='${under}' text-anchor='middle'>${label}</text>\n" out;
+    put "<text x='${x}' y='360' text-anchor='middle'>${points[i].c}</text>\n" out;
+    marks (i + 1) out points
+  )
+  | _ _ _ -> ()
+
+let grid : u32 -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | i out when i <= 5 -> (
+    let a := 0.5 + 0.1 * f64.of_i64 (i64 i);
+    let y := num.fixed 1 (py a);
+    let label := num.fixed 1 a;
+    let below := num.fixed 1 (py a + 4.0);
+    put "<line x1='50' y1='${y}' x2='640' y2='${y}' stroke='#e4e4e0'/>\n" out;
+    put "<text x='42' y='${below}' text-anchor='end'>${label}</text>\n" out;
+    grid (i + 1) out
+  )
+  | _ _ -> ()
+
+let svg : ref (vec point) -> mut builder -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | points out -> (
+    builder.add "<svg xmlns='http://www.w3.org/2000/svg' width='660' height='400' viewBox='0 0 660 400' font-family='sans-serif' font-size='12' fill='#333'>\n" out;
+    builder.add "<rect width='660' height='400' fill='#fcfcfb'/>\n" out;
+    grid 0 out;
+    let n := vec.len points;
+    let a := line_to false 0 n "" points;
+    let b := line_to true 0 n "" points;
+    put "<polyline points='${a}' fill='none' stroke='#eb6834' stroke-width='2'/>\n" out;
+    put "<polyline points='${b}' fill='none' stroke='#2a78d6' stroke-width='2'/>\n" out;
+    marks 0 out points;
+    builder.add "<text x='340' y='385' text-anchor='middle'>C (inverse of the L2 strength, log scale)</text>\n" out;
+    builder.add "<text x='50' y='24' font-size='14'>accuracy</text>\n" out;
+    builder.add "<circle cx='430' cy='20' r='4' fill='#eb6834'/><text x='440' y='24'>train</text>\n" out;
+    builder.add "<circle cx='500' cy='20' r='4' fill='#2a78d6'/><text x='510' y='24'>dev</text>\n" out;
+    builder.add "</svg>\n" out
+  )
+
+let save : ref (vec point) -> () / alloc, fail oom, fail bounds, fs.write, log, state, diverge :=
+  | points -> (
+    let out := mut (builder.empty_in r);
+    svg points out;
+    let path := "${"public/ch07/69.svg"}";
+    let body := "${builder.view out}";
+    match fs.write_text (ref path) (ref body) with
+      | ok () -> println "graph written to public/ch07/69.svg"
+      | err _ -> println "cannot write the graph"
+  )
+
+let main :=
+  | () -> (
+    let v := mut (sst.new_vocab ());
+    let train := mut (sst.new_data ());
+    let dev := mut (sst.new_data ());
+    match sst.load_both v train dev with
+      | ok () -> (
+        let points := mut (vec.empty_in r ());
+        sweep (vec.len v.words) train dev points;
+        save points
+      )
+      | err _ -> println "run p60 first";
+    success
+  )

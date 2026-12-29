@@ -1,0 +1,99 @@
+// env.deps.nlp.util.svgplot: 簡単な SVG の図形 (線、円、長方形、テキスト) を
+// テキストビルダーに書き出す。
+let env.core.(
+  effect.(diverge, fail, state),
+  failure.(oom),
+  mem.(alloc, mut, provider, ref),
+  num.(f64, u32),
+  text.(str, string),
+)
+let env.deps.nlp.util.num
+let env.std.text.builder
+
+let {pub} canvas := (body : builder.builder,)
+
+// カテゴリ別配色の 10 色。
+let {pub} color : u32 -> str :=
+  | 0 -> "#4269d0"
+  | 1 -> "#d62728"
+  | 2 -> "#2a9d4b"
+  | 3 -> "#ff8f00"
+  | 4 -> "#8e44ad"
+  | 5 -> "#17a2b8"
+  | 6 -> "#a0522d"
+  | 7 -> "#e377c2"
+  | 8 -> "#7f7f7f"
+  | _ -> "#bcbd22"
+
+let {pub} empty_in : provider -> canvas :=
+  | p -> canvas (body := builder.empty_in p,)
+
+let put : str -> mut canvas -> () / alloc, fail oom, state, diverge :=
+  | t c -> builder.add t c.body
+
+let number : str -> f64 -> mut canvas -> () / alloc, fail oom, state, diverge :=
+  | name x c -> (
+    let v := num.fixed 2 x;
+    put " " c;
+    put name c;
+    put "=\"" c;
+    put (string.view v) c;
+    put "\"" c
+  )
+
+// 幅と高さはピクセル単位。背景は白。
+let {pub} begin : f64 -> f64 -> mut canvas -> () / alloc, fail oom, state, diverge :=
+  | w h c -> (
+    put "<svg xmlns=\"http://www.w3.org/2000/svg\"" c;
+    number "width" w c;
+    number "height" h c;
+    put " font-family=\"sans-serif\" font-size=\"11\">\n<rect" c;
+    number "width" w c;
+    number "height" h c;
+    put " fill=\"#ffffff\"/>\n" c
+  )
+
+let {pub} line : f64 -> f64 -> f64 -> f64 -> str -> mut canvas -> () / alloc, fail oom, state, diverge :=
+  | x1 y1 x2 y2 stroke c -> (
+    put "<line" c;
+    number "x1" x1 c;
+    number "y1" y1 c;
+    number "x2" x2 c;
+    number "y2" y2 c;
+    put " stroke=\"" c;
+    put stroke c;
+    put "\" stroke-width=\"1.2\"/>\n" c
+  )
+
+let {pub} circle : f64 -> f64 -> f64 -> str -> mut canvas -> () / alloc, fail oom, state, diverge :=
+  | x y radius fill c -> (
+    put "<circle" c;
+    number "cx" x c;
+    number "cy" y c;
+    number "r" radius c;
+    put " fill=\"" c;
+    put fill c;
+    put "\"/>\n" c
+  )
+
+// anchor は "start"、"middle"、"end" のいずれか。文字列に < や & を含めてはならない。
+let {pub} text : f64 -> f64 -> str -> str -> str -> mut canvas -> () / alloc, fail oom, state, diverge :=
+  | x y anchor fill words c -> (
+    put "<text" c;
+    number "x" x c;
+    number "y" y c;
+    put " text-anchor=\"" c;
+    put anchor c;
+    put "\" fill=\"" c;
+    put fill c;
+    put "\">" c;
+    put words c;
+    put "</text>\n" c
+  )
+
+let {pub} finish : mut canvas -> () / alloc, fail oom, state, diverge :=
+  | c -> put "</svg>\n" c
+
+// 図を独立したテキストとして返す。
+let {pub} whole : ref canvas -> string :=
+  | c -> builder.text c.body

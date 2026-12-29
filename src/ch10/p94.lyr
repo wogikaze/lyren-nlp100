@@ -1,0 +1,54 @@
+// 94. チャットテンプレートでプロンプトを作り、SmolLM2-135M-Instruct に応答させる。
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  text.(str),
+)
+let env.deps.nlp.llm.bpe
+let env.deps.nlp.llm.llm
+let env.deps.nlp.llm.llmgen
+let env.std.(host.(success), io.(println), text.builder, vec)
+
+let r := arena 4000000000
+
+let question := "What do you call a sweet eaten after dinner?"
+
+let answer : str -> mut llm.model -> ref bpe.tok -> () / alloc, fail oom, fail bounds, state, log, diverge :=
+  | prompt m t -> (
+    let ids := mut (vec.empty_in r ());
+    bpe.encode prompt ids t;
+    println "prompt (${vec.len ids} tokens):";
+    println "${prompt}";
+    llmgen.feed (vec.view ids) m;
+    let out := mut (vec.empty_in r ());
+    let probs := mut (vec.empty_in r ());
+    let h := llmgen.how (max := 80, temp := f32 0.0, top_k := 0, top_p := 100, seed := 1, eos := 2, eos2 := 0);
+    llmgen.generate (ref h) out probs m;
+    let text := mut (builder.empty_in r);
+    bpe.decode (vec.view out) text t;
+    println "response:";
+    println "${builder.view text}"
+  )
+
+let run : mut llm.model -> ref bpe.tok -> () / alloc, fail oom, fail bounds, state, log, diverge :=
+  | m t -> (
+    // SmolLM2 のチャットテンプレート (ChatML)。system 発言がなければ既定の文を入れる。
+    let chat := mut (builder.empty_in r);
+    llmgen.turn "system" (llmgen.default_system "smollm2") chat;
+    llmgen.turn "user" question chat;
+    llmgen.open_turn chat;
+    answer (builder.view chat) m t
+  )
+
+let main :=
+  | () -> (
+    let t := mut (bpe.new ());
+    bpe.load "smollm2" t;
+    let m := mut (llm.new ());
+    llm.load "smollm2" 512 m;
+    run m t;
+    success
+  )

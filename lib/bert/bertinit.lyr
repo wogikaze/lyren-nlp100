@@ -1,0 +1,72 @@
+// env.deps.nlp.bert.bertinit: 事前学習済みの safetensors から、env.deps.nlp.bert.bertnet の並びの
+// 重みファイルと、固定する単語埋め込みのファイルを作る。分類層だけは乱数で初期化する。
+let env.core.(
+  arith.(bits),
+  array.(vec),
+  bool.(false, true),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  result.(err, ok),
+  text.(string),
+)
+let env.deps.nlp.bert.bert
+let env.deps.nlp.util.chunkio
+let env.deps.nlp.ml.la
+let env.deps.nlp.ml.safetensors
+let env.std.vec
+
+let r := arena 4000000000
+
+// model_path を読んで words_path と out_path に書き出し、学習する重みの数を返す(失敗は 0)。
+let {pub} build : ref string -> ref string -> ref string -> u32 / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, state, diverge :=
+  | model_path words_path out_path -> (
+    let m := mut (bert.new ());
+    match bert.load model_path m with
+      | false -> 0
+      | true -> (
+        let p := mut (vec.empty_in r ());
+        let _ := chunkio.save words_path 0 (vec.len m.words) m.words;
+        la.push_range (vec.len m.embed) 0 m.embed p;
+        blocks 0 m p;
+        pooler model_path p;
+        head (2 * m.h) 2463534242 p;
+        la.push_n 2 (f32 0.0) p;
+        let _ := chunkio.save out_path 0 (vec.len p) p;
+        vec.len p
+      )
+  )
+
+let blocks : u32 -> ref bert.model -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i m p when i < vec.len m.blocks -> (
+    la.push_range (vec.len m.blocks[i]) 0 m.blocks[i] p;
+    blocks (i + 1) m p
+  )
+  | _ _ _ -> ()
+
+let pooler : ref string -> mut (vec f32) -> () / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | path p -> (
+    let st := mut (safetensors.new ());
+    match safetensors.header path st with
+      | err _ -> ()
+      | ok _ -> (
+        let _ := safetensors.want_t "bert.pooler.dense.weight" st p;
+        let _ := safetensors.want "bert.pooler.dense.bias" st p;
+        match safetensors.fill path st p with
+          | ok _ -> ()
+          | err _ -> ()
+      )
+  )
+
+// [-0.02, 0.02) の一様乱数で n 個追加する(xorshift)。
+let head : u32 -> u32 -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | n seed p when 0 < n -> (
+    let a := seed ^ (seed << 13);
+    let b := a ^ (a >> 17);
+    let c := b ^ (b << 5);
+    let u := bits.f32 ((c >> 9) | 1065353216) - f32 1.5;
+    let _ := vec.push (u * f32 0.04) p;
+    head (n - 1) c p
+  )
+  | _ _ _ -> ()

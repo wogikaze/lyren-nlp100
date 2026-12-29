@@ -1,0 +1,12 @@
+$ lyr run --memory 1024 src/ch08/p73.lyr
+epoch 1: loss 0.4287  train accuracy 0.8366  dev accuracy 0.7856  (858 ms)
+epoch 2: loss 0.4275  train accuracy 0.8363  dev accuracy 0.7867  (883 ms)
+epoch 3: loss 0.4276  train accuracy 0.8364  dev accuracy 0.7856  (767 ms)
+epoch 4: loss 0.4276  train accuracy 0.8364  dev accuracy 0.7856  (781 ms)
+epoch 5: loss 0.4276  train accuracy 0.8364  dev accuracy 0.7856  (793 ms)
+epoch 6: loss 0.4276  train accuracy 0.8364  dev accuracy 0.7856  (790 ms)
+epoch 7: loss 0.4276  train accuracy 0.8364  dev accuracy 0.7856  (783 ms)
+epoch 8: loss 0.4276  train accuracy 0.8364  dev accuracy 0.7856  (804 ms)
+epoch 9: loss 0.4276  train accuracy 0.8364  dev accuracy 0.7856  (806 ms)
+epoch 10: loss 0.4276  train accuracy 0.8364  dev accuracy 0.7856  (778 ms)
+saved data/ch08_p73.f32 (w, b)

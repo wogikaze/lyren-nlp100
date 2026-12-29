@@ -1,0 +1,16 @@
+$ lyr run src/ch06/p59.lyr
+116 countries, perplexity 20, 1000 iterations, learning rate 100
+final KL divergence: 0.2732
+k-means seed for the colours: 11
+Afghanistan: (-8.894, -12.292) cluster 4
+Albania: (15.091, -8.587) cluster 2
+Algeria: (-10.246, -0.312) cluster 4
+Angola: (-13.434, 6.893) cluster 1
+Armenia: (8.495, -13.342) cluster 3
+Australia: (7.548, 7.060) cluster 0
+Austria: (15.361, -1.284) cluster 2
+Azerbaijan: (7.982, -14.922) cluster 3
+Bahamas: (-9.478, 20.585) cluster 0
+Bahrain: (-2.967, -2.685) cluster 4
+...
+plot written to public/ch06/tsne.svg

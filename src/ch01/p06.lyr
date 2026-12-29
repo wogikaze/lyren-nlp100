@@ -1,0 +1,65 @@
+let env.core.(
+  array.(slice, vec),
+  bool.(bool, false, true),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(u32),
+  text.(str, string),
+)
+let env.deps.nlp.util.keys
+let env.deps.nlp.util.ngram
+let env.deps.nlp.util.strs
+let env.std.(hash_set, hash_set.(hash_set), host.(success), io.(println), vec)
+
+let r := arena 100000
+
+// 窓の 2 文字からなる bi-gram を集合に入れる。
+let add : mut (hash_set string) -> () -> slice string -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | s () w when 1 < slice.len w -> (
+    let _ := hash_set.insert keys.hash_of keys.same "${item w[0]}${item w[1]}" s;
+    ()
+  )
+  | _ _ _ -> ()
+
+let item : ref string -> string :=
+  | x -> "${x}"
+
+let bigrams : str -> mut (hash_set string) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | t s -> (
+    let chars := mut (vec.empty_in r ());
+    strs.push_chars t chars;
+    ngram.fold (add s) () 2 (vec.view chars)
+  )
+
+// step が残す要素を "a, b, c" の形にする。
+let append : string -> ref string -> string :=
+  | line x when str.len (string.view line) = 0 -> "${x}"
+  | line x -> "${line}, ${x}"
+
+let listed : ref (hash_set string) -> string / diverge :=
+  | s -> hash_set.look append "" s
+
+let only : ref (hash_set string) -> bool -> string -> ref string -> string / diverge :=
+  | other wanted line x -> match hash_set.contains keys.hash_of keys.same x other with
+    | true when wanted -> append line x
+    | false when !wanted -> append line x
+    | _ -> line
+
+let main :=
+  | () -> (
+    let x : hash_set string := mut (hash_set.empty_in r);
+    let y : hash_set string := mut (hash_set.empty_in r);
+    bigrams "paraparaparadise" x;
+    bigrams "paragraph" y;
+    println "X = {${listed x}}";
+    println "Y = {${listed y}}";
+    let union := hash_set.look (only x false) (listed x) y;
+    println "X ∪ Y = {${union}}";
+    println "X ∩ Y = {${hash_set.look (only y true) "" x}}";
+    println "X \\ Y = {${hash_set.look (only y false) "" x}}";
+    let se := "${"se"}";
+    println "'se' in X: ${hash_set.contains keys.hash_of keys.same (ref se) x}";
+    println "'se' in Y: ${hash_set.contains keys.hash_of keys.same (ref se) y}";
+    success
+  )

@@ -1,0 +1,62 @@
+// 79. 幅 3、フィルタ 100 個の畳み込み、最大値プーリング、線形層(E は固定)。
+let env.core.(
+  arith.(div),
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32, u64),
+  result.(err, ok),
+)
+let env.deps.nlp.ml.emb
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.ml.optim
+let env.deps.nlp.ml.tape
+let env.deps.nlp.ml.textnet
+let env.std.(host, host.(success), io.(println), vec)
+
+let r := arena 4000000000
+
+let epochs : u32 -> u32 -> ref textnet.net -> ref (vec u32) -> mut (vec u32) -> ref emb.set -> ref emb.set -> mut textnet.batch -> mut optim.adam -> mut tape.tape -> () / alloc, fail oom, fail bounds, clock, log, state, diverge :=
+  | k seed n sorted order train dev bt a t when k <= 3 -> (
+    let next := textnet.blocks seed 64 sorted order;
+    let t0 := host.now ();
+    let total := textnet.epoch n 0 64 n.head (f32 0.001) (f32 0.0) order train bt a t;
+    let t1 := host.now ();
+    let hit := textnet.correct n dev bt t;
+    report k total hit train dev (div (t1 - t0) 1000000);
+    epochs (k + 1) next n sorted order train dev bt a t
+  )
+  | _ _ _ _ _ _ _ _ _ _ -> ()
+
+let report : u32 -> f32 -> u32 -> ref emb.set -> ref emb.set -> u64 -> () / alloc, fail oom, log :=
+  | k total hit train dev ms -> (
+    let loss := fmath.shown4 (total / fmath.of_u32 (emb.size train));
+    let accuracy := fmath.shown4 (fmath.of_u32 hit / fmath.of_u32 (emb.size dev));
+    println "epoch ${k}: loss ${loss}  dev accuracy ${accuracy} (${hit}/${emb.size dev})  training ${ms} ms"
+  )
+
+let run : mut (vec f32) -> mut emb.set -> mut emb.set -> () / alloc, fail oom, fail bounds, clock, log, state, diverge :=
+  | e train dev -> (
+    let t := mut (tape.new ());
+    let n := textnet.build 1 (vec.len e) e t;
+    println "parameters: ${vec.len t.params - n.head} trained";
+    let a := mut (optim.adam_new (vec.len t.params));
+    let order := mut (vec.empty_in r ());
+    let sorted := mut (vec.empty_in r ());
+    textnet.ordered train sorted;
+    let bt := mut (textnet.new_batch ());
+    epochs 1 2463534242 (ref n) sorted order train dev bt a t
+  )
+
+let main :=
+  | () -> (
+    let t := mut (emb.new_table ());
+    let e := mut (vec.empty_in r ());
+    let train := mut (emb.new_set ());
+    let dev := mut (emb.new_set ());
+    match emb.load_all t e train dev with
+      | ok () -> run e train dev
+      | err _ -> println "run problems 60 and 70 first";
+    success
+  )

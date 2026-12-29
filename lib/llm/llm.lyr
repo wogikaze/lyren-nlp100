@@ -1,0 +1,588 @@
+// env.deps.nlp.llm.llm: デコーダ型 Transformer の推論(KV キャッシュつき)。
+//
+// GPT-2 (学習した位置埋め込み、LayerNorm、GELU) と Llama 系 = SmolLM2 / Qwen2
+// (RoPE、RMSNorm、SiLU ゲート、グループ化アテンション) を同じコードで扱う。
+//
+//   let m := mut (llm.new ());
+//   llm.load "smollm2" 1024 m;          // 第 2 引数は最大トークン数
+//   llm.step id m;                      // 1 トークン読み込む
+//   llm.logits out m;                   // 次のトークンのロジット (語彙数) を out に書く
+//   llm.rewind n m;                     // 先頭 n トークンを残してやり直す
+//
+// 作業領域 s の中の位置は off_* の関数で決まる。
+let env.core.(
+  arith.(bits, div, mod),
+  array.(vec),
+  bool.(bool, decide_bool, false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  text.(str, string),
+)
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.ml.la
+let env.deps.nlp.llm.llmw
+let env.std.vec
+
+let r := arena 4000000000
+
+let {pub} cfg := (
+  d     : u32,
+  layers : u32,
+  heads : u32,
+  kvh   : u32,     // KV のヘッド数
+  ff    : u32,
+  vocab : u32,
+  gpt2  : u32,     // 1 なら GPT-2 型
+)
+
+let {pub} model := (
+  c    : cfg,
+  g    : llmw.weights,
+  ids  : vec u32,     // 層ごとのテンソル番号 (層 * 18 + 種類)
+  emb  : u32,
+  pos  : u32,
+  nw   : u32,
+  nb   : u32,
+  s    : vec f32,     // 作業領域、RoPE の表 (rot_at から)、KV キャッシュ (kv_at から)
+  eps  : f32,
+  cap  : u32,         // 最大トークン数
+  n    : u32,         // 読み込んだトークン数
+)
+
+let {pub} new : () -> model / alloc, fail oom :=
+  | () -> model (c := cfg (d := 0, layers := 0, heads := 1, kvh := 1, ff := 0, vocab := 0, gpt2 := 0),
+      g := llmw.empty (), ids := vec.empty_in r (), emb := 0, pos := 0, nw := 0, nb := 0,
+      s := vec.empty_in r (),
+      eps := f32 0.00001, cap := 0, n := 0)
+
+// ---- 大きさ ----
+
+let {pub} head_dim : ref model -> u32 :=
+  | m -> quotient m.c.d m.c.heads
+
+let kv_dim : ref model -> u32 :=
+  | m -> m.c.kvh * head_dim m
+
+let quotient : u32 -> u32 -> u32 :=
+  | a b when 0 < b -> div a b
+  | _ _ -> 0
+
+// 作業領域の位置。X = 残差、H = 正規化後、Q, K, V, A = アテンション、U, G, D = MLP。
+let off_h : ref model -> u32 := | m -> m.c.d
+let off_q : ref model -> u32 := | m -> m.c.d * 2
+let off_k : ref model -> u32 := | m -> m.c.d * 3
+let off_v : ref model -> u32 := | m -> m.c.d * 3 + kv_dim m
+let off_a : ref model -> u32 := | m -> m.c.d * 3 + kv_dim m * 2
+let off_u : ref model -> u32 := | m -> m.c.d * 4 + kv_dim m * 2
+let off_g : ref model -> u32 := | m -> m.c.d * 4 + kv_dim m * 2 + m.c.ff
+let off_dn : ref model -> u32 := | m -> m.c.d * 4 + kv_dim m * 2 + m.c.ff * 2
+let off_p : ref model -> u32 := | m -> m.c.d * 5 + kv_dim m * 2 + m.c.ff * 2
+// 最後の層の MLP に入る直前の残差 (問題 98 で使う)。
+let {pub} off_pre : ref model -> u32 := | m -> m.c.d * 5 + kv_dim m * 2 + m.c.ff * 2 + m.cap
+let rot_at : ref model -> u32 := | m -> m.c.d * 6 + kv_dim m * 2 + m.c.ff * 2 + m.cap
+let kv_at : ref model -> u32 := | m -> rot_at m + m.cap * head_dim m
+let total_size : ref model -> u32 := | m -> kv_at m + m.c.layers * 2 * m.cap * kv_dim m
+
+// ---- 読み込み ----
+
+let slot_name : u32 -> str :=
+  | 0 -> "ln1.w"
+  | 1 -> "ln1.b"
+  | 2 -> "q.w"
+  | 3 -> "q.b"
+  | 4 -> "k.w"
+  | 5 -> "k.b"
+  | 6 -> "v.w"
+  | 7 -> "v.b"
+  | 8 -> "o.w"
+  | 9 -> "o.b"
+  | 10 -> "ln2.w"
+  | 11 -> "ln2.b"
+  | 12 -> "up.w"
+  | 13 -> "up.b"
+  | 14 -> "down.w"
+  | 15 -> "down.b"
+  | 16 -> "gate.w"
+  | _ -> "gate.b"
+
+let layer_ids : u32 -> u32 -> mut model -> () / alloc, fail oom, state, diverge :=
+  | l j m when l < m.c.layers && j < 18 -> (
+    let name := "L.${l}.${slot_name j}";
+    let t := llmw.find (string.view name) m.g;
+    let _ := vec.push t m.ids;
+    layer_ids l (j + 1) m
+  )
+  | l _ m when l < m.c.layers -> layer_ids (l + 1) 0 m
+  | _ _ _ -> ()
+
+let config : str -> mut model -> () / state :=
+  | "gpt2" m -> (
+    m.c := cfg (d := 768, layers := 12, heads := 12, kvh := 12, ff := 3072, vocab := 50257, gpt2 := 1);
+    m.eps := f32 0.00001;
+    ()
+  )
+  | "qwen" m -> (
+    m.c := cfg (d := 896, layers := 24, heads := 14, kvh := 2, ff := 4864, vocab := 151936, gpt2 := 0);
+    m.eps := f32 0.000001;
+    ()
+  )
+  | _ m -> (
+    m.c := cfg (d := 576, layers := 30, heads := 9, kvh := 3, ff := 1536, vocab := 49152, gpt2 := 0);
+    m.eps := f32 0.00001;
+    ()
+  )
+
+// ln(theta)
+let log_theta : str -> f32 :=
+  | "qwen" -> f32 13.815510557964274
+  | _ -> f32 11.512925464970229
+
+// cos と sin の Taylor 展開 (0 <= w <= 1)
+let cos_small : f32 -> f32 :=
+  | w -> (
+    let q := w * w;
+    f32 1.0 - q / f32 2.0 * (f32 1.0 - q / f32 12.0 * (f32 1.0 - q / f32 30.0 * (f32 1.0 - q / f32 56.0 * (f32 1.0 - q / f32 90.0))))
+  )
+
+let sin_small : f32 -> f32 :=
+  | w -> (
+    let q := w * w;
+    w * (f32 1.0 - q / f32 6.0 * (f32 1.0 - q / f32 20.0 * (f32 1.0 - q / f32 42.0 * (f32 1.0 - q / f32 72.0))))
+  )
+
+// 次元対 i の回転角は w = theta^(-2i/hd)
+let angle_of : u32 -> u32 -> f32 -> f32 :=
+  | i half ln -> fmath.exp (f32 0.0 - fmath.of_u32 i / fmath.of_u32 half * ln)
+
+// 表は [位置][次元対][cos, sin]。位置 0 は (1, 0)、位置 1 は w の回転、
+// 位置 p は位置 p-1 の回転に位置 1 の回転を掛けて作る。
+let rope_seed : u32 -> u32 -> u32 -> f32 -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | i half base ln out when i < half -> (
+    let w := angle_of i half ln;
+    out[base + 2 * i] := f32 1.0;
+    out[base + 2 * half + 2 * i] := cos_small w;
+    out[base + 2 * half + 2 * i + 1] := sin_small w;
+    rope_seed (i + 1) half base ln out
+  )
+  | _ _ _ _ _ -> ()
+
+// j = 表の先頭から数えた番地 (位置 2 以降)
+let rope_rest : u32 -> u32 -> u32 -> u32 -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | j end row base out when (j < end) && (row <= j) -> (
+    let one := base + row + mod_row j row;
+    let c := out[base + j - row];
+    let s := out[base + j - row + 1];
+    let cw := out[one];
+    let sw := out[one + 1];
+    out[base + j] := c * cw - s * sw;
+    out[base + j + 1] := s * cw + c * sw;
+    rope_rest (j + 2) end row base out
+  )
+  | _ _ _ _ _ -> ()
+
+let mod_row : u32 -> u32 -> u32 :=
+  | j row when 0 < row -> mod j row
+  | _ _ -> 0
+
+let rope_init : str -> mut model -> () / fail bounds, state, diverge :=
+  | name m -> (
+    let half := head_dim m >> 1;
+    let row := half * 2;
+    let base := rot_at m;
+    rope_seed 0 half base (log_theta name) m.s;
+    rope_rest (row * 2) (m.cap * row) row base m.s
+  )
+
+// 読み込みは段階に分ける(1 つの関数が大きいと生成系の上限に当たる)。
+let {pub} load : str -> u32 -> mut model -> () / alloc, fail oom, fail bounds, fs.read, log, state, diverge :=
+  | name cap m -> load_stage 0 name cap m
+
+// 再帰にすると、各段階が 1 つの関数に展開されない。
+let load_stage : u32 -> str -> u32 -> mut model -> () / alloc, fail oom, fail bounds, fs.read, log, state, diverge :=
+  | 0 name cap m -> (
+    config name m;
+    llmw.load name m.g;
+    m.cap := cap;
+    load_stage 1 name cap m
+  )
+  | 1 name cap m -> (
+    index_tensors m;
+    load_stage 2 name cap m
+  )
+  | 2 name cap m -> (
+    la.push_n (total_size m) (f32 0.0) m.s;
+    load_stage 3 name cap m
+  )
+  | _ name cap m -> (
+    match decide_bool (m.c.gpt2 = 0) with
+      | true -> rope_init name m
+      | false -> ()
+  )
+
+let index_tensors : mut model -> () / alloc, fail oom, state, diverge :=
+  | m -> (
+    m.emb := llmw.find "emb" m.g;
+    m.pos := llmw.find "pos" m.g;
+    m.nw := llmw.find "norm.w" m.g;
+    m.nb := llmw.find "norm.b" m.g;
+    layer_ids 0 0 m
+  )
+
+// ---- 部品 ----
+
+let tensor : u32 -> u32 -> ref model -> u32 / fail bounds :=
+  | l j m -> m.ids[l * 18 + j]
+
+let bias_if : u32 -> u32 -> mut model -> () / fail bounds, state, diverge :=
+  | t yo m when t < 4294967295 -> llmw.add_bias t yo m.s m.g
+  | _ _ _ -> ()
+
+// s[yo..] := W s[xo..] (+ b)
+let linear : u32 -> u32 -> u32 -> u32 -> mut model -> () / fail bounds, state, diverge :=
+  | w b xo yo m -> (
+    llmw.mul w xo yo m.s m.g;
+    bias_if b yo m
+  )
+
+let sum_sq : u32 -> u32 -> f32 -> f32 -> ref (vec f32) -> f32 / fail bounds, diverge :=
+  | n at mean acc v when 0 < n -> (
+    let d := v[at] - mean;
+    sum_sq (n - 1) (at + 1) mean (acc + d * d) v
+  )
+  | _ _ _ acc _ -> acc
+
+let sum_of : u32 -> u32 -> f32 -> ref (vec f32) -> f32 / fail bounds, diverge :=
+  | n at acc v when 0 < n -> sum_of (n - 1) (at + 1) (acc + v[at]) v
+  | _ _ acc _ -> acc
+
+let subtract : u32 -> u32 -> u32 -> f32 -> f32 -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | n xo yo mean f s when 0 < n -> (
+    let v := (s[xo] - mean) * f;
+    s[yo] := v;
+    subtract (n - 1) (xo + 1) (yo + 1) mean f s
+  )
+  | _ _ _ _ _ _ -> ()
+
+let gain : u32 -> u32 -> u32 -> mut model -> () / fail bounds, state, diverge :=
+  | w b yo m -> (
+    let p := llmw.where w 0 m.g;
+    gain_row m.c.d (p & 16777215) (p >> 24) yo m;
+    bias_if b yo m
+  )
+
+let gain_row : u32 -> u32 -> u32 -> u32 -> mut model -> () / fail bounds, state, diverge :=
+  | n at block yo m -> gain_loop n at yo m.s m.g.w[block]
+
+let gain_loop : u32 -> u32 -> u32 -> mut (vec f32) -> ref (vec u32) -> () / fail bounds, state, diverge :=
+  | n at yo s w when 0 < n -> (
+    s[yo] := s[yo] * bits.f32 w[at];
+    gain_loop (n - 1) (at + 1) (yo + 1) s w
+  )
+  | _ _ _ _ _ -> ()
+
+// GPT-2 は LayerNorm (平均も引く)、Llama 系は RMSNorm。s[0..d] を s[H..] に正規化する。
+let norm : u32 -> u32 -> mut model -> () / fail bounds, state, diverge :=
+  | w b m -> (
+    let d := m.c.d;
+    let count := fmath.of_u32 d;
+    let mean := match m.c.gpt2 with
+      | 0 -> f32 0.0
+      | _ -> sum_of d 0 (f32 0.0) m.s / count;
+    let f := f32 1.0 / fmath.sqrt (sum_sq d 0 mean (f32 0.0) m.s / count + m.eps);
+    let h := off_h m;
+    subtract d 0 h mean f m.s;
+    gain w b h m
+  )
+
+// 連続する次元の前半 x1 と後半 x2 を (x1 cos - x2 sin, x2 cos + x1 sin) に回す (HF の rotate_half)。
+let rotate : u32 -> u32 -> u32 -> u32 -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | i half at t s when i < half -> (
+    let c := s[t + 2 * i];
+    let sn := s[t + 2 * i + 1];
+    let a := s[at + i];
+    let b := s[at + half + i];
+    s[at + i] := a * c - b * sn;
+    s[at + half + i] := b * c + a * sn;
+    rotate (i + 1) half at t s
+  )
+  | _ _ _ _ _ -> ()
+
+let rotate_heads : u32 -> u32 -> u32 -> u32 -> mut model -> () / fail bounds, state, diverge :=
+  | h count base hd m when h < count -> (
+    let half := hd >> 1;
+    let table := rot_at m + m.n * half * 2;
+    rotate 0 half (base + h * hd) table m.s;
+    rotate_heads (h + 1) count base hd m
+  )
+  | _ _ _ _ _ -> ()
+
+// s[from..from+n] を s[to..] にコピーする。
+let store : u32 -> u32 -> u32 -> mut model -> () / fail bounds, state, diverge :=
+  | n from to m -> copy_within n from to m.s
+
+// ---- アテンション ----
+
+// クエリ s[q..] と、位置 j の鍵 kv[base + j * kd + at..] の内積を s[P + j] に書く。
+let scores : u32 -> u32 -> u32 -> u32 -> u32 -> f32 -> mut model -> () / fail bounds, state, diverge :=
+  | j q base at hd f m when j <= m.n -> (
+    let v := la.dot hd q m.s (base + j * kv_dim m + at) m.s (f32 0.0);
+    let p := off_p m;
+    m.s[p + j] := v * f;
+    scores (j + 1) q base at hd f m
+  )
+  | _ _ _ _ _ _ _ -> ()
+
+let largest : u32 -> u32 -> f32 -> ref (vec f32) -> f32 / fail bounds, diverge :=
+  | n at top v when 0 < n -> (
+    let x := v[at];
+    match top < x with
+      | true -> largest (n - 1) (at + 1) x v
+      | false -> largest (n - 1) (at + 1) top v
+  )
+  | _ _ top _ -> top
+
+let exps : u32 -> u32 -> f32 -> f32 -> mut (vec f32) -> f32 / fail bounds, state, diverge :=
+  | n at top acc v when 0 < n -> (
+    let e := fmath.exp (v[at] - top);
+    v[at] := e;
+    exps (n - 1) (at + 1) top (acc + e) v
+  )
+  | _ _ _ acc _ -> acc
+
+// s[out..] := Σ_j p_j V[j]
+let weigh : u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> f32 -> mut model -> () / fail bounds, state, diverge :=
+  | j count base at hd out total m when j < count -> (
+    let p := off_p m;
+    let a := m.s[p + j] / total;
+    la.axpy_in hd a (base + j * kv_dim m + at) out m.s;
+    weigh (j + 1) count base at hd out total m
+  )
+  | _ _ _ _ _ _ _ _ -> ()
+
+let attend : u32 -> u32 -> u32 -> u32 -> mut model -> () / fail bounds, state, diverge :=
+  | h keys values hd m when h < m.c.heads -> (
+    let group := quotient m.c.heads m.c.kvh;
+    let at := quotient h group * hd;
+    let q := off_q m + h * hd;
+    let f := f32 1.0 / fmath.sqrt (fmath.of_u32 hd);
+    scores 0 q keys at hd f m;
+    let p := off_p m;
+    let count := m.n + 1;
+    let top := largest count p (f32 0.0 - f32 1000000.0) m.s;
+    let total := exps count p top (f32 0.0) m.s;
+    let out := off_a m + h * hd;
+    la.fill hd out (f32 0.0) m.s;
+    weigh 0 count values at hd out total m;
+    attend (h + 1) keys values hd m
+  )
+  | _ _ _ _ _ -> ()
+
+// ---- MLP ----
+
+let gelu_loop : u32 -> u32 -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | n at s when 0 < n -> (
+    let x := s[at];
+    s[at] := fmath.gelu x;
+    gelu_loop (n - 1) (at + 1) s
+  )
+  | _ _ _ -> ()
+
+// s[u] := silu(s[g]) * s[u]
+let gate_loop : u32 -> u32 -> u32 -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | n g u s when 0 < n -> (
+    let x := s[g];
+    s[u] := x * fmath.sigmoid x * s[u];
+    gate_loop (n - 1) (g + 1) (u + 1) s
+  )
+  | _ _ _ _ -> ()
+
+let save_pre : u32 -> mut model -> () / fail bounds, state, diverge :=
+  | l m when l + 1 = m.c.layers -> (
+    let to := off_pre m;
+    copy_within m.c.d 0 to m.s
+  )
+  | _ _ -> ()
+
+let copy_within : u32 -> u32 -> u32 -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | n from to s when 0 < n -> (
+    let v := s[from];
+    s[to] := v;
+    copy_within (n - 1) (from + 1) (to + 1) s
+  )
+  | _ _ _ _ -> ()
+
+// ---- 1 トークンの順伝播 ----
+
+// 層 l の KV キャッシュの先頭。values は続く cap * kv_dim の位置。
+let keys_at : u32 -> ref model -> u32 :=
+  | l m -> kv_at m + l * 2 * m.cap * kv_dim m
+
+// いまの位置の k, v をキャッシュに書く。
+let remember : u32 -> mut model -> () / fail bounds, state, diverge :=
+  | l m -> (
+    let kd := kv_dim m;
+    let at := keys_at l m + m.n * kd;
+    store kd (off_k m) at m;
+    store kd (off_v m) (at + m.cap * kd) m
+  )
+
+// 過去の位置すべてに注意を向ける。
+let consult : u32 -> mut model -> () / fail bounds, state, diverge :=
+  | l m -> (
+    let keys := keys_at l m;
+    let values := keys + m.cap * kv_dim m;
+    attend 0 keys values (head_dim m) m
+  )
+
+let rotate_q : mut model -> () / fail bounds, state, diverge :=
+  | m when m.c.gpt2 = 0 -> rotate_heads 0 m.c.heads (off_q m) (head_dim m) m
+  | _ -> ()
+
+let rotate_k : mut model -> () / fail bounds, state, diverge :=
+  | m when m.c.gpt2 = 0 -> rotate_heads 0 m.c.kvh (off_k m) (head_dim m) m
+  | _ -> ()
+
+let part : u32 -> u32 -> u32 -> u32 -> u32 -> mut model -> () / fail bounds, state, diverge :=
+  | l w b xo yo m -> linear (tensor l w m) (tensor l b m) xo yo m
+
+let activate : u32 -> mut model -> () / fail bounds, state, diverge :=
+  | l m when m.c.gpt2 = 0 -> part l 16 17 (off_h m) (off_g m) m
+  | _ _ -> ()
+
+let squash : mut model -> () / fail bounds, state, diverge :=
+  | m when m.c.gpt2 = 0 -> gate_loop m.c.ff (off_g m) (off_u m) m.s
+  | m -> gelu_loop m.c.ff (off_u m) m.s
+
+// 生成系は展開後の 1 関数の大きさに上限があるので、層の計算を段階に分けた 1 つの再帰にする。
+// 同じ match の腕は作業語を共有するので、腕を分ければ上限に収まる。
+let stage : u32 -> u32 -> mut model -> () / fail bounds, state, diverge :=
+  | 0 l m when l < m.c.layers -> (
+    norm (tensor l 0 m) (tensor l 1 m) m;
+    stage 1 l m
+  )
+  | 1 l m -> (
+    part l 2 3 (off_h m) (off_q m) m;
+    stage 2 l m
+  )
+  | 2 l m -> (
+    part l 4 5 (off_h m) (off_k m) m;
+    stage 3 l m
+  )
+  | 3 l m -> (
+    part l 6 7 (off_h m) (off_v m) m;
+    stage 4 l m
+  )
+  | 4 l m -> (
+    rotate_q m;
+    stage 5 l m
+  )
+  | 5 l m -> (
+    rotate_k m;
+    stage 6 l m
+  )
+  | 6 l m -> (
+    remember l m;
+    stage 7 l m
+  )
+  | 7 l m -> (
+    consult l m;
+    stage 8 l m
+  )
+  | 8 l m -> (
+    part l 8 9 (off_a m) (off_h m) m;
+    stage 9 l m
+  )
+  | 9 l m -> (
+    la.axpy_in m.c.d (f32 1.0) (off_h m) 0 m.s;
+    save_pre l m;
+    stage 10 l m
+  )
+  | 10 l m -> (
+    norm (tensor l 10 m) (tensor l 11 m) m;
+    stage 11 l m
+  )
+  | 11 l m -> (
+    part l 12 13 (off_h m) (off_u m) m;
+    stage 12 l m
+  )
+  | 12 l m -> (
+    activate l m;
+    stage 13 l m
+  )
+  | 13 l m -> (
+    squash m;
+    stage 14 l m
+  )
+  | 14 l m -> (
+    part l 14 15 (off_u m) (off_dn m) m;
+    stage 15 l m
+  )
+  | 15 l m -> (
+    la.axpy_in m.c.d (f32 1.0) (off_dn m) 0 m.s;
+    stage 0 (l + 1) m
+  )
+  | _ _ _ -> ()
+
+let add_pos : mut model -> () / fail bounds, state, diverge :=
+  | m when m.c.gpt2 = 1 -> (
+    let h := off_h m;
+    llmw.row m.pos m.n h m.s m.g;
+    la.axpy_in m.c.d (f32 1.0) h 0 m.s
+  )
+  | _ -> ()
+
+let finish : mut model -> () / fail bounds, state, diverge :=
+  | m -> (
+    norm m.nw m.nb m;
+    m.n := m.n + 1;
+  )
+
+// トークン id を 1 つ読み込む。結果の隠れ状態は hidden() の位置に残る。
+let {pub} step : u32 -> mut model -> () / fail bounds, state, diverge :=
+  | id m when m.n < m.cap -> (
+    llmw.row m.emb id 0 m.s m.g;
+    add_pos m;
+    stage 0 0 m;
+    finish m
+  )
+  | _ _ -> ()
+
+// 最終層正規化後の隠れ状態が s の中で始まる位置。
+let {pub} hidden : ref model -> u32 :=
+  | m -> m.c.d
+
+// 語彙 id のロジット = 埋め込みの行と隠れ状態の内積 (重み共有)。
+let {pub} logit : u32 -> ref model -> f32 / fail bounds, diverge :=
+  | id m -> llmw.dot m.emb id m.c.d m.s m.g
+
+let logit_loop : u32 -> mut (vec f32) -> ref model -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i out m when i < m.c.vocab -> (
+    let v := logit i m;
+    let _ := vec.push v out;
+    logit_loop (i + 1) out m
+  )
+  | _ _ _ -> ()
+
+// out を次のトークンのロジットで置き換える。
+let {pub} logits : mut (vec f32) -> ref model -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | out m -> (
+    vec.truncate 0 out;
+    logit_loop 0 out m
+  )
+
+let {pub} rewind : u32 -> mut model -> () / state :=
+  | n m when n <= m.n -> (
+    m.n := n;
+  )
+  | _ _ -> ()
+
+let {pub} length : ref model -> u32 :=
+  | m -> m.n
+
+let {pub} vocab_size : ref model -> u32 :=
+  | m -> m.c.vocab
+
+let {pub} width : ref model -> u32 :=
+  | m -> m.c.d

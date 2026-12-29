@@ -1,0 +1,73 @@
+// GUIDE.md: 同じ計算を simd f32 8 と AVX2 で、1 ステップあたりベクトル 4 本で行う。このファイルは
+// ファイル・プロセス・時刻の操作を使ってはならない。lyr build が Coda でコンパイルするためである。
+let env.core.(
+  arith.(bits, div),
+  array.(slice, vec),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32, u64),
+  option.(none, some),
+  simd.(simd),
+)
+let env.std.(cpu, cpu.(avx2, has), host.(success), io.(println), vec)
+
+let r := arena 100000000
+
+let fill_vec : u32 -> u32 -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | i n xs when i < n -> (
+    let _ := vec.push (f32 0.5) xs;
+    fill_vec (i + 1) n xs
+  )
+  | _ _ _ -> ()
+
+let axpy8 : has avx2 -> u32 -> u32 -> f32 -> u32 -> u32 -> ref (vec f32) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | p j n a bi ci b c when j + 32 <= n -> (
+    let va := simd.splat 8 a;
+    let s0 := bi + j + 0;
+    let t0 := ci + j + 0;
+    simd.store (simd.load c[t0..t0 + 8] + va * simd.load b[s0..s0 + 8]) (mut c[t0..t0 + 8]);
+    let s1 := bi + j + 8;
+    let t1 := ci + j + 8;
+    simd.store (simd.load c[t1..t1 + 8] + va * simd.load b[s1..s1 + 8]) (mut c[t1..t1 + 8]);
+    let s2 := bi + j + 16;
+    let t2 := ci + j + 16;
+    simd.store (simd.load c[t2..t2 + 8] + va * simd.load b[s2..s2 + 8]) (mut c[t2..t2 + 8]);
+    let s3 := bi + j + 24;
+    let t3 := ci + j + 24;
+    simd.store (simd.load c[t3..t3 + 8] + va * simd.load b[s3..s3 + 8]) (mut c[t3..t3 + 8]);
+    axpy8 p (j + 32) n a bi ci b c
+  )
+  | _ _ _ _ _ _ _ _ -> ()
+
+let mid : has avx2 -> u32 -> u32 -> u32 -> ref (vec f32) -> ref (vec f32) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | p k i n a b c when k < n -> (
+    axpy8 p 0 n a[i * n + k] (k * n) (i * n) b c;
+    mid p (k + 1) i n a b c
+  )
+  | _ _ _ _ _ _ _ -> ()
+
+let outer : has avx2 -> u32 -> u32 -> ref (vec f32) -> ref (vec f32) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | p i n a b c when i < n -> (
+    mid p 0 i n a b c;
+    outer p (i + 1) n a b c
+  )
+  | _ _ _ _ _ _ -> ()
+
+let main :=
+  | () -> (
+    let n := u32 1024;
+    let a := mut (vec.empty_in r ());
+    let b := mut (vec.empty_in r ());
+    let c := mut (vec.empty_in r ());
+    fill_vec 0 (n * n) a;
+    fill_vec 0 (n * n) b;
+    fill_vec 0 (n * n) c;
+    
+    match cpu.find avx2 with
+      | some p -> outer p 0 n a b c
+      | none -> ();
+    
+    println "${bits.u32 c[0]}";
+    success
+  )

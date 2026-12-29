@@ -1,0 +1,11 @@
+$ lyr run src/ch02/p15.lyr
+data/ch02/p15/x00: 278 lines
+data/ch02/p15/x01: 278 lines
+data/ch02/p15/x02: 278 lines
+data/ch02/p15/x03: 278 lines
+data/ch02/p15/x04: 278 lines
+data/ch02/p15/x05: 278 lines
+data/ch02/p15/x06: 278 lines
+data/ch02/p15/x07: 278 lines
+data/ch02/p15/x08: 278 lines
+data/ch02/p15/x09: 278 lines

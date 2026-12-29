@@ -1,0 +1,82 @@
+// 29. 国旗の URL: 基礎情報の 国旗画像 を取り出し、MediaWiki API に問い合わせる
+// (prop=imageinfo)。Lyren には TLS がないので、curl を子プロセスで実行して HTTPS 通信を行う。
+let env.core.bool.(bool, false, true)
+let env.core.effect.(attempt, fail)
+let env.core.failure.(oom)
+let env.core.mem.(alloc, ref)
+let env.core.option.(none, some)
+let env.core.result.(err, ok)
+let env.core.task.(async)
+let env.core.text.(str, string)
+let env.deps.nlp.wiki.wiki
+let env.std.(encoding.percent, fs, host, host.(failure, success, tool, with_argument), io.(println), list, list.(cons, list, nil), process, text)
+
+let uk : () -> string / alloc, fail oom, fs.read :=
+  | () -> (
+    let path := "${"data/uk.txt"}";
+    match fs.read_to_string (ref path) with
+      | ok body -> body
+      | err _ -> ""
+  )
+
+let is_flag : ref (string, string) -> bool :=
+  | (name, _) -> text.starts "国旗画像" (string.view name)
+
+let flag_name : list (string, string) -> string / alloc, fail oom :=
+  | fields -> match list.find is_flag fields with
+    | some (_, value) -> value
+    | none -> ""
+
+// curl は応答をファイルに書くので、それを読み戻す。
+let fetch : str -> () / alloc, fail oom, async, process :=
+  | address -> (
+    // 値を結合した短いオプションを使う: 引数 1 個ごとにフレームの容量を消費する
+    let flags := "${"-sSf"}";
+    let agent := "${"-Anlp100-exercise/1.0"}";
+    let out := "${"-odata/ch03-imageinfo.json"}";
+    let target := "${address}";
+    let command := tool "curl" |> with_argument (ref flags) |> with_argument (ref agent)
+      |> with_argument (ref out) |> with_argument (ref target);
+    let _ := process.run command;
+    ()
+  )
+
+let saved : () -> string / alloc, fail oom, fs.read :=
+  | () -> (
+    let path := "${"data/ch03-imageinfo.json"}";
+    match fs.read_to_string (ref path) with
+      | ok answer -> answer
+      | err _ -> ""
+  )
+
+// 応答内の最初の "url" の値。`process` と一緒に JSON パーサを 1 つのプログラムに
+// 収めることはできず (ページを参照)、API の URL にエスケープはないので、2 回の cut で足りる。
+let url_of : str -> str :=
+  | answer -> match text.cut "\"url\":\"" answer with
+    | none -> ""
+    | some (_, rest) -> match text.cut "\"" rest with
+      | none -> ""
+      | some (url, _) -> url
+
+let main :=
+  | () -> (
+    let body := uk ();
+    let fields := wiki.infobox (string.view body);
+    let name := flag_name fields;
+    let title := "File:${string.view name}";
+    let encoded := percent.encode (string.view title);
+    let address := "https://ja.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&prop=imageinfo&iiprop=url&titles=${string.view encoded}";
+    println "国旗画像 = ${string.view name}";
+    fetch (string.view address);
+    let answer := saved ();
+    let url := url_of (string.view answer);
+    match str.len url with
+      | 0 -> (
+        println "URL が得られなかった";
+        failure 1
+      )
+      | _ -> (
+        println "URL = ${url}";
+        success
+      )
+  )

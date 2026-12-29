@@ -1,0 +1,51 @@
+// env.deps.nlp.util.binio: リトルエンディアンの f32 ファイルを、塊ごとに読み込む。
+// ファイル本体を数値列と同時にメモリに置かずに済ませるためである。
+let env.core.(
+  arith.(bits),
+  array.(vec),
+  effect.(diverge, fail, state),
+  failure.(oom),
+  mem.(alloc, mut, ref),
+  num.(f32, u32, u8),
+  option.(none, some),
+  result.(err, ok, result),
+  text.(string),
+)
+let env.std.(fs, host.(io_error), vec)
+
+// ファイル内のすべての f32 を out に追加し、その個数を返す。末尾の
+// 4 バイトに満たない端数は捨てる。
+let {pub} read_f32 :
+  ref string -> mut (vec u8) -> mut (vec f32) -> result u32 io_error / alloc, fail oom, fs.read, state, diverge :=
+  | path buffer out -> (
+    let before := vec.len out;
+    match fs.open path (body buffer out) with
+      | ok () -> ok (vec.len out - before)
+      | err e -> err e
+  )
+
+let body : mut (vec u8) -> mut (vec f32) -> ref fs.handle -> result () io_error / alloc, fail oom, fs.read, state, diverge :=
+  | buffer out file -> chunks buffer out file
+
+let chunks : mut (vec u8) -> mut (vec f32) -> ref fs.handle -> result () io_error / alloc, fail oom, fs.read, state, diverge :=
+  | buffer out file -> match fs.read_from file 65536 buffer with
+    | err e -> err e
+    | ok 0 -> ok ()
+    | ok _ -> (
+      decode 0 buffer out;
+      let used := vec.len buffer & 4294967292;
+      vec.rotate used buffer;
+      vec.truncate (vec.len buffer - used) buffer;
+      chunks buffer out file
+    )
+
+let decode : u32 -> ref (vec u8) -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | i raw out when i < vec.len raw && 4 <= vec.len raw - i -> (
+    match (raw[i], raw[i + 1], raw[i + 2], raw[i + 3]) with
+      | (a, b, c, d) -> (
+        let w := u32 a | (u32 b << 8) | (u32 c << 16) | (u32 d << 24);
+        let _ := vec.push (bits.f32 w) out;
+        decode (i + 4) raw out
+      )
+  )
+  | _ _ _ -> ()

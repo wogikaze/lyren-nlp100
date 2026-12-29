@@ -1,0 +1,4 @@
+$ lyr run src/ch01/p08.lyr
+message:   Hello, World! I am an NLPer.
+encrypted: Hvool, Wliow! I zn zm NLPvi.
+decrypted: Hello, World! I am an NLPer.

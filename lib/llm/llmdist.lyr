@@ -1,0 +1,38 @@
+// env.deps.nlp.llm.llmdist: 採点の点数の確率分布(1〜10 点)の要約(問題 48)。
+// 分布そのものは src/ch05/judge.lyr が計算する。
+let env.core.(
+  array.(vec),
+  bool.(false, true),
+  effect.(diverge),
+  mem.(ref),
+  num.(f32, u32),
+)
+let env.deps.nlp.ml.fmath
+let env.std.vec
+
+let at : u32 -> ref (vec f32) -> f32 :=
+  | i v when i < vec.len v -> v[i]
+  | _ _ -> f32 0.0
+
+// ---- 分布の要約 ----
+
+let {pub} mean : u32 -> f32 -> ref (vec f32) -> f32 / diverge :=
+  | i acc v when i < vec.len v -> mean (i + 1) (acc + fmath.of_u32 (i + 1) * at i v) v
+  | _ acc _ -> acc
+
+let {pub} variance : u32 -> f32 -> f32 -> ref (vec f32) -> f32 / diverge :=
+  | i mu acc v when i < vec.len v -> (
+    let d := fmath.of_u32 (i + 1) - mu;
+    variance (i + 1) mu (acc + d * d * at i v) v
+  )
+  | _ _ acc _ -> acc
+
+// 累積確率が u を超える点数。
+let {pub} sample : u32 -> f32 -> f32 -> ref (vec f32) -> u32 / diverge :=
+  | i acc u v when i + 1 < vec.len v -> (
+    let next := acc + at i v;
+    match u < next with
+      | true -> i + 1
+      | false -> sample (i + 1) next u v
+  )
+  | i _ _ _ -> i + 1

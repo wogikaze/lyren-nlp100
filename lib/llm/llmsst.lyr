@@ -1,0 +1,78 @@
+// env.deps.nlp.llm.llmsst: 第 10 章の問題 96〜99 で共通の SST-2 読み込みと、特徴ファイル。
+//
+// src/ch10/feats.lyr がモデルを通して事例ごとの数値の行を書き出し、各問題のプログラムはそれを読む。
+let env.core.(
+  arith.(div, mod),
+  array.(vec),
+  bool.(false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  option.(none, some),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.std.(fs, io.(println), text, vec)
+
+let r := arena 4000000000
+
+// 指示文。テキストの前 (prefix) は全事例で共通なので KV キャッシュを使い回せる。
+let {pub} prefix := "<|im_start|>system\nYou are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>\n<|im_start|>user\nClassify the sentiment of the following movie review as positive or negative.\nReview:"
+
+let {pub} suffix := "<|im_end|>\n<|im_start|>assistant\nThe sentiment of this review is"
+
+// プロンプト特徴の行: [最後の層の MLP 直前の隠れ状態 576, z(positive), z(negative), ロジット最大のトークン, 正解ラベル]
+let {pub} prompt_width := 580
+
+// 埋め込み特徴の行: [最終層の隠れ状態のトークン平均 576, 正解ラベル]
+let {pub} embed_width := 577
+
+let {pub} hidden := 576
+
+// ---- SST-2 ----
+
+let line_of : str -> mut (vec string) -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | line texts labels -> match text.cut "\t" line with
+    | some (body, label) -> (
+      match text.equal "label" (text.trim label) with
+        | true -> ()
+        | false -> (
+          let _ := vec.push "${text.trim body}" texts;
+          let y := label_of (text.trim label);
+          let _ := vec.push y labels;
+          ()
+        )
+    )
+    | none -> ()
+
+let label_of : str -> u32 :=
+  | "1" -> 1
+  | _ -> 0
+
+let lines : u32 -> str -> mut (vec string) -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | left body texts labels when 0 < left -> (
+    match text.cut "\n" body with
+      | some (line, rest) -> (
+        // 見出し行は件数に数えない
+        let before := vec.len texts;
+        line_of line texts labels;
+        lines (left - (vec.len texts - before)) rest texts labels
+      )
+      | none -> line_of body texts labels
+  )
+  | _ _ _ _ -> ()
+
+// data/SST-2/split.tsv の先頭 limit 件を読む。
+let {pub} read : str -> u32 -> mut (vec string) -> mut (vec u32) -> () / alloc, fail oom, fs.read, log, state, diverge :=
+  | split limit texts labels -> (
+    let path := "data/SST-2/${split}.tsv";
+    match fs.read_to_string (ref path) with
+      | ok content -> lines limit (string.view content) texts labels
+      | err _ -> println "data/SST-2 is missing"
+  )
+
+// ---- 特徴ファイルの名前 ----
+
+let {pub} part_path : str -> str -> u32 -> string / alloc, fail oom :=
+  | mode split k -> "data/llm/f_${mode}_${split}_${k}.f32"

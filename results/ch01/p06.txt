@@ -1,0 +1,8 @@
+$ lyr run src/ch01/p06.lyr
+X = {pa, ar, ra, ap, ad, di, is, se}
+Y = {pa, ar, ra, ag, gr, ap, ph}
+X ∪ Y = {pa, ar, ra, ap, ad, di, is, se, ag, gr, ph}
+X ∩ Y = {pa, ar, ra, ap}
+X \ Y = {ad, di, is, se}
+'se' in X: true
+'se' in Y: false

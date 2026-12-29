@@ -1,0 +1,94 @@
+// env.deps.nlp.embed.countries: questions-words.txt の国名 (2 つの首都セクションの
+// 2 番目と 4 番目の単語) と、その単語ベクトル。第 6 章 (57-59) で使う。
+let env.core.(
+  array.(vec),
+  bool.(bool, decide_bool, false, true),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, f64, u32),
+  option.(none, some),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.deps.nlp.embed.w2v
+let env.std.(cmp.(by, texts), fs, num.f64, text, vec)
+
+let room := arena 1000000
+
+let at : str -> u32 -> ref (vec string) -> u32 / diverge :=
+  | w i words when i < vec.len words -> (
+    match is_text w words[i] with
+      | true -> i
+      | false -> at w (i + 1) words
+  )
+  | _ _ words -> vec.len words
+
+let is_text : str -> ref string -> bool :=
+  | w s -> decide_bool (string.view s = w)
+
+let enter : str -> mut (vec string) -> () / alloc, fail oom, state, diverge :=
+  | w words -> (
+    match at w 0 words < vec.len words with
+      | true -> ()
+      | false -> (
+        let _ := vec.push "${w}" words;
+        ()
+      )
+  )
+
+let part : str -> (str, str) :=
+  | line -> match text.cut " " line with
+    | some (x, rest) -> (x, rest)
+    | none -> (line, "")
+
+let take : str -> mut (vec string) -> () / alloc, fail oom, state, diverge :=
+  | line out -> match part line with
+    | (_, r1) -> match part r1 with
+      | (b, r2) -> match part r2 with
+        | (_, d) -> (
+          enter b out;
+          enter (text.trim d) out
+        )
+
+let lines : bool -> str -> mut (vec string) -> () / alloc, fail oom, state, diverge :=
+  | inside body out -> match text.cut "\n" body with
+    | some (line, rest) -> (
+      match text.starts ":" line with
+        | true -> lines (text.starts ": capital-" line) rest out
+        | false -> (
+          match inside && 0 < str.len line with
+            | true -> take (text.trim line) out
+            | false -> ();
+          lines inside rest out
+        )
+    )
+    | none -> ()
+
+let doubles : u32 -> ref (vec f32) -> mut (vec f64) -> () / alloc, fail oom, state, diverge :=
+  | i x out when i < vec.len x -> (
+    let _ := vec.push (f64.of_f32 x[i]) out;
+    doubles (i + 1) x out
+  )
+  | _ _ _ -> ()
+
+// names には国名がアルファベット順に入り、vals にはそのベクトル (各 300 次元) が入る。
+// ファイルが読めないか、ベクトルのない国名があると false を返す。
+let {pub} load : mut (vec string) -> mut (vec f64) -> bool / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | names vals -> (
+    let path := "${"data/ch06/questions-words.txt"}";
+    match fs.read_to_string (ref path) with
+      | err _ -> false
+      | ok body -> (
+        lines false (string.view body) names;
+        vec.sort (texts |> by (| (s : ref string) -> string.view s)) names;
+        let raw := mut (vec.empty_in room ());
+        let ids := mut (vec.empty_in room ());
+        match w2v.find names raw ids with
+          | err _ -> false
+          | ok found -> (
+            doubles 0 raw vals;
+            decide_bool (found = vec.len names)
+          )
+      )
+  )

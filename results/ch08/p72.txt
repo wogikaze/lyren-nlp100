@@ -1,0 +1,5 @@
+$ lyr run --memory 1024 src/ch08/p72.lyr
+model: p = sigmoid(w . mean(E[ids]) + b)
+parameters: w (300) + b (1) = 301; E (13069 x 300) is fixed
+forward pass with zero weights, first three dev examples: 0.5000 0.5000 0.5000
+with random weights in [-0.01, 0.01]: 0.4958 0.4956 0.4949

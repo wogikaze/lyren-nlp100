@@ -1,0 +1,40 @@
+// 50: "United_States" のベクトル。
+let env.core.(
+  array.(slice, vec),
+  effect.(diverge, fail, log, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.deps.nlp.util.num
+let env.deps.nlp.embed.w2v
+let env.std.(host.(success), io.(println), num.f64, vec)
+
+let r := arena 1000000
+
+let cell : f32 -> string / alloc, fail oom, diverge :=
+  | x -> num.fixed 6 (f64.of_f32 x)
+
+// 1 行に 6 個ずつ並べる。
+let print_six : () -> slice f32 -> () / alloc, fail oom, log, diverge :=
+  | () v when slice.len v = 6 -> println "${cell v[0]}  ${cell v[1]}  ${cell v[2]}  ${cell v[3]}  ${cell v[4]}  ${cell v[5]}"
+  | _ _ -> ()
+
+let main :=
+  | () -> (
+    let wanted := mut (vec.empty_in r ());
+    let _ := vec.push "${"United_States"}" wanted;
+    let vals := mut (vec.empty_in r ());
+    let ids := mut (vec.empty_in r ());
+    match w2v.find wanted vals ids with
+      | err _ -> println "cannot read the vector file"
+      | ok 0 -> println "United_States is not in the file"
+      | ok _ -> (
+        let length := num.fixed 6 (w2v.norm 0 vals);
+        println "United_States: ${vec.len vals} dimensions, norm ${length}";
+        vec.look_chunks 6 print_six () vals
+      );
+    success
+  )

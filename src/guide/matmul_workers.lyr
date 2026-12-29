@@ -1,0 +1,50 @@
+// GUIDE.md: 行列積の仕事を 4 本のワーカースレッドに分割する。ワーカーは親の vec に書けないので、
+// 担当した行を集約した値を返す。比較するには scope 4 を scope 1 に変える。
+let env.core.(
+  arith.(bits),
+  array.(vec),
+  effect.(diverge, fail, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  task.(async, fork, future, scope),
+)
+let env.std.(host.(success), io.(println), vec)
+
+let r := arena 4000000000
+
+let fill : u32 -> u32 -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | i n xs when i < n -> (
+    let _ := vec.push (f32 0.5) xs;
+    fill (i + 1) n xs
+  )
+  | _ _ _ -> ()
+
+// 積の 1 行の和。C を書かずに累積する
+let dot : u32 -> u32 -> u32 -> f32 -> ref (vec f32) -> f32 / diverge :=
+  | k n base acc a when k < n && base + k < vec.len a -> dot (k + 1) n base (acc + a[base + k] * f32 0.5) a
+  | _ _ _ acc _ -> acc
+
+let axpy : u32 -> u32 -> u32 -> f32 -> ref (vec f32) -> f32 / diverge :=
+  | k n i acc a when k < n && i * n + k < vec.len a -> axpy (k + 1) n i (acc + dot 0 n (k * n) (f32 0) a * a[i * n + k]) a
+  | _ _ _ acc _ -> acc
+
+let rows : u32 -> u32 -> u32 -> f32 -> ref (vec f32) -> f32 / diverge :=
+  | i hi n acc a when i < hi -> rows (i + 1) hi n (acc + axpy 0 n i (f32 0) a) a
+  | _ _ _ acc _ -> acc
+
+let par : ref (vec f32) -> f32 / async, diverge :=
+  | a -> with scope 4
+    let p := fork (future (rows 0 256 1024 (f32 0) a))
+    let q := fork (future (rows 256 512 1024 (f32 0) a))
+    let s := fork (future (rows 512 768 1024 (f32 0) a))
+    let t := fork (future (rows 768 1024 1024 (f32 0) a))
+    p.await + q.await + s.await + t.await
+
+let main :=
+  | () -> (
+    let a := mut (vec.empty_in r ());
+    fill 0 1048576 a;
+    println "${bits.u32 (par a)}";
+    success
+  )

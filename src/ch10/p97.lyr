@@ -1,0 +1,234 @@
+// 97. SmolLM2 の最終層の隠れ状態(文のトークン平均)を入力にする順伝播型ネットワークで感情分析をする。
+//
+// 先に src/ch10/tokens.lyr を実行し、src/ch10/feats.lyr を .work/bin/ch10_feats に作っておく。
+// 分類器は 576 -> 256 (ReLU) -> 1 の 2 層で、言語モデルの重みは固定する。
+let env.core.(
+  arith.(div, mod),
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  task.(async),
+  text.(str),
+)
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.llm.llmfeat
+let env.deps.nlp.llm.llmsst
+let env.deps.nlp.ml.optim
+let env.deps.nlp.ml.tape
+let env.std.(host.(success), io.(println), vec)
+
+let r := arena 4000000000
+
+let width := 576
+let inner := 256
+let batch := 64
+
+// 事例の特徴 x (n x 576) と正解ラベル y。
+let set := (
+  x : vec f32,
+  y : vec f32,
+  n : u32,
+)
+
+let empty : u32 -> set / alloc, fail oom :=
+  | n -> set (x := vec.empty_in r (), y := vec.empty_in r (), n := n)
+
+// 特徴の行 [x 576, ラベル] を x と y に分ける。
+let split_rows : u32 -> u32 -> ref (vec f32) -> mut set -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i n rows d when i < n -> (
+    let at := i * llmsst.embed_width;
+    push_range width at rows d.x;
+    let _ := vec.push rows[at + width] d.y;
+    split_rows (i + 1) n rows d
+  )
+  | _ _ _ _ -> ()
+
+let push_range : u32 -> u32 -> ref (vec f32) -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | left at src out when 0 < left -> (
+    let _ := vec.push src[at] out;
+    push_range (left - 1) (at + 1) src out
+  )
+  | _ _ _ _ -> ()
+
+let load : str -> mut set -> () / alloc, fail oom, fail bounds, async, fs.read, log, process, state, diverge :=
+  | name d -> (
+    llmfeat.extract "embed" name d.n;
+    let rows := mut (vec.empty_in r ());
+    llmfeat.load "embed" name d.n llmsst.embed_width rows;
+    split_rows 0 d.n rows d
+  )
+
+// ---- 標準化(訓練データの各次元の平均と標準偏差) ----
+
+let column_sum : u32 -> u32 -> f32 -> ref set -> f32 / fail bounds, diverge :=
+  | i j acc d when i < d.n -> column_sum (i + 1) j (acc + d.x[i * width + j]) d
+  | _ _ acc _ -> acc
+
+let column_square : u32 -> u32 -> f32 -> f32 -> ref set -> f32 / fail bounds, diverge :=
+  | i j mean acc d when i < d.n -> (
+    let v := d.x[i * width + j] - mean;
+    column_square (i + 1) j mean (acc + v * v) d
+  )
+  | _ _ _ acc _ -> acc
+
+let statistics : u32 -> ref set -> mut (vec f32) -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | j d means scales when j < width -> (
+    let count := fmath.of_u32 d.n;
+    let mean := column_sum 0 j (f32 0.0) d / count;
+    let variance := column_square 0 j mean (f32 0.0) d / count;
+    let _ := vec.push mean means;
+    let _ := vec.push (f32 1.0 / fmath.sqrt (variance + f32 0.000001)) scales;
+    statistics (j + 1) d means scales
+  )
+  | _ _ _ _ -> ()
+
+let standardize : u32 -> ref (vec f32) -> ref (vec f32) -> mut set -> () / fail bounds, state, diverge :=
+  | i means scales d when i < vec.len d.x -> (
+    let j := mod i width;
+    d.x[i] := (d.x[i] - means[j]) * scales[j];
+    standardize (i + 1) means scales d
+  )
+  | _ _ _ _ -> ()
+
+// ---- ネットワーク ----
+
+let net := (
+  w1 : u32, b1 : u32,
+  w2 : u32, b2 : u32,
+)
+
+let build : mut tape.tape -> net / alloc, fail oom, state, diverge :=
+  | t -> (
+    let w1 := tape.param_new width inner (f32 0.04) t;
+    let b1 := tape.param_fill inner (f32 0.0) t;
+    let w2 := tape.param_new inner 1 (f32 0.06) t;
+    let b2 := tape.param_fill 1 (f32 0.0) t;
+    net (w1 := w1, b1 := b1, w2 := w2, b2 := b2)
+  )
+
+let forward : ref net -> u32 -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | n x t -> (
+    let h := tape.add_row (tape.matmul x (tape.param n.w1 width inner t) t) (tape.param n.b1 1 inner t) t;
+    let a := tape.relu h t;
+    tape.add_row (tape.matmul a (tape.param n.w2 inner 1 t) t) (tape.param n.b2 1 1 t) t
+  )
+
+// order の i 番目から count 件を 1 つのバッチにする。
+let collect : u32 -> u32 -> ref (vec u32) -> ref set -> mut (vec f32) -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i count order d x y when 0 < count && i < vec.len order -> (
+    let k := order[i];
+    push_range width (k * width) d.x x;
+    let _ := vec.push d.y[k] y;
+    collect (i + 1) (count - 1) order d x y
+  )
+  | _ _ _ _ _ _ -> ()
+
+let train_step : ref net -> u32 -> ref (vec u32) -> ref set -> mut optim.adam -> mut tape.tape -> f32 / alloc, fail oom, fail bounds, state, diverge :=
+  | n at order d a t -> (
+    let xs := mut (vec.empty_in r ());
+    let ys := mut (vec.empty_in r ());
+    collect at batch order d xs ys;
+    let rows := vec.len ys;
+    tape.reset t;
+    let x := tape.input rows width xs 0 t;
+    let targets := tape.input rows 1 ys 0 t;
+    let loss := tape.bce (forward n x t) targets t;
+    let value := tape.item loss 0 t;
+    tape.backward loss t;
+    optim.adamw (f32 0.001) (f32 0.01) a t;
+    value * fmath.of_u32 rows
+  )
+
+let batches : u32 -> f32 -> ref net -> ref (vec u32) -> ref set -> mut optim.adam -> mut tape.tape -> f32 / alloc, fail oom, fail bounds, state, diverge :=
+  | at total n order d a t when at < d.n -> (
+    let l := train_step n at order d a t;
+    batches (at + batch) (total + l) n order d a t
+  )
+  | _ total _ _ _ _ _ -> total
+
+let shuffle : u32 -> mut (vec u32) -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | i order t when 1 < i && i <= vec.len order -> (
+    let j := below (tape.draw t) i;
+    let a := order[i - 1];
+    let b := order[j];
+    order[i - 1] := b;
+    order[j] := a;
+    shuffle (i - 1) order t
+  )
+  | _ _ _ -> ()
+
+let below : u32 -> u32 -> u32 :=
+  | x n when 0 < n -> mod x n
+  | _ _ -> 0
+
+// ---- 評価 ----
+
+let count_hits : u32 -> u32 -> u32 -> ref set -> ref tape.tape -> u32 / fail bounds, diverge :=
+  | i hit out d t when i < d.n -> (
+    let z := tape.item out i t;
+    let y := d.y[i];
+    count_hits (i + 1) (hit + agree z y) out d t
+  )
+  | _ hit _ _ _ -> hit
+
+let agree : f32 -> f32 -> u32 :=
+  | z y when (f32 0.0 < z) && (f32 0.5 < y) -> 1
+  | z y when (z <= f32 0.0) && (y <= f32 0.5) -> 1
+  | _ _ -> 0
+
+let correct : ref net -> ref set -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | n d t -> (
+    tape.reset t;
+    let x := tape.input d.n width d.x 0 t;
+    let out := forward n x t;
+    count_hits 0 0 out d t
+  )
+
+let epochs : u32 -> ref net -> mut (vec u32) -> ref set -> ref set -> mut optim.adam -> mut tape.tape -> () / alloc, fail oom, fail bounds, log, state, diverge :=
+  | k n order train dev a t when k <= 10 -> (
+    shuffle (vec.len order) order t;
+    let total := batches 0 (f32 0.0) n order train a t;
+    let loss := fmath.shown4 (total / fmath.of_u32 train.n);
+    let train_hit := correct n train t;
+    let dev_hit := correct n dev t;
+    let train_acc := fmath.shown4 (fmath.of_u32 train_hit / fmath.of_u32 train.n);
+    let dev_acc := fmath.shown4 (fmath.of_u32 dev_hit / fmath.of_u32 dev.n);
+    println "epoch ${k}: loss ${loss}  train accuracy ${train_acc}  dev accuracy ${dev_acc} (${dev_hit}/${dev.n})";
+    epochs (k + 1) n order train dev a t
+  )
+  | _ _ _ _ _ _ _ -> ()
+
+let count_up : u32 -> u32 -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | i n out when i < n -> (
+    let _ := vec.push i out;
+    count_up (i + 1) n out
+  )
+  | _ _ _ -> ()
+
+let fit : mut set -> mut set -> () / alloc, fail oom, fail bounds, log, state, diverge :=
+  | train dev -> (
+    let means := mut (vec.empty_in r ());
+    let scales := mut (vec.empty_in r ());
+    statistics 0 train means scales;
+    standardize 0 means scales train;
+    standardize 0 means scales dev;
+    let t := mut (tape.new ());
+    let n := build t;
+    let a := mut (optim.adam_new (vec.len t.params));
+    let order := mut (vec.empty_in r ());
+    count_up 0 train.n order;
+    println "train ${train.n} examples, dev ${dev.n} examples, ${vec.len t.params} parameters";
+    epochs 1 (ref n) order train dev a t
+  )
+
+let main :=
+  | () -> (
+    let train := mut (empty 4000);
+    let dev := mut (empty 872);
+    load "train" train;
+    load "dev" dev;
+    fit train dev;
+    success
+  )

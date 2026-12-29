@@ -1,0 +1,12 @@
+$ lyr run --memory 1024 src/ch10/p97.lyr
+train 4000 examples, dev 872 examples, 147969 parameters
+epoch 1: loss 0.4874  train accuracy 0.8478  dev accuracy 0.7913 (690/872)
+epoch 2: loss 0.3538  train accuracy 0.8950  dev accuracy 0.8096 (706/872)
+epoch 3: loss 0.2862  train accuracy 0.9232  dev accuracy 0.8016 (699/872)
+epoch 4: loss 0.2225  train accuracy 0.9552  dev accuracy 0.7890 (688/872)
+epoch 5: loss 0.1670  train accuracy 0.9738  dev accuracy 0.7695 (671/872)
+epoch 6: loss 0.1277  train accuracy 0.9848  dev accuracy 0.8005 (698/872)
+epoch 7: loss 0.1012  train accuracy 0.9915  dev accuracy 0.8050 (702/872)
+epoch 8: loss 0.0651  train accuracy 0.9945  dev accuracy 0.7970 (695/872)
+epoch 9: loss 0.0457  train accuracy 0.9958  dev accuracy 0.8005 (698/872)
+epoch 10: loss 0.0335  train accuracy 0.9960  dev accuracy 0.7878 (687/872)

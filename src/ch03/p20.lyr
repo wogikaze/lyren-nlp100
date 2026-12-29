@@ -1,0 +1,76 @@
+// 20. gzip -> JSON Lines -> タイトルが イギリス の記事。data/uk.txt にも書き出し、
+// 問題 21-29 のプログラムが読む。
+let env.core.(
+  array.(vec),
+  bool.(decide_bool, false, true),
+  effect.(attempt, diverge, fail, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  num.(u32, u8),
+  option.(none, some),
+  result.(err, ok),
+  text.(bytes, str, string),
+)
+let env.deps.nlp.util.gzip
+let env.std.(compress.deflate.(flaw), encoding.json, fs, host.(failure, success), io.(println), text, vec)
+
+let r := arena 4000000000
+
+// `title` が目的のものである記事の `text`。
+let body_of : str -> str -> string / alloc, fail oom, fail json.problem :=
+  | wanted line -> (
+    let article := json.parse line;
+    match (json.member "title" article, json.member "text" article) with
+      | (some (json.text title), some (json.text body)) -> (
+        match decide_bool (string.view title = wanted) with
+          | true -> "${body}"
+          | false -> ""
+      )
+      | _ -> ""
+  )
+
+let pick : string -> str -> string / alloc, fail oom, fail json.problem :=
+  | found line when str.len line = 0 -> found
+  | found line when 0 < str.len (string.view found) -> found
+  | found line -> body_of "イギリス" line
+
+let search : bytes -> string / alloc, fail oom, fail json.problem, diverge :=
+  | data -> match str.from_utf8 data with
+    | ok all -> text.lines pick "" all
+    | err _ -> ""
+
+let load : ref string -> string / alloc, fail oom, fail json.problem, fail flaw, fs.read, state, diverge :=
+  | path -> (
+    let raw := mut (vec.empty_in r ());
+    let _ := fs.read_into path raw;
+    let unpacked := mut (vec.empty_in r ());
+    gzip.unpack 100000000 (vec.view raw) unpacked;
+    search (vec.view unpacked)
+  )
+
+// load を実行し、どちらの種類の失敗も空のテキストにする。
+let found : () -> string / alloc, fail oom, fs.read, state, diverge :=
+  | () -> (
+    let path := "${"data/jawiki-country.json.gz"}";
+    let answer := with (attempt json.problem) (with (attempt flaw) (load (ref path)));
+    match answer with
+      | ok inner -> (
+        match inner with
+          | ok body -> body
+          | err _ -> ""
+      )
+      | err _ -> ""
+  )
+
+let main :=
+  | () -> (
+    let body := found ();
+    match str.len (string.view body) with
+      | 0 -> failure 1
+      | _ -> (
+        let out := "${"data/uk.txt"}";
+        let _ := fs.write_text (ref out) (ref body);
+        println (string.view body);
+        success
+      )
+  )

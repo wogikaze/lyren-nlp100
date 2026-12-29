@@ -1,0 +1,39 @@
+// GUIDE.md: 粒度の粗い仕事向けに、同じプログラムを複数のプロセスとして動かす。先にビルドする:
+//   lyr build src/guide/processes.lyr --out .work/bin/processes
+let env.core.effect.(attempt, diverge, fail, log)
+let env.core.failure.(oom)
+let env.core.io.(print)
+let env.core.mem.(alloc)
+let env.core.num.(u32)
+let env.core.option.(none, some)
+let env.core.result.(err, ok)
+let env.core.task.(async)
+let env.core.text.(string)
+let env.std.(host, host.(exit, success, failure, program, with_argument), io.(println), process, parse)
+
+let spin : u32 -> u32 -> u32 / diverge :=
+  | (n : u32) (s : u32) -> match n with
+    | 0 -> s
+    | _ -> spin (n - 1) (s * 31 + n)
+
+let goal : u32 -> () / async, process, fail u32, log, alloc, fail oom :=
+  | i -> match process.output (program ".work/bin/processes" |> with_argument "${i}") with
+    | ok done -> print done.text
+    | err _ -> fail i
+
+let worker : u32 -> () / log, diverge :=
+  | i -> println "job ${i} = ${spin 800000000 i}"
+
+let main :=
+  | () -> match host.argument 0 with
+    | none -> (
+      let _ := with attempt (process.spread 8 8 (| (i : u32) -> goal i));
+      success
+    )
+    | some a -> (
+      match parse.natural 1000 (string.view a) with
+        | ok n when n < 1000 -> worker (u32 n)
+        | ok _ -> ()
+        | err _ -> ();
+      success
+    )

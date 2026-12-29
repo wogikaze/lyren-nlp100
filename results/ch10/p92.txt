@@ -1,0 +1,35 @@
+$ lyr run --memory 1024 src/ch10/p92.lyr
+[greedy] token and probability
+  ' jokes'	0.0219
+  ' and'	0.2893
+  ' jokes'	0.0985
+  ' about'	0.2056
+  ' how'	0.0997
+  ' the'	0.0846
+  ' movie'	0.0364
+  ' was'	0.2964
+  ' a'	0.0677
+  ' joke'	0.1735
+  '.'	0.2804
+  ' It'	0.1230
+  ' was'	0.5198
+  ' a'	0.1493
+  ' joke'	0.2690
+  sum of log probabilities: -29.9452
+[temperature 1.0, seed 1] token and probability
+  ' grat'	0.0011
+  'uitous'	0.9788
+  ' rape'	0.0103
+  ' and'	0.1836
+  ' rape'	0.0245
+  ' of'	0.0181
+  ' an'	0.0059
+  ' innocent'	0.2026
+  ' victim'	0.0237
+  '.'	0.4095
+  ' Anyone'	0.0005
+  ' younger'	0.0001
+  ' might'	0.0075
+  ' think'	0.0360
+  ' ('	0.0005
+  sum of log probabilities: -64.6514

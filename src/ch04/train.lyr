@@ -1,0 +1,237 @@
+// lib/ja/dep.lyr を UD_Japanese-GSD (train 分割) で学習し、test 分割での
+// 精度 (単語とタグは正解を使用) を報告して、data/ch04/chunk.bin と dep.bin を書き出す。
+let env.core.(
+  array.(vec),
+  bool.(bool, false, true),
+  effect.(diverge, fail, log, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f64, i64, u32),
+  text.(str, string),
+)
+let env.deps.nlp.ja.conllu
+let env.deps.nlp.ja.dep
+let env.deps.nlp.util.num
+let env.std.(fs, host.(success), io.(println), math, num.f64, vec)
+
+let r := arena 4000000000
+
+let value : ref (vec u32) -> u32 -> u32 :=
+  | v i when i < vec.len v -> v[i]
+  | _ _ -> 0
+
+let sigmoid : f64 -> f64 :=
+  | x when 30 < x -> 1
+  | x when x < 0 - 30.0 -> 0
+  | x -> 1 / (1 + math.exp (0 - x))
+
+// ----- チャンカ -----
+
+let chunk_word : ref conllu.corpus -> u32 -> u32 -> u32 -> mut dep.model -> mut dep.scratch -> () / alloc, fail oom, state, diverge :=
+  | c lo i hi m s when i < hi -> (
+    dep.reset s;
+    dep.chunk_features c.words lo i hi s.feats;
+    let n := vec.len s.feats;
+    let p := sigmoid (dep.score m s.feats 0 n 0);
+    match value c.begins i with
+      | 1 -> dep.update m s.feats 0 n (p - 1)
+      | _ -> dep.update m s.feats 0 n p;
+    chunk_word c lo (i + 1) hi m s
+  )
+  | _ _ _ _ _ _ -> ()
+
+// ----- パーサ -----
+
+// 文節 i の係り先候補 j = i+1..n-1 の素性を順に並べる。
+let candidates : ref conllu.corpus -> ref (vec u32) -> u32 -> u32 -> u32 -> mut dep.scratch -> () / alloc, fail oom, state, diverge :=
+  | c u n i j s when j < n -> (
+    let _ := vec.push (vec.len s.feats) s.starts;
+    dep.pair_features c.words u n i j s.feats;
+    candidates c u n i (j + 1) s
+  )
+  | _ _ _ _ _ s -> (let _ := vec.push (vec.len s.feats) s.starts; ())
+
+let scores : ref dep.model -> ref dep.scratch -> u32 -> mut (vec f64) -> () / alloc, fail oom, state, diverge :=
+  | m s k out when k + 1 < vec.len s.starts -> (
+    let _ := vec.push (dep.score m s.feats (value s.starts k) (value s.starts (k + 1)) 0) out;
+    scores m s (k + 1) out
+  )
+  | _ _ _ _ -> ()
+
+let at : ref (vec f64) -> u32 -> f64 :=
+  | v i when i < vec.len v -> v[i]
+  | _ _ -> 0
+
+let top : ref (vec f64) -> u32 -> f64 -> f64 / diverge :=
+  | v i acc when i < vec.len v -> (
+    let x := at v i;
+    match acc < x with
+      | true -> top v (i + 1) x
+      | false -> top v (i + 1) acc
+  )
+  | _ _ acc -> acc
+
+let sum_exp : ref (vec f64) -> u32 -> f64 -> f64 -> f64 / diverge :=
+  | v i t acc when i < vec.len v -> sum_exp v (i + 1) t (acc + math.exp (at v i - t))
+  | _ _ _ acc -> acc
+
+let descend : mut dep.model -> ref dep.scratch -> ref (vec f64) -> u32 -> u32 -> f64 -> f64 -> () / state, diverge :=
+  | m s v k gold t z when k < vec.len v -> (
+    let p := math.exp (at v k - t) / z;
+    match decide_is k gold with
+      | true -> dep.update m s.feats (value s.starts k) (value s.starts (k + 1)) (p - 1)
+      | false -> dep.update m s.feats (value s.starts k) (value s.starts (k + 1)) p;
+    descend m s v (k + 1) gold t z
+  )
+  | _ _ _ _ _ _ _ -> ()
+
+let decide_is : u32 -> u32 -> bool :=
+  | a b when a = b -> true
+  | _ _ -> false
+
+let one_unit : ref conllu.corpus -> ref (vec u32) -> u32 -> u32 -> mut dep.model -> mut dep.scratch -> () / alloc, fail oom, state, diverge :=
+  | c u lo i m s -> (
+    let n := dep.units_in u;
+    let h := conllu.gold_head c u lo i (dep.unit_start u i);
+    match i < h && h < n with
+      | true -> (
+        dep.reset s;
+        candidates c u n i (i + 1) s;
+        let v := mut (vec.empty_in r ());
+        scores m s 0 v;
+        let t := top v 0 (0 - 1000000.0);
+        let z := sum_exp v 0 t 0;
+        descend m s v 0 (h - i - 1) t z
+      )
+      | false -> ()
+  )
+
+let units_loop : ref conllu.corpus -> ref (vec u32) -> u32 -> u32 -> mut dep.model -> mut dep.scratch -> () / alloc, fail oom, state, diverge :=
+  | c u lo i m s when i + 1 < dep.units_in u -> (
+    one_unit c u lo i m s;
+    units_loop c u lo (i + 1) m s
+  )
+  | _ _ _ _ _ _ -> ()
+
+let epoch : ref conllu.corpus -> u32 -> mut dep.model -> mut dep.model -> mut dep.scratch -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | c k chunker parser s u when k < conllu.sentences c -> (
+    let lo := conllu.first c k;
+    let hi := conllu.first c (k + 1);
+    chunk_word c lo (lo + 1) hi chunker s;
+    conllu.units c lo hi u;
+    units_loop c u lo 0 parser s;
+    epoch c (k + 1) chunker parser s u
+  )
+  | _ _ _ _ _ _ -> ()
+
+let epochs : u32 -> ref conllu.corpus -> mut dep.model -> mut dep.model -> mut dep.scratch -> mut (vec u32) -> () / alloc, fail oom, state, log, diverge :=
+  | n c chunker parser s u when 0 < n -> (
+    epoch c 0 chunker parser s u;
+    println "epoch done";
+    epochs (n - 1) c chunker parser s u
+  )
+  | _ _ _ _ _ _ -> ()
+
+// ----- 正解の単語を使った評価 -----
+
+// tally: [0] 正解の境界数、[1] 予測した境界数、[2] 両者の一致数、[3] 辺数、[4] 正しい辺数、
+// [5] 文の数、[6] すべての辺が正しい文の数
+let count : u32 -> mut (vec u32) -> () / state :=
+  | i t when i < vec.len t -> (
+    t[i] := t[i] + 1;
+  )
+  | _ _ -> ()
+
+let boundaries : ref conllu.corpus -> ref (vec u32) -> u32 -> u32 -> u32 -> mut (vec u32) -> () / state, diverge :=
+  | c predicted b i hi t when i < hi -> (
+    let gold := value c.begins i;
+    let here := dep.unit_start predicted b;
+    match decide_is gold 1 with
+      | true -> count 0 t
+      | false -> ();
+    match decide_is here i with
+      | true -> (
+        count 1 t;
+        match decide_is gold 1 with
+          | true -> count 2 t
+          | false -> ();
+        boundaries c predicted (b + 1) (i + 1) hi t
+      )
+      | false -> boundaries c predicted b (i + 1) hi t
+  )
+  | _ _ _ _ _ _ -> ()
+
+let arcs : ref conllu.corpus -> ref (vec u32) -> ref (vec u32) -> u32 -> u32 -> u32 -> mut (vec u32) -> u32 -> () / state, diverge :=
+  | c u heads lo n i t wrong when i < n -> (
+    let h := conllu.gold_head c u lo i (dep.unit_start u i);
+    match decide_is h i with
+      | true -> arcs c u heads lo n (i + 1) t wrong
+      | false -> (
+        count 3 t;
+        match decide_is (value heads i) h with
+          | true -> (
+            count 4 t;
+            arcs c u heads lo n (i + 1) t wrong
+          )
+          | false -> arcs c u heads lo n (i + 1) t (wrong + 1)
+      )
+  )
+  | _ _ _ _ _ _ t wrong -> (
+    count 5 t;
+    match decide_is wrong 0 with
+      | true -> count 6 t
+      | false -> ()
+  )
+
+let test : ref conllu.corpus -> u32 -> ref dep.model -> ref dep.model -> mut dep.scratch -> mut (vec u32) -> mut (vec u32) -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | c k chunker parser s u heads t when k < conllu.sentences c -> (
+    let lo := conllu.first c k;
+    let hi := conllu.first c (k + 1);
+    dep.chunk chunker c.words lo hi s u;
+    boundaries c u 0 lo hi t;
+    conllu.units c lo hi u;
+    dep.parse_units parser c.words u s heads;
+    arcs c u heads lo (dep.units_in u) 0 t 0;
+    test c (k + 1) chunker parser s u heads t
+  )
+  | _ _ _ _ _ _ _ _ -> ()
+
+let percent : u32 -> u32 -> string / alloc, fail oom, diverge :=
+  | a b -> num.fixed 2 (100.0 * f64.of_i64 (i64 a) / f64.of_i64 (i64 b))
+
+let report : ref (vec u32) -> () / alloc, fail oom, log, diverge :=
+  | t -> (
+    let p := percent (value t 2) (value t 1);
+    let rc := percent (value t 2) (value t 0);
+    let f := percent (2 * value t 2) (value t 0 + value t 1);
+    println "bunsetsu boundaries: precision ${p}% recall ${rc}% F1 ${f}%";
+    let u := percent (value t 4) (value t 3);
+    println "dependency accuracy (gold bunsetsu): ${value t 4}/${value t 3} = ${u}%";
+    let e := percent (value t 6) (value t 5);
+    println "sentences with every arc right: ${value t 6}/${value t 5} = ${e}%"
+  )
+
+let main :=
+  | () -> (
+    let train := mut (conllu.empty ());
+    conllu.read "data/ud/ja_gsd-ud-train.conllu" train;
+    let gold := mut (conllu.empty ());
+    conllu.read "data/ud/ja_gsd-ud-test.conllu" gold;
+    println "train sentences: ${conllu.sentences train}, test sentences: ${conllu.sentences gold}";
+    let chunker := mut (dep.empty_model ());
+    let parser := mut (dep.empty_model ());
+    let s := mut (dep.empty_scratch ());
+    let u := mut (vec.empty_in r ());
+    epochs 8 train chunker parser s u;
+    let dir := "${"data/ch04"}";
+    let _ := fs.create_dir_all (ref dir);
+    dep.save "data/ch04/chunk.bin" chunker;
+    dep.save "data/ch04/dep.bin" parser;
+    let heads := mut (vec.empty_in r ());
+    let t := mut (vec.empty_in r ());
+    let zero : u32 := 0;
+    vec.fill zero 7 t;
+    test gold 0 chunker parser s u heads t;
+    report t;
+    success
+  )

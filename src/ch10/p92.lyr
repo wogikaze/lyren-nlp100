@@ -1,0 +1,51 @@
+// 92. 生成した各トークンの尤度(モデルが与える確率)を表示する。
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  text.(str),
+)
+let env.deps.nlp.llm.bpe
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.llm.llm
+let env.deps.nlp.llm.llmgen
+let env.std.(host.(success), io.(println), vec)
+
+let r := arena 4000000000
+
+let shown : u32 -> f32 -> ref (vec u32) -> ref (vec f32) -> ref bpe.tok -> f32 / alloc, fail oom, state, log, diverge :=
+  | i total ids probs t when (i < vec.len ids) && (i < vec.len probs) -> (
+    let piece := bpe.piece ids[i] t;
+    let p := fmath.shown4 probs[i];
+    println "  '${piece}'\t${p}";
+    shown (i + 1) (total + fmath.log probs[i]) ids probs t
+  )
+  | _ total _ _ _ -> total
+
+let run : str -> llmgen.how -> mut llm.model -> ref bpe.tok -> () / alloc, fail oom, fail bounds, state, log, diverge :=
+  | label h m t -> (
+    let prompt := mut (vec.empty_in r ());
+    bpe.encode "The movie was full of" prompt t;
+    llm.rewind 0 m;
+    llmgen.feed (vec.view prompt) m;
+    let ids := mut (vec.empty_in r ());
+    let probs := mut (vec.empty_in r ());
+    llmgen.generate (ref h) ids probs m;
+    println "[${label}] token and probability";
+    let total := shown 0 (f32 0.0) ids probs t;
+    let s := fmath.shown4 total;
+    println "  sum of log probabilities: ${s}"
+  )
+
+let main :=
+  | () -> (
+    let t := mut (bpe.new ());
+    bpe.load "gpt2" t;
+    let m := mut (llm.new ());
+    llm.load "gpt2" 64 m;
+    run "greedy" (llmgen.greedy 15) m t;
+    run "temperature 1.0, seed 1" (llmgen.how (max := 15, temp := f32 1.0, top_k := 0, top_p := 100, seed := 1, eos := 50256, eos2 := 50256)) m t;
+    success
+  )

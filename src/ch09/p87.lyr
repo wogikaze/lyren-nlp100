@@ -1,0 +1,15 @@
+// 87. 事前学習済みの BERT (prajjwal1/bert-mini) を SST-2 でファインチューニングし、
+// 開発セットの正解率を測る。分類には [CLS] の出力を pooler に通して使う。
+// 学習の進行は lib/bert/bertparent.lyr、子プロセスは src/ch09/worker.lyr。
+let env.core.(
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom, out_of_range),
+)
+let env.deps.nlp.bert.bertparent
+let env.std.host.(success)
+
+let main :=
+  | () -> (
+    bertparent.train 0;
+    success
+  )

@@ -1,0 +1,15 @@
+// 89. 87 と同じ事前学習済みモデルに、別の分類ヘッドを載せてファインチューニングする。
+// [CLS] と pooler の代わりに、全トークンの出力の次元ごとの最大値(max pooling)を使う。
+// 学習の進行は lib/bert/bertparent.lyr、子プロセスは src/ch09/worker.lyr。
+let env.core.(
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom, out_of_range),
+)
+let env.deps.nlp.bert.bertparent
+let env.std.host.(success)
+
+let main :=
+  | () -> (
+    bertparent.train 1;
+    success
+  )

@@ -1,0 +1,89 @@
+// UniDic 2.1.2 の lex.csv -> lex.tsv: 表層形、左文脈 ID、右文脈 ID、コスト、品詞 (6 項目)、lemma、
+// orthBase。`sort` で行を表層形のバイト順に並べられるように、表層形を先頭に置く。
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  num.(u32),
+  option.(none, option, some),
+  result.(err, ok, result),
+  text.(str, string),
+)
+let env.std.(fs, host.(io_error, success), io.(println), text, text.builder, text.builder.(builder), text.scan, vec)
+
+let r := arena 4000000000
+
+// CSV の次のフィールド: その内容と、カンマより後ろの残り。引用符で囲まれたフィールドはカンマを含みうる。
+let field : str -> (str, str) :=
+  | line -> match text.drop_start "\"" line with
+    | some rest -> quoted rest
+    | none -> match text.cut "," line with
+      | some (a, b) -> (a, b)
+      | none -> (line, "")
+
+let quoted : str -> (str, str) :=
+  | rest -> match text.cut "\"," rest with
+    | some (a, b) -> (a, b)
+    | none -> match text.drop_end "\"" rest with
+      | some a -> (a, "")
+      | none -> (rest, "")
+
+// 行のフィールド i の前に置くもの (表層形, lid, rid, コスト, 品詞 6 項目, lForm,
+// lemma, orth, pron, orthBase)。出力しないフィールドには none。
+let before : u32 -> option str :=
+  | 0 -> some ""
+  | 4 -> some "\t"
+  | 11 -> some "\t"
+  | 14 -> some "\t"
+  | i when i < 4 -> some "\t"
+  | i when i < 10 -> some ","
+  | _ -> none
+
+let convert : u32 -> str -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | i line out when i < 15 -> (match field line with
+    | (a, rest) -> (
+      match before i with
+        | some gap -> (builder.add gap out; builder.add a out)
+        | none -> ();
+      convert (i + 1) rest out
+    ))
+  | _ _ out -> builder.add "\n" out
+
+// 行をためて、1 メガバイトずつ書き出す。
+let step : mut builder -> u32 -> str -> u32 / alloc, fail oom, state, fs.write, diverge :=
+  | out n line -> (
+    convert 0 line out;
+    flush_if 1000000 out;
+    n + 1
+  )
+
+let flush_if : u32 -> mut builder -> () / alloc, fail oom, state, fs.write, diverge :=
+  | limit out when limit <= builder.len out -> (
+    let path := "${"data/unidic/lex.tsv"}";
+    let body := builder.text out;
+    let _ := fs.append_text (ref path) (ref body);
+    builder.clear out
+  )
+  | _ _ -> ()
+
+let run : ref fs.handle -> result u32 io_error / alloc, fail oom, fs.read, fs.write, state, diverge :=
+  | file -> (
+    let s := mut (scan.empty_in r ());
+    let out := mut (builder.empty_in r);
+    let n := scan.lines (step out) 0 (fs.read_from file) s;
+    flush_if 1 out;
+    n
+  )
+
+let main :=
+  | () -> (
+    let target := "${"data/unidic/lex.tsv"}";
+    let empty := "${""}";
+    let _ := fs.write_text (ref target) (ref empty);
+    let path := "${"data/unidic/unidic-mecab-2.1.2_src/lex.csv"}";
+    match fs.open path run with
+      | ok n -> println "lines: ${n}"
+      | err _ -> println "cannot read lex.csv";
+    success
+  )

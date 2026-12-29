@@ -1,0 +1,9 @@
+let env.core.(text.(str, string))
+let env.deps.nlp.util.strs
+let env.std.(host.(success), io.(println), list)
+
+let main :=
+  | () -> (
+    println (strs.join "" (list.reverse (strs.chars "stressed")));
+    success
+  )

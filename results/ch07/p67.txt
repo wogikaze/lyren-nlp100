@@ -1,0 +1,4 @@
+$ lyr run src/ch07/p67.lyr
+       accuracy  precision  recall  F1
+train  0.9383    0.9444     0.9450  0.9447
+dev    0.8073    0.7974     0.8333  0.8150

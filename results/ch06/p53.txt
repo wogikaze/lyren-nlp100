@@ -1,0 +1,23 @@
+$ lyr run src/ch06/p53.lyr
+== without Spain, Madrid, Athens (3000000 words compared)
+0.668547  Greece
+0.549578  Aristeidis_Grigoriadis
+0.536146  Ioannis_Drymonakos
+0.535179  Greeks
+0.533023  Ioannis_Christou
+0.508849  Hrysopiyi_Devetzi
+0.505927  Iraklion
+0.504062  Greek
+0.503411  Athens_Greece
+0.498769  Heraklio
+== with all words (3000000 words compared)
+0.752846  Athens
+0.668547  Greece
+0.549578  Aristeidis_Grigoriadis
+0.536146  Ioannis_Drymonakos
+0.535179  Greeks
+0.533023  Ioannis_Christou
+0.508849  Hrysopiyi_Devetzi
+0.505927  Iraklion
+0.504062  Greek
+0.503411  Athens_Greece

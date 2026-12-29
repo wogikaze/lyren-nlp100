@@ -1,0 +1,94 @@
+// env.deps.nlp.ml.optim: テープのパラメータに対する SGD と AdamW。どちらも pgrads を 0 に戻す。
+let env.core.(
+  array.(vec),
+  bool.(false, true),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+)
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.ml.la
+let env.deps.nlp.ml.tape
+let env.std.vec
+
+let r := arena 4000000000
+
+let {pub} sgd : f32 -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | lr t -> sgd_loop 0 lr t
+
+// `from` 以降のパラメータに対する SGD。
+let {pub} sgd_from : u32 -> f32 -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | from lr t -> sgd_loop from lr t
+
+let sgd_loop : u32 -> f32 -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | i lr t when i < vec.len t.params -> (
+    t.params[i] := t.params[i] - lr * t.pgrads[i];
+    t.pgrads[i] := f32 0.0;
+    sgd_loop (i + 1) lr t
+  )
+  | _ _ _ -> ()
+
+// pgrads のノルムが `most` 以下になるように縮める。縮める前のノルムを返す。
+let {pub} clip : f32 -> mut tape.tape -> f32 / fail bounds, state, diverge :=
+  | most t -> (
+    let norm := fmath.sqrt (squares 0 (f32 0.0) t);
+    match most < norm with
+      | true -> shrink 0 (most / norm) t
+      | false -> ();
+    norm
+  )
+
+let squares : u32 -> f32 -> ref tape.tape -> f32 / fail bounds, diverge :=
+  | i acc t when i < vec.len t.pgrads -> squares (i + 1) (acc + t.pgrads[i] * t.pgrads[i]) t
+  | _ acc _ -> acc
+
+let shrink : u32 -> f32 -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | i f t when i < vec.len t.pgrads -> (
+    t.pgrads[i] := t.pgrads[i] * f;
+    shrink (i + 1) f t
+  )
+  | _ _ _ -> ()
+
+// AdamW の 1 次と 2 次のモーメント、および beta の累乗。
+let {pub} adam := (
+  m : vec f32,
+  v : vec f32,
+  b1t : f32,
+  b2t : f32,
+)
+
+let {pub} adam_new : u32 -> adam / alloc, fail oom, diverge, state :=
+  | n -> (
+    let a := mut (adam (m := vec.empty_in r (), v := vec.empty_in r (), b1t := f32 1.0, b2t := f32 1.0));
+    la.push_n n (f32 0.0) a.m;
+    la.push_n n (f32 0.0) a.v;
+    a
+  )
+
+// beta 0.9 と 0.999、epsilon 1e-8、重み減衰 `wd` の AdamW を 1 ステップ進める。
+let {pub} adamw : f32 -> f32 -> mut adam -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | lr wd a t -> adamw_from 0 lr wd a t
+
+// `from` 以降のパラメータだけを更新する版。それより前は固定される(その pgrads は
+// そのまま残る)。
+let {pub} adamw_from : u32 -> f32 -> f32 -> mut adam -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | from lr wd a t -> (
+    a.b1t := a.b1t * f32 0.9;
+    a.b2t := a.b2t * f32 0.999;
+    let rate := lr * fmath.sqrt (f32 1.0 - a.b2t) / (f32 1.0 - a.b1t);
+    adam_loop from rate (lr * wd) a t
+  )
+
+let adam_loop : u32 -> f32 -> f32 -> mut adam -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | i rate decay a t when i < vec.len t.params && i < vec.len a.m && i < vec.len a.v -> (
+    let g := t.pgrads[i];
+    let m := f32 0.9 * a.m[i] + f32 0.1 * g;
+    let v := f32 0.999 * a.v[i] + f32 0.001 * g * g;
+    a.m[i] := m;
+    a.v[i] := v;
+    t.params[i] := t.params[i] * (f32 1.0 - decay) - rate * m / (fmath.sqrt v + f32 0.00000001);
+    t.pgrads[i] := f32 0.0;
+    adam_loop (i + 1) rate decay a t
+  )
+  | _ _ _ _ _ -> ()

@@ -1,0 +1,333 @@
+// env.deps.nlp.llm.llmw: 量子化した重みの読み込みと、行列ベクトル積。
+//
+// src/ch10/convert.lyr が作る data/llm/NAME.bin / NAME.idx を読む。行列は行ごとに並び、
+//   形式 0 (f32)  : 1 要素 1 語
+//   形式 1 (bf16) : 1 語に 2 要素
+//   形式 2 (int8) : 行の先頭にスケール 1 語、続けて 1 語に 4 要素 (128 を足して格納)
+// 重み全体は 2^24 語のブロックに分けて持つ(1 本の vec を大きくしすぎないため)。
+// 各テンソルは 16384 行ごとの塊に分け、塊はブロックをまたがないように置く。
+let env.core.(
+  arith.(bits, div),
+  array.(vec),
+  bool.(bool, decide_bool, false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32, u8),
+  option.(none, some),
+  result.(err, ok, result),
+  text.(str, string),
+)
+let env.std.(fs, host.(io_error), io.(println), parse, text, vec)
+
+let r := arena 4000000000
+
+// 表は vec を減らすため 1 本にまとめる(レコードの語数が多いと生成系の上限に当たる)。
+//   info[5t .. 5t+4] = 形式, 行数, 列数, 1 行の語数, 最初の塊の番号
+//   chunk[2c], chunk[2c+1] = 塊の位置 (ブロック番号 << 24 | ブロック内の語位置) と語数
+let {pub} weights := (
+  names : vec string,
+  info  : vec u32,
+  chunk : vec u32,
+  w     : vec (vec u32),
+)
+
+let {pub} empty : () -> weights / alloc, fail oom :=
+  | () -> weights (names := vec.empty_in r (), info := vec.empty_in r (), chunk := vec.empty_in r (), w := vec.empty_in r ())
+
+// ---- 索引 ----
+
+let number : str -> u32 :=
+  | t -> match parse.natural 4000000000 t with
+    | ok n when n <= 4000000000 -> u32 n
+    | _ -> 0
+
+let stride_of : u32 -> u32 -> u32 :=
+  | 0 cols -> cols
+  | 1 cols -> cols >> 1
+  | _ cols -> (cols >> 2) + 1
+
+// "名前 形式 行数 列数" の 1 行。fill はいま詰めているブロックの使用語数、block はその番号。
+let entry : (u32, u32) -> str -> mut weights -> (u32, u32) / alloc, fail oom, state, diverge :=
+  | (block, fill) line g -> match text.cut " " line with
+    | some (name, a) -> (
+      match text.cut " " a with
+        | some (kind, b) -> (
+          match text.cut " " b with
+            | some (rows, cols) -> add name (number kind) (number rows) (number cols) block fill g
+            | none -> (block, fill)
+        )
+        | none -> (block, fill)
+    )
+    | none -> (block, fill)
+
+let add : str -> u32 -> u32 -> u32 -> u32 -> u32 -> mut weights -> (u32, u32) / alloc, fail oom, state, diverge :=
+  | name kind rows cols block fill g -> (
+    let stride := stride_of kind cols;
+    let _ := vec.push "${name}" g.names;
+    let _ := vec.push kind g.info;
+    let _ := vec.push rows g.info;
+    let _ := vec.push cols g.info;
+    let _ := vec.push stride g.info;
+    let _ := vec.push (vec.len g.chunk >> 1) g.info;
+    chunks rows stride block fill g
+  )
+
+let chunks : u32 -> u32 -> u32 -> u32 -> mut weights -> (u32, u32) / alloc, fail oom, state, diverge :=
+  | left stride block fill g when 0 < left -> (
+    let take := least left 16384;
+    let n := take * stride;
+    match 16777216 < fill + n with
+      | true -> (
+        push_chunk (block + 1) 0 n g;
+        chunks (left - take) stride (block + 1) n g
+      )
+      | false -> (
+        push_chunk block fill n g;
+        chunks (left - take) stride block (fill + n) g
+      )
+  )
+  | _ _ block fill _ -> (block, fill)
+
+let push_chunk : u32 -> u32 -> u32 -> mut weights -> () / alloc, fail oom, state :=
+  | block at n g -> (
+    let _ := vec.push ((block << 24) | at) g.chunk;
+    let _ := vec.push n g.chunk;
+    ()
+  )
+
+let least : u32 -> u32 -> u32 :=
+  | a b when a < b -> a
+  | _ b -> b
+
+let index_lines : (u32, u32) -> str -> mut weights -> () / alloc, fail oom, state, diverge :=
+  | at body g -> match text.cut "\n" body with
+    | some (line, rest) -> (
+      let next := entry at line g;
+      index_lines next rest g
+    )
+    | none -> ()
+
+// ---- 本体 ----
+
+let word : u32 -> ref (vec u8) -> u32 / fail bounds :=
+  | i raw -> (u32 raw[i] | (u32 raw[i + 1] << 8) | (u32 raw[i + 2] << 16) | (u32 raw[i + 3] << 24))
+
+// raw の語を cur に最大 n 個移し、消費したバイト数を返す。
+let decode : u32 -> u32 -> ref (vec u8) -> mut (vec u32) -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | n i raw cur when (0 < n) && (i + 4 <= vec.len raw) -> (
+    let v := word i raw;
+    let _ := vec.push v cur;
+    decode (n - 1) (i + 4) raw cur
+  )
+  | _ i _ _ -> i
+
+let refill : ref fs.handle -> mut (vec u8) -> () / alloc, fail oom, fs.read, log, state :=
+  | file raw -> match fs.read_from file 65536 raw with
+    | ok 0 -> println "weights file is too short"
+    | ok _ -> ()
+    | err _ -> println "cannot read weights"
+
+// cur が n 語になるまでファイルから読む。
+let read_block : u32 -> ref fs.handle -> mut (vec u8) -> mut (vec u32) -> () / alloc, fail oom, fail bounds, fs.read, log, state, diverge :=
+  | n file raw cur when vec.len cur < n -> (
+    let used := decode (n - vec.len cur) 0 raw cur;
+    vec.rotate used raw;
+    vec.truncate (vec.len raw - used) raw;
+    match vec.len cur < n with
+      | true -> refill file raw
+      | false -> ();
+    read_block n file raw cur
+  )
+  | _ _ _ _ -> ()
+
+// ブロック b の語数(そのブロックに置いた塊の終わり)。
+let size_of_block : u32 -> u32 -> u32 -> ref weights -> u32 / fail bounds, diverge :=
+  | b i most g when i + 1 < vec.len g.chunk -> (
+    let p := g.chunk[i];
+    let same := decide_bool ((p >> 24) = b);
+    match same with
+      | true -> size_of_block b (i + 2) ((p & 16777215) + g.chunk[i + 1]) g
+      | false -> size_of_block b (i + 2) most g
+  )
+  | _ _ most _ -> most
+
+let blocks : u32 -> ref fs.handle -> mut (vec u8) -> mut weights -> () / alloc, fail oom, fail bounds, fs.read, log, state, diverge :=
+  | b file raw g -> (
+    let n := size_of_block b 0 0 g;
+    match 0 < n with
+      | true -> (
+        let cur := mut (vec.empty_in r ());
+        read_block n file raw cur;
+        let _ := vec.push cur g.w;
+        blocks (b + 1) file raw g
+      )
+      | false -> ()
+  )
+
+let body : mut weights -> ref fs.handle -> result () io_error / alloc, fail oom, fail bounds, fs.read, log, state, diverge :=
+  | g file -> (
+    let raw := mut (vec.empty_in r ());
+    blocks 0 file raw g;
+    ok ()
+  )
+
+// data/llm/name.{idx,bin} を読み込む。
+let {pub} load : str -> mut weights -> () / alloc, fail oom, fail bounds, fs.read, log, state, diverge :=
+  | name g -> (
+    let index := "data/llm/${name}.idx";
+    let path := "data/llm/${name}.bin";
+    match fs.read_to_string (ref index) with
+      | ok content -> index_lines (0, 0) (string.view content) g
+      | err _ -> println "run src/ch10/convert.lyr for ${name} first";
+    match fs.open (ref path) (body g) with
+      | ok () -> ()
+      | err _ -> println "cannot open the weights of ${name}"
+  )
+
+// ---- テンソルの検索 ----
+
+let {pub} find : str -> ref weights -> u32 / diverge :=
+  | name g -> find_from 0 name g
+
+let find_from : u32 -> str -> ref weights -> u32 / diverge :=
+  | i name g when i < vec.len g.names -> (
+    match text.equal name (string.view g.names[i]) with
+      | true -> i
+      | false -> find_from (i + 1) name g
+  )
+  | _ _ _ -> 4294967295
+
+// ---- 内積 ----
+
+// bf16: 1 語に 2 要素。1 回で 4 要素進む。
+let dot16 : u32 -> u32 -> u32 -> f32 -> f32 -> f32 -> f32 -> ref (vec u32) -> ref (vec f32) -> f32 / fail bounds, diverge :=
+  | n wp xp s0 s1 s2 s3 w x when 0 < n -> (
+    let a := w[wp];
+    let b := w[wp + 1];
+    dot16 (n - 1) (wp + 2) (xp + 4) (s0 + bits.f32 (a << 16) * x[xp]) (s1 + bits.f32 (a & 4294901760) * x[xp + 1])
+      (s2 + bits.f32 (b << 16) * x[xp + 2]) (s3 + bits.f32 (b & 4294901760) * x[xp + 3]) w x
+  )
+  | _ _ _ s0 s1 s2 s3 _ _ -> s0 + s1 + s2 + s3
+
+// int8: 8388736 = 2^23 + 128。バイトを仮数部に入れて引くと -128..127 の f32 になる。
+let dot8 : u32 -> u32 -> u32 -> f32 -> f32 -> f32 -> f32 -> ref (vec u32) -> ref (vec f32) -> f32 / fail bounds, diverge :=
+  | n wp xp s0 s1 s2 s3 w x when 0 < n -> (
+    let a := w[wp];
+    let c := f32 8388736.0;
+    let p0 := bits.f32 ((a & 255) | 1258291200) - c;
+    let p1 := bits.f32 (((a >> 8) & 255) | 1258291200) - c;
+    let p2 := bits.f32 (((a >> 16) & 255) | 1258291200) - c;
+    let p3 := bits.f32 ((a >> 24) | 1258291200) - c;
+    dot8 (n - 1) (wp + 1) (xp + 4) (s0 + p0 * x[xp]) (s1 + p1 * x[xp + 1]) (s2 + p2 * x[xp + 2]) (s3 + p3 * x[xp + 3]) w x
+  )
+  | _ _ _ s0 s1 s2 s3 _ _ -> s0 + s1 + s2 + s3
+
+// f32: 1 回で 4 要素進む。
+let dot32 : u32 -> u32 -> u32 -> f32 -> f32 -> f32 -> f32 -> ref (vec u32) -> ref (vec f32) -> f32 / fail bounds, diverge :=
+  | n wp xp s0 s1 s2 s3 w x when 0 < n ->
+    dot32 (n - 1) (wp + 4) (xp + 4) (s0 + bits.f32 w[wp] * x[xp]) (s1 + bits.f32 w[wp + 1] * x[xp + 1])
+      (s2 + bits.f32 w[wp + 2] * x[xp + 2]) (s3 + bits.f32 w[wp + 3] * x[xp + 3]) w x
+  | _ _ _ s0 s1 s2 s3 _ _ -> s0 + s1 + s2 + s3
+
+let row_dot : u32 -> u32 -> u32 -> u32 -> ref (vec u32) -> ref (vec f32) -> f32 / fail bounds, diverge :=
+  | 0 cols at xp w x -> dot32 (cols >> 2) at xp (f32 0.0) (f32 0.0) (f32 0.0) (f32 0.0) w x
+  | 1 cols at xp w x -> dot16 (cols >> 2) at xp (f32 0.0) (f32 0.0) (f32 0.0) (f32 0.0) w x
+  | _ cols at xp w x when at < vec.len w -> (
+    let scale := bits.f32 w[at];
+    scale * dot8 (cols >> 2) (at + 1) xp (f32 0.0) (f32 0.0) (f32 0.0) (f32 0.0) w x
+  )
+  | _ _ _ _ _ _ -> f32 0.0
+
+let {pub} kind_of : u32 -> ref weights -> u32 / fail bounds := | t g -> g.info[5 * t]
+let {pub} rows_of : u32 -> ref weights -> u32 / fail bounds := | t g -> g.info[5 * t + 1]
+let {pub} cols_of : u32 -> ref weights -> u32 / fail bounds := | t g -> g.info[5 * t + 2]
+
+// テンソル t の行 row の位置 (ブロック番号 << 24 | 語位置)。
+let {pub} where : u32 -> u32 -> ref weights -> u32 / fail bounds :=
+  | t row g -> (
+    let c := g.info[5 * t + 4] + (row >> 14);
+    g.chunk[2 * c] + (row & 16383) * g.info[5 * t + 3]
+  )
+
+// テンソル t の行 row と x[xo..] の内積。
+let {pub} dot : u32 -> u32 -> u32 -> ref (vec f32) -> ref weights -> f32 / fail bounds, diverge :=
+  | t row xo x g -> (
+    let p := where t row g;
+    let b := p >> 24;
+    row_dot (kind_of t g) (cols_of t g) (p & 16777215) xo g.w[b] x
+  )
+
+// s[yo + i] := (テンソル t の行 i) . s[xo..]。行 0..rows のすべて。
+let {pub} mul : u32 -> u32 -> u32 -> mut (vec f32) -> ref weights -> () / fail bounds, state, diverge :=
+  | t xo yo s g -> mul_rows 0 (rows_of t g) t xo yo s g
+
+let mul_rows : u32 -> u32 -> u32 -> u32 -> u32 -> mut (vec f32) -> ref weights -> () / fail bounds, state, diverge :=
+  | i n t xo yo s g when i < n -> (
+    let v := dot t i xo s g;
+    s[yo + i] := v;
+    mul_rows (i + 1) n t xo yo s g
+  )
+  | _ _ _ _ _ _ _ -> ()
+
+// s[yo..] にテンソル t (f32, 1 行) を足す。
+let {pub} add_bias : u32 -> u32 -> mut (vec f32) -> ref weights -> () / fail bounds, state, diverge :=
+  | t yo s g -> (
+    let p := where t 0 g;
+    let b := p >> 24;
+    bias_loop (cols_of t g) (p & 16777215) yo s g.w[b]
+  )
+
+let bias_loop : u32 -> u32 -> u32 -> mut (vec f32) -> ref (vec u32) -> () / fail bounds, state, diverge :=
+  | n at yo s w when 0 < n -> (
+    s[yo] := s[yo] + bits.f32 w[at];
+    bias_loop (n - 1) (at + 1) (yo + 1) s w
+  )
+  | _ _ _ _ _ -> ()
+
+// ---- 行の展開 ----
+
+// テンソル t (bf16 か int8) の行 row を s[yo..] に f32 で書く。
+let {pub} row : u32 -> u32 -> u32 -> mut (vec f32) -> ref weights -> () / fail bounds, state, diverge :=
+  | t i yo s g -> (
+    let p := where t i g;
+    let b := p >> 24;
+    expand (kind_of t g) (cols_of t g) (p & 16777215) yo s g.w[b]
+  )
+
+let expand32 : u32 -> u32 -> u32 -> mut (vec f32) -> ref (vec u32) -> () / fail bounds, state, diverge :=
+  | n at yo s w when 0 < n -> (
+    s[yo] := bits.f32 w[at];
+    expand32 (n - 1) (at + 1) (yo + 1) s w
+  )
+  | _ _ _ _ _ -> ()
+
+let expand : u32 -> u32 -> u32 -> u32 -> mut (vec f32) -> ref (vec u32) -> () / fail bounds, state, diverge :=
+  | 0 cols at yo s w -> expand32 cols at yo s w
+  | 1 cols at yo s w -> expand16 (cols >> 1) at yo s w
+  | _ cols at yo s w when at < vec.len w -> (
+    let scale := bits.f32 w[at];
+    expand8 (cols >> 2) (at + 1) yo scale s w
+  )
+  | _ _ _ _ _ _ -> ()
+
+let expand16 : u32 -> u32 -> u32 -> mut (vec f32) -> ref (vec u32) -> () / fail bounds, state, diverge :=
+  | n at yo s w when 0 < n -> (
+    let a := w[at];
+    s[yo] := bits.f32 (a << 16);
+    s[yo + 1] := bits.f32 (a & 4294901760);
+    expand16 (n - 1) (at + 1) (yo + 2) s w
+  )
+  | _ _ _ _ _ -> ()
+
+let expand8 : u32 -> u32 -> u32 -> f32 -> mut (vec f32) -> ref (vec u32) -> () / fail bounds, state, diverge :=
+  | n at yo scale s w when 0 < n -> (
+    let a := w[at];
+    let c := f32 8388736.0;
+    s[yo] := scale * (bits.f32 ((a & 255) | 1258291200) - c);
+    s[yo + 1] := scale * (bits.f32 (((a >> 8) & 255) | 1258291200) - c);
+    s[yo + 2] := scale * (bits.f32 (((a >> 16) & 255) | 1258291200) - c);
+    s[yo + 3] := scale * (bits.f32 ((a >> 24) | 1258291200) - c);
+    expand8 (n - 1) (at + 1) (yo + 4) scale s w
+  )
+  | _ _ _ _ _ _ -> ()

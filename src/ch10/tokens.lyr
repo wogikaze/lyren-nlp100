@@ -1,0 +1,109 @@
+// 問題 96〜99 の準備: SST-2 をトークン列にして data/llm/ids_{prompt,embed}_{train,dev}.f32 に書く。
+//
+//   lyr run --memory 1024 src/ch10/tokens.lyr
+//
+// ファイルは f32 の列。先頭は [positive の番号, negative の番号, 接頭辞の長さ, 接頭辞...]、
+// その後ろに事例ごとの [正解ラベル, 長さ, トークン...] が並ぶ。
+let env.core.(
+  array.(vec),
+  bool.(decide_bool),
+  bool.(bool, false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.deps.nlp.llm.bpe
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.llm.llmsst
+let env.deps.nlp.util.tio
+let env.std.(host.(success), io.(println), vec)
+
+let r := arena 4000000000
+
+let push : u32 -> mut (vec f32) -> () / alloc, fail oom, state :=
+  | n out -> (let _ := vec.push (fmath.of_u32 n) out; ())
+
+let push_ids : u32 -> ref (vec u32) -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | i ids out when i < vec.len ids -> (
+    push ids[i] out;
+    push_ids (i + 1) ids out
+  )
+  | _ _ _ -> ()
+
+// text を符号化して [長さ, トークン...] を足す。
+let record : str -> mut bpe.tok -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | body t out -> (
+    let ids := mut (vec.empty_in r ());
+    bpe.encode body ids t;
+    push (vec.len ids) out;
+    push_ids 0 ids out
+  )
+
+let first_id : str -> mut bpe.tok -> u32 / alloc, fail oom, state, diverge, log :=
+  | word t -> (
+    let ids := mut (vec.empty_in r ());
+    bpe.encode word ids t;
+    match decide_bool (vec.len ids = 1) with
+      | true -> ()
+      | false -> println "the label is not a single token";
+    head ids
+  )
+
+let head : ref (vec u32) -> u32 :=
+  | ids when 0 < vec.len ids -> ids[0]
+  | _ -> 0
+
+let examples : u32 -> str -> ref (vec string) -> ref (vec u32) -> mut bpe.tok -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | i mode texts labels t out when i < vec.len texts && i < vec.len labels -> (
+    push labels[i] out;
+    example mode texts[i] t out;
+    examples (i + 1) mode texts labels t out
+  )
+  | _ _ _ _ _ _ -> ()
+
+let example : str -> ref string -> mut bpe.tok -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | "prompt" body t out -> (
+    let tail := "${" "}${body}${llmsst.suffix}";
+    record (string.view tail) t out
+  )
+  | _ body t out -> record (string.view body) t out
+
+let file : str -> str -> u32 -> mut bpe.tok -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, log, state, diverge :=
+  | mode split limit t -> (
+    let texts := mut (vec.empty_in r ());
+    let labels := mut (vec.empty_in r ());
+    llmsst.read split limit texts labels;
+    let out := mut (vec.empty_in r ());
+    push (first_id " positive" t) out;
+    push (first_id " negative" t) out;
+    record llmsst.prefix t out;
+    examples 0 mode texts labels t out;
+    write mode split (vec.len texts) out
+  )
+
+let write : str -> str -> u32 -> ref (vec f32) -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.write, log, state, diverge :=
+  | mode split n out -> (
+    let path := "data/llm/ids_${mode}_${split}.f32";
+    match save_all (ref path) out with
+      | true -> println "${mode} ${split}: ${n} examples, ${vec.len out} numbers"
+      | false -> println "cannot write ${path}"
+  )
+
+let save_all : ref string -> ref (vec f32) -> bool / alloc, fail oom, fail bounds, fail out_of_range, fs.write, state, diverge :=
+  | path out -> match tio.save path 0 (vec.len out) out with
+    | ok () -> true
+    | err _ -> false
+
+let main :=
+  | () -> (
+    let t := mut (bpe.new ());
+    bpe.load "smollm2" t;
+    file "prompt" "train" 4000 t;
+    file "prompt" "dev" 872 t;
+    file "embed" "train" 4000 t;
+    file "embed" "dev" 872 t;
+    success
+  )

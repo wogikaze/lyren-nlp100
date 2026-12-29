@@ -1,0 +1,9 @@
+$ lyr run --memory 1024 src/ch05/p49.lyr
+characters: 449
+Qwen2.5: 307 tokens (0.6837 tokens per character)
+  first 20: 吾|輩|は|猫|である|。|名|前|は|まだ|無い|。
+|どこ|で|生|れた|か|と|ん|と|
+SmolLM2: 825 tokens (1.8374 tokens per character)
+  first 20: \xe5\x90|\xbe|\xe8|\xbc|\xa9|\xe3\x81|\xaf|\xe7|\x8c|\xab|\xe3\x81|\xa7|\xe3\x81|\x82|る|。|名|前|\xe3\x81|\xaf|
+GPT-2: 629 tokens (1.4009 tokens per character)
+  first 20: \xe5\x90|\xbe|\xe8|\xbc|\xa9|は|\xe7|\x8c|\xab|で|あ|る|。|\xe5\x90|\x8d|\xe5\x89|\x8d|は|ま|だ|

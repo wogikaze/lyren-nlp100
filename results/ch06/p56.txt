@@ -1,0 +1,9 @@
+$ lyr run src/ch06/p56.lyr
+pairs: 353, words: 437, found: 437
+love, sex: human 6.77, cosine 0.2639
+tiger, cat: human 7.35, cosine 0.5173
+tiger, tiger: human 10.00, cosine 1.0000
+book, paper: human 7.46, cosine 0.3635
+computer, keyboard: human 7.62, cosine 0.3964
+...
+Spearman rank correlation: 0.700017

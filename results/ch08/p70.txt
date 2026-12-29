@@ -1,0 +1,9 @@
+$ lyr run --memory 1024 src/ch08/p70.lyr
+distinct words in SST-2 train and dev: 15756
+vectors read from GoogleNews: 3000000, kept: 13068
+|V| = 13069, d_emb = 300, E has 3920700 numbers
+first words: in for that is on
+word -> id: the -> 9;  id -> word: 9 -> the
+word -> id: movie -> 863;  id -> word: 863 -> movie
+E[0][0..3] as bits: 0 0 0 (the zero row)
+saved data/ch08_words.txt and data/ch08_E.f32

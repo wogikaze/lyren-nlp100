@@ -1,0 +1,48 @@
+// 32. 「AのB」: 名詞、の、名詞 が連続する 3 単語。
+let env.core.(
+  bool.(bool, false, true),
+  effect.(diverge, fail, log, state),
+  failure.(oom),
+  mem.(alloc, mut, ref),
+  num.(u32),
+  text.(string),
+)
+let env.deps.nlp.ja.melos
+let env.deps.nlp.ja.morph
+let env.std.(host.(success), io.(println), text)
+
+let is_no : u32 -> ref morph.tagger -> bool / diverge :=
+  | i t -> morph.is "助詞" t i && text.equal (morph.surface t i) "の"
+
+let matched : u32 -> ref morph.tagger -> bool / diverge :=
+  | i t -> morph.is "名詞" t i && is_no (i + 1) t && morph.is "名詞" t (i + 2)
+
+let phrase : u32 -> ref morph.tagger -> () / alloc, fail oom, log :=
+  | i t -> (
+    let s := "${morph.surface t i}の${morph.surface t (i + 2)}";
+    println s
+  )
+
+let shown : u32 -> ref morph.tagger -> () / alloc, fail oom, log, diverge :=
+  | i t when i < morph.count t && 2 < morph.count t - i -> (
+    match matched i t with
+      | true -> phrase i t
+      | false -> ();
+    shown (i + 1) t
+  )
+  | _ _ -> ()
+
+let each : u32 -> mut morph.tagger -> () / alloc, fail oom, state, log, diverge :=
+  | i t when i < melos.lines -> (
+    morph.analyze (melos.line i) t;
+    shown 0 t;
+    each (i + 1) t
+  )
+  | _ _ -> ()
+
+let main :=
+  | () -> (
+    let t := mut (morph.load ());
+    each 0 t;
+    success
+  )

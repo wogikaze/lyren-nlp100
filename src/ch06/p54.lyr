@@ -1,0 +1,534 @@
+// 54: questions-words.txt のすべてのアナロジーについて、
+// vec(単語 2) - vec(単語 1) + vec(単語 3) に最も (コサイン類似度が) 近い単語を、
+// 問題文の 3 語を除く 3,000,000 語全体から探す。55 のために全セクションを計算し、
+// capital-common-countries のセクションを出力する。
+//
+// 処理は 12 個のプロセスで分担し、各プロセスが語彙の 12 分の 1 を受け持つ。問題文に
+// 使われる単語は約 900 語の一覧に限られ、語彙の単語 v については
+//   v.(b - a + c) = v.b - v.a + v.c,
+// 各プロセスは受け持つ単語と一覧の単語との内積を一度だけ計算し (ブロックごとの
+// 行列積)、あとは問題ごとに 3 つの数を足すだけでよい。
+//
+// lyr build src/ch06/p54.lyr --out .work/bin/ch06_p54   (プログラムは自分自身を起動する)
+let env.core.(
+  arith.(bits, div),
+  array.(vec),
+  bool.(bool, decide_bool, false, true),
+  effect.(attempt, diverge, fail, log, state),
+  failure.(bounds, oom),
+  io.(print),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, f64, u32, u64),
+  option.(none, option, some),
+  result.(err, ok, result),
+  task.(async),
+  text.(str, string),
+)
+let env.deps.nlp.util.num
+let env.deps.nlp.ml.tensor
+let env.deps.nlp.embed.w2v
+let env.std.(
+  fs,
+  host,
+  host.(failure, io_error, program, success, with_argument),
+  io.(println),
+  math,
+  num.f64,
+  parse,
+  process,
+  text,
+  vec,
+)
+
+let r := arena 4000000000
+
+let workers : u32 := 12
+let vocabulary : u32 := 3000000
+let share : u32 := 250000
+let block_words : u32 := 1024
+
+// quads: 問題ごとに単語番号 4 つ。section: 各問題のセクション番号。
+let questions := (
+  quads    : vec u32,
+  section  : vec u32,
+  sections : vec string,
+  words    : vec string,
+)
+
+// ---- 問題の読み込み --------------------------------------------------------------
+
+let place : u32 -> str -> ref (vec string) -> u32 / diverge :=
+  | i w words when i < vec.len words -> (
+    match is_text w words[i] with
+      | true -> i
+      | false -> place (i + 1) w words
+  )
+  | _ _ words -> vec.len words
+
+let is_text : str -> ref string -> bool :=
+  | w s -> decide_bool (string.view s = w)
+
+// 単語の一覧内の番号。新しい単語は末尾に追加する。
+let enter : str -> mut questions -> u32 / alloc, fail oom, state, diverge :=
+  | w q -> (
+    let at := place 0 w q.words;
+    match at < vec.len q.words with
+      | true -> ()
+      | false -> (
+        let _ := vec.push "${w}" q.words;
+        ()
+      );
+    at
+  )
+
+let first_word : str -> (str, str) :=
+  | line -> match text.cut " " line with
+    | some (w, rest) -> (w, rest)
+    | none -> (line, "")
+
+let question : str -> mut questions -> () / alloc, fail oom, state, diverge :=
+  | line q -> match first_word line with
+    | (a, rest) -> match first_word rest with
+      | (b, more) -> match first_word more with
+        | (c, d) -> (
+          four a b c (text.trim d) q
+        )
+
+let four : str -> str -> str -> str -> mut questions -> () / alloc, fail oom, state, diverge :=
+  | a b c d q -> (
+    let i := enter a q;
+    let j := enter b q;
+    let k := enter c q;
+    let l := enter d q;
+    let _ := vec.push i q.quads;
+    let _ := vec.push j q.quads;
+    let _ := vec.push k q.quads;
+    let _ := vec.push l q.quads;
+    let _ := vec.push (vec.len q.sections - 1) q.section;
+    ()
+  )
+
+let line_of : str -> mut questions -> () / alloc, fail oom, state, diverge :=
+  | line q when str.len line = 0 -> ()
+  | line q -> match text.cut ": " line with
+    | some (head, name) -> (
+      match decide_bool (str.len head = 0) with
+        | true -> (
+          let _ := vec.push "${text.trim name}" q.sections;
+          ()
+        )
+        | false -> question line q
+    )
+    | none -> question line q
+
+let all_lines : str -> mut questions -> () / alloc, fail oom, state, diverge :=
+  | body q -> match text.cut "\n" body with
+    | some (line, rest) -> (
+      line_of (text.trim line) q;
+      all_lines rest q
+    )
+    | none -> line_of (text.trim body) q
+
+let load : mut questions -> bool / alloc, fail oom, fs.read, state, diverge :=
+  | q -> (
+    let name := "${"data/ch06/questions-words.txt"}";
+    match fs.read_to_string (ref name) with
+      | ok body -> (
+        all_lines (string.view body) q;
+        true
+      )
+      | err _ -> false
+  )
+
+let empty_questions : () -> questions / alloc, fail oom :=
+  | () -> questions (quads := vec.empty_in r (), section := vec.empty_in r (), sections := vec.empty_in r (), words := vec.empty_in r ())
+
+// ---- b - a + c の長さ -----------------------------------------------------------
+
+let squares : u32 -> u32 -> u32 -> u32 -> u32 -> ref (vec f32) -> f64 -> f64 / diverge :=
+  | n x y z k v sum when 0 < n && x < vec.len v && y < vec.len v && z < vec.len v -> (
+    let t := f64.of_f32 (v[y] - v[x] + v[z]);
+    squares (n - 1) (x + 1) (y + 1) (z + 1) k v (sum + t * t)
+  )
+  | _ _ _ _ _ _ sum -> sum
+
+let lengths : u32 -> ref (vec u32) -> ref (vec f32) -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i quads vals out when i < div (vec.len quads) 4 -> (
+    let a := quads[4 * i] * 300;
+    let b := quads[4 * i + 1] * 300;
+    let c := quads[4 * i + 2] * 300;
+    let n := f64.to_f32 (math.sqrt (squares 300 a b c 0 vals 0.0));
+    let _ := vec.push n out;
+    lengths (i + 1) quads vals out
+  )
+  | _ _ _ _ -> ()
+
+// ---- 1 つのプロセス -------------------------------------------------------------
+
+// vt[k][j]: ブロックの単語 j の k 番目の数を、その単語の長さで割ったもの。
+let transpose : u32 -> u32 -> ref w2v.block -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | j n b vt when j < n -> (
+    let length := f64.to_f32 (w2v.norm (j * 300) b.vals);
+    let inverse := match f32 0.0 < length with
+      | true -> f32 1.0 / length
+      | false -> f32 0.0;
+    column 0 j n inverse b.vals vt;
+    transpose (j + 1) n b vt
+  )
+  | _ _ _ _ -> ()
+
+let column : u32 -> u32 -> u32 -> f32 -> ref (vec f32) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | k j n inverse vals vt when k < 300 -> (
+    vt[k * n + j] := vals[j * 300 + k] * inverse;
+    column (k + 1) j n inverse vals vt
+  )
+  | _ _ _ _ _ _ -> ()
+
+let clear : u32 -> mut (vec f32) -> () / state, diverge :=
+  | i xs when i < vec.len xs -> (
+    xs[i] := f32 0.0;
+    clear (i + 1) xs
+  )
+  | _ _ -> ()
+
+// products[w][j] = (一覧の単語 w) . (ブロックの単語 j を長さ 1 にしたもの)。
+let multiply : u32 -> u32 -> u32 -> ref (vec f32) -> ref (vec f32) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | w listed n q vt products when w < listed -> (
+    inner 0 w n q vt products;
+    multiply (w + 1) listed n q vt products
+  )
+  | _ _ _ _ _ _ -> ()
+
+let inner : u32 -> u32 -> u32 -> ref (vec f32) -> ref (vec f32) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | k w n q vt products when k < 300 -> (
+    tensor.axpy n q[w * 300 + k] (k * n) (w * n) vt products;
+    inner (k + 1) w n q vt products
+  )
+  | _ _ _ _ _ _ -> ()
+
+// ブロック内で 1 問に対する最良の単語 (`top` を超える場合)。a, b, c は内積表の
+// 行、xa, xb, xc は問題文の単語のファイル内の位置。
+let scan : u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> ref (vec f32) -> ref (vec u32) -> f32 -> u32 -> (f32, u32) / diverge :=
+  | j n a b c xa xb xc s index top at when j < n && a < vec.len s && b < vec.len s && c < vec.len s && j < vec.len index -> (
+    let x := s[b] - s[a] + s[c];
+    match top < x with
+      | false -> scan (j + 1) n (a + 1) (b + 1) (c + 1) xa xb xc s index top at
+      | true -> (
+        let p := index[j];
+        match decide_bool (p = xa) || decide_bool (p = xb) || decide_bool (p = xc) with
+          | true -> scan (j + 1) n (a + 1) (b + 1) (c + 1) xa xb xc s index top at
+          | false -> scan (j + 1) n (a + 1) (b + 1) (c + 1) xa xb xc s index x p
+      )
+  )
+  | _ _ _ _ _ _ _ _ _ _ top at -> (top, at)
+
+let answer : u32 -> u32 -> ref (vec u32) -> ref (vec u32) -> ref (vec f32) -> ref (vec u32) -> mut (vec f32) -> mut (vec u32) -> () / fail bounds, state, diverge :=
+  | i n quads ids products index top at when i < vec.len top -> (
+    let a := quads[4 * i];
+    let b := quads[4 * i + 1];
+    let c := quads[4 * i + 2];
+    match scan 0 n (a * n) (b * n) (c * n) ids[a] ids[b] ids[c] products index top[i] at[i] with
+      | (x, p) -> (
+        top[i] := x;
+        at[i] := p;
+      );
+    answer (i + 1) n quads ids products index top at
+  )
+  | _ _ _ _ _ _ _ _ -> ()
+
+let tables := (
+  q        : vec f32,
+  ids      : vec u32,
+  vt       : vec f32,
+  products : vec f32,
+  top      : vec f32,
+  at       : vec u32,
+)
+
+let rounds :
+  ref fs.handle -> u32 -> u32 -> ref (vec u32) -> mut tables -> mut w2v.reader -> mut w2v.block -> result () io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | file lo hi quads t reader block -> (
+    match w2v.next file lo hi block_words reader block with
+      | err e -> err e
+      | ok 0 -> ok ()
+      | ok n -> (
+        let listed := vec.len t.ids;
+        transpose 0 n block t.vt;
+        clear 0 t.products;
+        multiply 0 listed n t.q t.vt t.products;
+        answer 0 n quads t.ids t.products block.index t.top t.at;
+        rounds file lo hi quads t reader block
+      )
+  )
+
+let walk :
+  u32 -> u32 -> ref (vec u32) -> mut tables -> ref fs.handle -> result () io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | lo hi quads t file -> (
+    let reader := mut (w2v.reader (buf := vec.empty_in r (), at := vec.empty_in r ()));
+    w2v.start reader;
+    let block := mut (w2v.block (names := vec.empty_in r (), ends := vec.empty_in r (), vals := vec.empty_in r (), index := vec.empty_in r ()));
+    rounds file lo hi quads t reader block
+  )
+
+let lows : u32 -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | n xs when 0 < n -> (
+    let _ := vec.push (f32 0.0 - f32 1000000.0) xs;
+    lows (n - 1) xs
+  )
+  | _ _ -> ()
+
+// 問題ごとに 1 行: スコア (f32 のビット表現) と最良の単語の位置。
+let written : u32 -> ref (vec f32) -> ref (vec f32) -> ref (vec u32) -> mut (vec string) -> () / alloc, fail oom, state, diverge :=
+  | i top length at out when i < vec.len top && i < vec.len length && i < vec.len at -> (
+    let cos := top[i] / length[i];
+    let _ := vec.push "${bits.u32 cos} ${at[i]}" out;
+    written (i + 1) top length at out
+  )
+  | _ _ _ _ _ -> ()
+
+let appended : string -> ref string -> string :=
+  | made line -> "${made}${line}\n"
+
+let work : u32 -> () / alloc, fail oom, fail bounds, fs.read, fs.write, log, state, diverge :=
+  | job -> (
+    let q := mut (empty_questions ());
+    match load q with
+      | false -> println "cannot read the questions"
+      | true -> (
+        let t := mut (tables (q := vec.empty_in r (), ids := vec.empty_in r (), vt := vec.empty_in r (), products := vec.empty_in r (), top := vec.empty_in r (), at := vec.empty_in r ()));
+        match w2v.find q.words t.q t.ids with
+          | err _ -> println "cannot read the vectors"
+          | ok found when found < vec.len q.words -> println "words missing in the vectors"
+          | ok _ -> solve job q t
+      )
+  )
+
+let solve : u32 -> ref questions -> mut tables -> () / alloc, fail oom, fail bounds, fs.read, fs.write, log, state, diverge :=
+  | job q t -> (
+    let n := div (vec.len q.quads) 4;
+    let listed := vec.len q.words;
+    w2v.zeros_f32 (300 * block_words) t.vt;
+    w2v.zeros_f32 (listed * block_words) t.products;
+    lows n t.top;
+    w2v.fill_u32 n w2v.unknown t.at;
+    let lo := job * share;
+    let name := "${w2v.path}";
+    match fs.open name (walk lo (lo + share) q.quads t) with
+      | err _ -> println "cannot read the vectors"
+      | ok () -> (
+        let length := mut (vec.empty_in r ());
+        lengths 0 q.quads t.q length;
+        let lines := mut (vec.empty_in r ());
+        written 0 t.top length t.at lines;
+        save job lines
+      )
+  )
+
+let save : u32 -> ref (vec string) -> () / alloc, fail oom, fail bounds, fs.write, log, state, diverge :=
+  | job lines -> (
+    let target := "data/ch06/part_${job}.txt";
+    let empty := "${""}";
+    let _ := fs.write_text (ref target) (ref empty);
+    pieces 0 target lines
+  )
+
+// 500 行ずつ書き出す。
+let pieces : u32 -> string -> ref (vec string) -> () / alloc, fail oom, fail bounds, fs.write, state, diverge :=
+  | from target lines when from < vec.len lines -> (
+    let body := joined from (from + 500) "" lines;
+    let _ := fs.append_text (ref target) (ref body);
+    pieces (from + 500) target lines
+  )
+  | _ _ _ -> ()
+
+let joined : u32 -> u32 -> string -> ref (vec string) -> string / alloc, fail oom, fail bounds, diverge :=
+  | i end made lines when i < end && i < vec.len lines -> (
+    let longer := appended made lines[i];
+    joined (i + 1) end longer lines
+  )
+  | _ _ made _ -> made
+
+// ---- 処理全体 --------------------------------------------------------------------
+
+let goal : u32 -> () / async, process, fail u32, log, alloc, fail oom :=
+  | i -> match process.output (program ".work/bin/ch06_p54" |> with_argument "${i}") with
+    | ok done -> print done.text
+    | err _ -> fail i
+
+// 問題ごとに、これまでに読んだ部分結果の中で最良のものを保持する。
+let merge_line : u32 -> str -> mut (vec f32) -> mut (vec u32) -> () / fail bounds, state, diverge :=
+  | i line top at when i < vec.len top && i < vec.len at -> (
+    match first_word line with
+      | (first, second) -> (
+        let x := bits.f32 (number first);
+        let p := number second;
+        match top[i] < x with
+          | true -> (
+            top[i] := x;
+            at[i] := p;
+          )
+          | false -> ()
+      )
+  )
+  | _ _ _ _ -> ()
+
+let number : str -> u32 :=
+  | t -> match parse.natural 4294967295 t with
+    | ok n when n <= 4294967295 -> u32 n
+    | ok _ -> 0
+    | err _ -> 0
+
+let merge_lines : u32 -> str -> mut (vec f32) -> mut (vec u32) -> () / fail bounds, state, diverge :=
+  | i body top at -> match text.cut "\n" body with
+    | some (line, rest) -> (
+      merge_line i line top at;
+      merge_lines (i + 1) rest top at
+    )
+    | none -> ()
+
+let merge : u32 -> mut (vec f32) -> mut (vec u32) -> () / alloc, fail oom, fail bounds, fs.read, log, state, diverge :=
+  | job top at when job < workers -> (
+    let name := "data/ch06/part_${job}.txt";
+    match fs.read_to_string (ref name) with
+      | ok body -> merge_lines 0 (string.view body) top at
+      | err _ -> println "part ${job} is missing";
+    merge (job + 1) top at
+  )
+  | _ _ _ -> ()
+
+// slot に印を付けた位置の単語 (位置 -> 1 + names 内の番号)。
+let collect :
+  ref fs.handle -> ref (vec u32) -> mut (vec string) -> mut w2v.reader -> mut w2v.block -> result () io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | file slot names reader block -> (
+    match w2v.next file 0 vocabulary 1024 reader block with
+      | err e -> err e
+      | ok 0 -> ok ()
+      | ok _ -> (
+        pick 0 slot names block;
+        collect file slot names reader block
+      )
+  )
+
+let pick : u32 -> ref (vec u32) -> mut (vec string) -> ref w2v.block -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i slot names block when i < vec.len block.index -> (
+    let p := block.index[i];
+    let s := slot[p];
+    match 0 < s with
+      | true -> (
+        let k := s - 1;
+        let w := w2v.word i block;
+        names[k] := w;
+      )
+      | false -> ();
+    pick (i + 1) slot names block
+  )
+  | _ _ _ _ -> ()
+
+let gather :
+  ref (vec u32) -> mut (vec string) -> ref fs.handle -> result () io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | slot names file -> (
+    let reader := mut (w2v.reader (buf := vec.empty_in r (), at := vec.empty_in r ()));
+    w2v.start reader;
+    let block := mut (w2v.block (names := vec.empty_in r (), ends := vec.empty_in r (), vals := vec.empty_in r (), index := vec.empty_in r ()));
+    collect file slot names reader block
+  )
+
+let mark : u32 -> ref (vec u32) -> mut (vec u32) -> mut (vec string) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i at slot names when i < vec.len at -> (
+    let p := at[i];
+    let seen := slot[p];
+    match decide_bool (seen = 0) with
+      | false -> ()
+      | true -> (
+        let _ := vec.push "${"?"}" names;
+        slot[p] := vec.len names;
+      );
+    mark (i + 1) at slot names
+  )
+  | _ _ _ _ -> ()
+
+let record : u32 -> ref questions -> ref (vec f32) -> ref (vec u32) -> ref (vec u32) -> ref (vec string) -> mut (vec string) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i q top at slot names out when i < vec.len at -> (
+    let section := q.section[i];
+    let cos := num.fixed 6 (f64.of_f32 top[i]);
+    let a := q.quads[4 * i];
+    let b := q.quads[4 * i + 1];
+    let c := q.quads[4 * i + 2];
+    let d := q.quads[4 * i + 3];
+    let k := slot[at[i]] - 1;
+    let head := tabbed q.sections[section] q.words[a];
+    let head2 := tabbed head q.words[b];
+    let head3 := tabbed head2 q.words[c];
+    let head4 := tabbed head3 q.words[d];
+    let head5 := tabbed head4 names[k];
+    let _ := vec.push "${head5}\t${cos}" out;
+    record (i + 1) q top at slot names out
+  )
+  | _ _ _ _ _ _ _ -> ()
+
+let tabbed : ref string -> ref string -> string :=
+  | x y -> "${x}\t${y}"
+
+// 1 つのセクションの行を出力する。
+let show : u32 -> ref (vec string) -> () / log, diverge :=
+  | i lines when i < vec.len lines -> (
+    shown lines[i];
+    show (i + 1) lines
+  )
+  | _ _ -> ()
+
+let shown : ref string -> () / log :=
+  | line -> match text.cut "capital-common-countries\t" (string.view line) with
+    | some (_, rest) -> println "${rest}"
+    | none -> ()
+
+let finish : () -> () / alloc, fail oom, fail bounds, fs.read, fs.write, log, state, diverge :=
+  | () -> (
+    let q := mut (empty_questions ());
+    match load q with
+      | false -> println "cannot read the questions"
+      | true -> (
+        let n := div (vec.len q.quads) 4;
+        let top := mut (vec.empty_in r ());
+        let at := mut (vec.empty_in r ());
+        lows n top;
+        w2v.fill_u32 n 0 at;
+        merge 0 top at;
+        let slot := mut (vec.empty_in r ());
+        w2v.fill_u32 vocabulary 0 slot;
+        let names := mut (vec.empty_in r ());
+        mark 0 at slot names;
+        let path := "${w2v.path}";
+        match fs.open path (gather slot names) with
+          | err _ -> println "cannot read the vectors"
+          | ok () -> (
+            let lines := mut (vec.empty_in r ());
+            record 0 q top at slot names lines;
+            let target := "${"data/ch06/analogy.tsv"}";
+            let empty := "${""}";
+            let _ := fs.write_text (ref target) (ref empty);
+            pieces 0 target lines;
+            println "${n} questions answered, all written to data/ch06/analogy.tsv";
+            println "capital-common-countries: word1 word2 word3 expected found cosine";
+            show 0 lines
+          )
+      )
+  )
+
+let main :=
+  | () -> match host.argument 0 with
+    | none -> (
+      match with attempt (process.spread 12 12 (| (i : u32) -> goal i)) with
+        | ok _ -> (
+          finish ();
+          success
+        )
+        | err _ -> (
+          println "a process failed";
+          failure 1
+        )
+    )
+    | some a -> (
+      work (number (string.view a));
+      success
+    )

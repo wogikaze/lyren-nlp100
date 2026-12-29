@@ -1,0 +1,9 @@
+$ lyr run --memory 1024 src/ch10/p99.lyr
+train 4000 examples, dev 872 examples, 2655360 trainable parameters
+before: dev accuracy 0.6227 (543/872), right word is the most likely token: 542/872
+epoch 1: DPO loss 0.5566
+  after: dev accuracy 0.8028 (700/872), right word is the most likely token: 667/872
+epoch 2: DPO loss 0.3938
+  after: dev accuracy 0.8521 (743/872), right word is the most likely token: 448/872
+epoch 3: DPO loss 0.3364
+  after: dev accuracy 0.8601 (750/872), right word is the most likely token: 254/872

@@ -1,0 +1,46 @@
+// 62. train.tsv でロジスティック回帰を学習し、重みを保存する。
+let env.core.(
+  array.(slice, vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, f64, i64, u32),
+  option.(none, some),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.deps.nlp.util.num
+let env.deps.nlp.ml.sst
+let env.std.(host.(success), io.(println), num.f64, vec)
+
+let r := arena 4000000000
+
+let percent : u32 -> u32 -> string / alloc, fail oom, diverge :=
+  | part whole -> num.fixed 4 (ratio part whole)
+
+let ratio : u32 -> u32 -> f64 :=
+  | a b -> f64.of_i64 (i64 a) / f64.of_i64 (i64 b)
+
+let report : u32 -> ref sst.data -> mut sst.model -> () / alloc, fail oom, fail bounds, log, state, diverge :=
+  | epochs d m -> match sst.confusion d m with
+    | (tn, _, _, tp) -> println "after ${epochs} epochs: train accuracy ${percent (tn + tp) (sst.size d)}, bias ${num.fixed 4 (f64.of_f32 m.bias)}"
+
+let main :=
+  | () -> (
+    let v := mut (sst.new_vocab ());
+    let train := mut (sst.new_data ());
+    let dev := mut (sst.new_data ());
+    match sst.load_both v train dev with
+      | ok () -> (
+        println "${sst.size train} examples, ${vec.len v.words} features";
+        let m := mut (sst.new_model (vec.len v.words));
+        sst.train 10 (f32 1.0) train m;
+        report 10 train m;
+        let path := "${"data/ch07_model.f32"}";
+        match sst.save_model (ref path) m with
+          | ok () -> println "saved data/ch07_model.f32"
+          | err _ -> println "cannot save"
+      )
+      | err _ -> println "run p60 first";
+    success
+  )

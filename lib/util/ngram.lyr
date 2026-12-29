@@ -1,0 +1,17 @@
+// env.deps.nlp.util.ngram: 任意の列の n-gram。
+let env.core.(
+  array.(slice),
+  effect.(diverge),
+  num.(u32),
+)
+
+// 隣り合う n 個の窓ごとに、左から右へ順に step を呼ぶ。
+// n より短い列、または n = 0 の場合は窓がない。
+let {pub} fold : (b -> slice a -> b / e) -> b -> u32 -> slice a -> b / e, diverge :=
+  | _ made 0 _ -> made
+  | step made n items -> from step made 0 n items
+
+let from : (b -> slice a -> b / e) -> b -> u32 -> u32 -> slice a -> b / e, diverge :=
+  | step made at n items when n <= slice.len items && at <= slice.len items - n ->
+    from step (step made items[at..at + n]) (at + 1) n items
+  | _ made _ _ _ -> made

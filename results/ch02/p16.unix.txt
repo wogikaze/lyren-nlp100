@@ -1,0 +1,19 @@
+$ shuf $F | head -n 10
+Daniel	M	32653	1982
+John	M	35097	1975
+James	M	7594	1909
+Elizabeth	F	3461	1892
+Chloe	F	11909	2009
+Angela	F	22802	1974
+Michael	M	33912	1999
+Ruth	F	19414	1927
+William	M	51482	1927
+David	M	38486	1984
+$ .work/bin/ch02_p16 $F 42 > data/ch02/p16.txt && wc -l data/ch02/p16.txt
+2780 data/ch02/p16.txt
+$ cmp <(sort data/ch02/p16.txt) <(sort $F) && echo "same lines as the input"
+same lines as the input
+$ cmp <(shuf $F | sort) <(sort $F) && echo "shuf too keeps the lines"
+shuf too keeps the lines
+$ cmp -s data/ch02/p16.txt $F || echo "the order differs from the input"
+the order differs from the input

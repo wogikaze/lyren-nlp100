@@ -1,0 +1,114 @@
+// 73. 訓練データで w と b を SGD で学習する(E は固定)。data/ch08_p73.f32 を書き出す。
+let env.core.(
+  arith.(bits, div, mod),
+  array.(slice, vec),
+  bool.(false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, f64, i64, u32, u64),
+  option.(none, some),
+  result.(err, ok, result),
+  text.(str, string),
+)
+let env.deps.nlp.ml.emb
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.ml.la
+let env.deps.nlp.ml.optim
+let env.deps.nlp.ml.tape
+let env.deps.nlp.util.tio
+let env.std.(fs, host, host.(success), io.(println), num.f64, text, vec)
+
+let r := arena 4000000000
+
+// 事例 i の平均ベクトル(means の 300 個)に対する sigmoid(w . mean + b)。
+let prob : u32 -> ref (vec f32) -> ref (vec f32) -> f32 / fail bounds, diverge :=
+  | i means w -> (
+    let dot := la.dot 300 (i * 300) means 0 w (f32 0.0);
+    fmath.sigmoid (dot + w[300])
+  )
+
+let correct : u32 -> u32 -> ref (vec f32) -> ref (vec f32) -> ref emb.set -> u32 / fail bounds, diverge :=
+  | i n means w s when i < vec.len s.labels -> (
+    let p := prob i means w;
+    let guess := match f32 0.5 < p with
+      | true -> 1
+      | false -> 0;
+    let gold := s.labels[i];
+    let hit := match guess with
+      | g when g = gold -> 1
+      | _ -> 0;
+    correct (i + 1) (n + hit) means w s
+  )
+  | _ n _ _ _ -> n
+
+let percent : u32 -> u32 -> string / alloc, fail oom, diverge :=
+  | a b -> fmath.shown4 (fmath.of_u32 a / fmath.of_u32 b)
+
+// テープに 1 事例ずつ通す SGD を 1 エポック行う。損失の合計を返す。
+let epoch : u32 -> f32 -> f32 -> ref (vec f32) -> ref emb.set -> u32 -> u32 -> mut tape.tape -> f32 / alloc, fail oom, fail bounds, state, diverge :=
+  | i rate total means s wat bat t when i < vec.len s.labels -> (
+    tape.reset t;
+    let x := tape.input 1 300 means (pick i (vec.len s.labels) * 300) t;
+    let w := tape.param wat 300 1 t;
+    let b := tape.param bat 1 1 t;
+    let z := tape.add_row (tape.matmul x w t) b t;
+    let label := s.labels[pick i (vec.len s.labels)];
+    let y := tape.constant 1 1 (target label) t;
+    let loss := tape.bce z y t;
+    let l := tape.item loss 0 t;
+    tape.backward loss t;
+    optim.sgd rate t;
+    epoch (i + 1) rate (total + l) means s wat bat t
+  )
+  | _ _ total _ _ _ _ _ -> total
+
+// 事例は i * ストライド mod n の順、つまり固定の並べ替えで訪れる。
+let pick : u32 -> u32 -> u32 :=
+  | i n when 0 < n -> u32 (mod (u64 i * 40503) (u64 n))
+  | _ _ -> 0
+
+let target : u32 -> f32 :=
+  | 0 -> f32 0.0
+  | _ -> f32 1.0
+
+let epochs : u32 -> ref (vec f32) -> ref (vec f32) -> ref emb.set -> ref emb.set -> u32 -> u32 -> mut tape.tape -> () / alloc, fail oom, fail bounds, fail out_of_range, clock, log, state, diverge :=
+  | n means devm s dev wat bat t when n <= 10 -> (
+    let t0 := host.now ();
+    let total := epoch 0 (f32 0.5) (f32 0.0) means s wat bat t;
+    let t1 := host.now ();
+    let loss := fmath.shown4 (total / fmath.of_u32 (emb.size s));
+    let hit := percent (correct 0 0 means t.params s) (emb.size s);
+    let dhit := percent (correct 0 0 devm t.params dev) (emb.size dev);
+    println "epoch ${n}: loss ${loss}  train accuracy ${hit}  dev accuracy ${dhit}  (${div (t1 - t0) 1000000} ms)";
+    epochs (n + 1) means devm s dev wat bat t
+  )
+  | _ _ _ _ _ _ _ _ -> ()
+
+let run : mut emb.table -> mut (vec f32) -> mut emb.set -> mut emb.set -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, clock, io, log, state, diverge :=
+  | tab e train dev -> (
+    let means := mut (vec.empty_in r ());
+    emb.means 0 train e means;
+    let devm := mut (vec.empty_in r ());
+    emb.means 0 dev e devm;
+    let t := mut (tape.new ());
+    let wat := tape.param_fill 300 (f32 0.0) t;
+    let bat := tape.param_fill 1 (f32 0.0) t;
+    epochs 1 means devm train dev wat bat t;
+    let path := "${"data/ch08_p73.f32"}";
+    match tio.save (ref path) 0 301 t.params with
+      | ok () -> println "saved data/ch08_p73.f32 (w, b)"
+      | err _ -> println "cannot save"
+  )
+
+let main :=
+  | () -> (
+    let t := mut (emb.new_table ());
+    let e := mut (vec.empty_in r ());
+    let train := mut (emb.new_set ());
+    let dev := mut (emb.new_set ());
+    match emb.load_all t e train dev with
+      | ok () -> run t e train dev
+      | err _ -> println "run problems 60 and 70 first";
+    success
+  )

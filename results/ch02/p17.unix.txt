@@ -1,0 +1,15 @@
+$ cut -f 1 $F | sort | uniq | wc -l
+136
+$ cut -f 1 $F | sort | uniq | head -n 10
+Abigail
+Aiden
+Alexander
+Alexis
+Alice
+Amanda
+Amelia
+Amy
+Andrew
+Angela
+$ cmp <(.work/bin/ch02_p17 | tail -n +2) <(cut -f 1 $F | sort | uniq) && echo "all names: same"
+all names: same

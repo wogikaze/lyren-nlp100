@@ -1,0 +1,57 @@
+// env.deps.nlp.util.chunkio: f32 の大きな列を、少ない作業領域で書き出す。
+// (tio.save はファイル全体のバイト列を一度に作るので、学習中のメモリには重すぎる。)
+let env.core.(
+  arith.(bits),
+  array.(vec),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32, u8),
+  result.(err, ok, result),
+  text.(string),
+)
+let env.std.(fs, host.(io_error), vec)
+
+let r := arena 4000000000
+
+// data[from..from+n] を path に書く。26 万個ずつ符号化して追記する。
+let {pub} save : ref string -> u32 -> u32 -> ref (vec f32) -> result () io_error / alloc, fail oom, fail bounds, fail out_of_range, fs.write, state, diverge :=
+  | path from n data -> (
+    let out := mut (vec.empty_in r ());
+    let nothing := "${""}";
+    match fs.write_text path (ref nothing) with
+      | err e -> err e
+      | ok () -> pieces path from (from + n) data out
+  )
+
+let pieces : ref string -> u32 -> u32 -> ref (vec f32) -> mut (vec u8) -> result () io_error / alloc, fail oom, fail bounds, fail out_of_range, fs.write, state, diverge :=
+  | path at end data out when at < end -> (
+    let count := least 262144 (end - at);
+    vec.truncate 0 out;
+    encode at (at + count) data out;
+    match fs.append path (vec.view out) with
+      | err e -> err e
+      | ok () -> pieces path (at + count) end data out
+  )
+  | _ _ _ _ _ -> ok ()
+
+let least : u32 -> u32 -> u32 :=
+  | a b when a < b -> a
+  | _ b -> b
+
+let octet : u32 -> mut (vec u8) -> () / alloc, fail oom, fail out_of_range, state :=
+  | w out -> (
+    let _ := vec.push (u8 (w & 255)) out;
+    ()
+  )
+
+let encode : u32 -> u32 -> ref (vec f32) -> mut (vec u8) -> () / alloc, fail oom, fail bounds, fail out_of_range, state, diverge :=
+  | i end data out when i < end -> (
+    let w := bits.u32 data[i];
+    octet w out;
+    octet (w >> 8) out;
+    octet (w >> 16) out;
+    octet (w >> 24) out;
+    encode (i + 1) end data out
+  )
+  | _ _ _ _ -> ()

@@ -1,0 +1,12 @@
+$ lyr run src/ch07/p69.lyr
+C = 0.0001	train 0.5614	dev 0.5206
+C = 0.001	train 0.6449	dev 0.6800
+C = 0.01	train 0.7668	dev 0.7534
+C = 0.03	train 0.8319	dev 0.7970
+C = 0.1	train 0.8898	dev 0.8108
+C = 0.3	train 0.9204	dev 0.8119
+C = 1	train 0.9383	dev 0.8073
+C = 3	train 0.9448	dev 0.8085
+C = 10	train 0.9475	dev 0.8073
+C = 100	train 0.9485	dev 0.8062
+graph written to public/ch07/69.svg

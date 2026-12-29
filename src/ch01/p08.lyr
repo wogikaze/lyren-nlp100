@@ -1,0 +1,35 @@
+let env.core.(
+  effect.(diverge, fail, state),
+  failure.(oom),
+  mem.(alloc, arena, mut),
+  num.(u32),
+  text.(str, string),
+)
+let env.std.(host.(success), io.(println), text.builder, text.builder.(builder), text.utf8)
+
+let r := arena 100000
+
+// ASCII の英小文字は 219 - 文字コードに置き換え、他の文字はそのままにする。
+let turned : u32 -> u32 :=
+  | c when 97 <= c && c <= 122 -> 219 - c
+  | c -> c
+
+let put : mut builder -> () -> u32 -> () / alloc, fail oom, state, diverge :=
+  | out () c -> builder.add_char (turned c) out
+
+let cipher : str -> string / alloc, fail oom, state, diverge :=
+  | t -> (
+    let out := mut (builder.empty_in r);
+    utf8.fold (put out) () t;
+    builder.text out
+  )
+
+let main :=
+  | () -> (
+    let message : str := "Hello, World! I am an NLPer.";
+    let secret := cipher message;
+    println "message:   ${message}";
+    println "encrypted: ${secret}";
+    println "decrypted: ${cipher (string.view secret)}";
+    success
+  )

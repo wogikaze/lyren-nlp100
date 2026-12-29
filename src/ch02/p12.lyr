@@ -1,0 +1,35 @@
+let env.core.(
+  bool.(false, true),
+  failure.(oom),
+  mem.(alloc, ref),
+  result.(err, ok),
+  text.(str, string),
+  effect.(diverge),
+  io.(print),
+  num.(u32),
+)
+let env.deps.nlp.util.filelines
+let env.std.(fs, host.(failure, success), io.(println))
+
+// 先頭の (total - n) 行より後ろのすべて。
+let tail : u32 -> str -> str / diverge :=
+  | n t -> (
+    let total := filelines.count t;
+    match n < total with
+      | true -> filelines.after (total - n) t
+      | false -> t
+  )
+
+let main :=
+  | () -> (
+    let path := filelines.argument_or 0 "data/popular-names.txt";
+    match fs.read_to_string (ref path) with
+      | ok content -> (
+        print (tail (filelines.number_or 1 10) (string.view content));
+        success
+      )
+      | err _ -> (
+        println "cannot read ${path}";
+        failure 1
+      )
+  )

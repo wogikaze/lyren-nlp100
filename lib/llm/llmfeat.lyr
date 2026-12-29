@@ -1,0 +1,84 @@
+// env.deps.nlp.llm.llmfeat: 特徴ファイルを複数プロセスで作り、事例の順に読み戻す(問題 96〜99)。
+let env.core.(
+  arith.(div, mod),
+  array.(vec),
+  effect.(attempt, diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  result.(err, ok),
+  task.(async),
+  text.(str, string),
+)
+let env.deps.nlp.llm.llmsst
+let env.deps.nlp.util.tio
+let env.std.(host, host.(program, with_argument), io.(println), process, vec)
+
+let r := arena 4000000000
+
+let workers := 10
+
+let copy_row : u32 -> u32 -> u32 -> ref (vec f32) -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | left at w src out when 0 < left -> (
+    let _ := vec.push src[at] out;
+    copy_row (left - 1) (at + 1) w src out
+  )
+  | _ _ _ _ _ -> ()
+
+let interleave : u32 -> u32 -> u32 -> u32 -> ref (vec (vec f32)) -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i n of width parts out when (i < n) && (0 < of) -> (
+    let part := mod i of;
+    copy_row width (div i of * width) width parts[part] out;
+    interleave (i + 1) n of width parts out
+  )
+  | _ _ _ _ _ _ -> ()
+
+let parts_from : u32 -> u32 -> str -> str -> mut (vec (vec f32)) -> () / alloc, fail oom, fs.read, log, state, diverge :=
+  | k of mode split parts when k < of -> (
+    let one := mut (vec.empty_in r ());
+    let path := llmsst.part_path mode split k;
+    match tio.load (ref path) one with
+      | ok _ -> ()
+      | err _ -> println "missing feature file (run src/ch10/feats.lyr first)";
+    let _ := vec.push one parts;
+    parts_from (k + 1) of mode split parts
+  )
+  | _ _ _ _ _ -> ()
+
+// of 個に分けて書かれた n 事例の行を、事例の順に out へ並べる。
+let gather : str -> str -> u32 -> u32 -> u32 -> mut (vec f32) -> () / alloc, fail oom, fail bounds, fs.read, log, state, diverge :=
+  | mode split n of width out -> (
+    let parts := mut (vec.empty_in r ());
+    parts_from 0 of mode split parts;
+    interleave 0 n of width parts out
+  )
+
+// ---- 作成 ----
+
+let goal : str -> str -> u32 -> u32 -> () / async, process, fail u32, alloc, fail oom :=
+  | mode split limit k -> (
+    let command := program ".work/bin/ch10_feats" |> with_argument "${mode}"
+      |> with_argument "${split}" |> with_argument "${limit} ${k}";
+    match process.output command with
+      | ok done -> ()
+      | err _ -> fail k
+  )
+
+// .work/bin/ch10_feats を 10 プロセスで動かし、split の先頭 limit 件の特徴を作る。
+let {pub} extract : str -> str -> u32 -> () / alloc, fail oom, async, process, log, state, diverge :=
+  | mode split limit -> match with attempt (process.spread workers workers (| (k : u32) -> goal mode split limit k)) with
+    | ok _ -> ()
+    | err _ -> println "a feature worker failed (build src/ch10/feats.lyr first)"
+
+// n 事例ぶんの行(幅 width)を事例の順に out へ読み込む。
+let {pub} load : str -> str -> u32 -> u32 -> mut (vec f32) -> () / alloc, fail oom, fail bounds, fs.read, log, state, diverge :=
+  | mode split n width out -> gather mode split n workers width out
+
+// ids ファイルの先頭にある positive と negative のトークン番号を読む。
+let {pub} label_ids : str -> str -> mut (vec f32) -> () / alloc, fail oom, fs.read, log, state, diverge :=
+  | mode split out -> (
+    let path := "data/llm/ids_${mode}_${split}.f32";
+    match tio.load (ref path) out with
+      | ok _ -> ()
+      | err _ -> println "run src/ch10/tokens.lyr first"
+  )

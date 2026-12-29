@@ -1,0 +1,140 @@
+// 学習した重みを読み込んで使う。
+//   eval eval head epoch   開発セットの正解率を表示する
+//   eval predict head path path の事例(sstids の形式)の予測確率を表示する
+let env.core.(
+  array.(vec),
+  bool.(bool, false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32, u64),
+  option.(none, some),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.deps.nlp.bert.bertjob
+let env.deps.nlp.bert.bertnet
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.ml.sstids
+let env.deps.nlp.ml.tape
+let env.deps.nlp.util.tio
+let env.std.(host, host.(success), io.(println), parse, text, vec)
+
+let r := arena 4000000000
+
+let number : u32 -> u32 / io, alloc, fail oom :=
+  | i -> match host.argument i with
+    | none -> 0
+    | some a -> match parse.natural 1000000 (string.view a) with
+      | ok n when n <= 1000000 -> small n
+      | _ -> 0
+
+let small : u64 -> u32 :=
+  | n when n <= 1000000 -> u32 n
+  | _ -> 0
+
+// head の学習結果を読み込む。
+let load : u32 -> mut tape.tape -> bool / alloc, fail oom, fs.read, state, diverge :=
+  | head t -> (
+    let j := bertjob.job_of head;
+    let path := bertjob.file_of j.dir "avg" 0;
+    match tio.load (ref path) t.params with
+      | ok _ -> true
+      | err _ -> false
+  )
+
+// 長さ順にはせず、32 件ずつ予測して正解数と確率を出す。show が 1 なら事例ごとに表示する。
+let batches : u32 -> u32 -> u32 -> ref (vec u32) -> ref bertnet.shape -> ref sstids.set -> ref (vec f32) -> mut sstids.batch -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, log, diverge :=
+  | from hits show order net s words b t when from < vec.len order -> (
+    let count := least 32 (vec.len order - from);
+    let len := sstids.fill_batch from count order s b;
+    tape.reset t;
+    let z := bertnet.logits net len 0 words b t;
+    let got := rows 0 count show from (tape.offset z t) b t;
+    batches (from + 32) (hits + got) show order net s words b t
+  )
+  | _ hits _ _ _ _ _ _ _ -> hits
+
+let least : u32 -> u32 -> u32 :=
+  | a b when a < b -> a
+  | _ b -> b
+
+let rows : u32 -> u32 -> u32 -> u32 -> u32 -> ref sstids.batch -> ref tape.tape -> u32 / alloc, fail oom, fail bounds, log, diverge :=
+  | i count show base at b t when i < count -> (
+    let negative := t.vals[at + 2 * i];
+    let positive := t.vals[at + 2 * i + 1];
+    print_row show (base + i + 1) negative positive;
+    let hit := judge negative positive b.labels[i];
+    hit + rows (i + 1) count show base at b t
+  )
+  | _ _ _ _ _ _ _ -> 0
+
+let judge : f32 -> f32 -> u32 -> u32 :=
+  | n p 1 when n < p -> 1
+  | n p 0 when p <= n -> 1
+  | _ _ _ -> 0
+
+// softmax の確率を表示する。
+let print_row : u32 -> u32 -> f32 -> f32 -> () / alloc, fail oom, log :=
+  | 1 k negative positive -> (
+    let p := fmath.sigmoid (positive - negative);
+    let shown := fmath.shown4 p;
+    let name := polarity p;
+    println "文${k}: ${name} (ポジティブの確率 ${shown})"
+  )
+  | _ _ _ _ -> ()
+
+let polarity : f32 -> str :=
+  | p when f32 0.5 < p -> "ポジティブ"
+  | _ -> "ネガティブ"
+
+let run : u32 -> u32 -> u32 -> ref string -> () / alloc, fail oom, fail bounds, fs.read, state, log, diverge :=
+  | show head epoch path -> (
+    let t := mut (tape.new ());
+    let s := mut (sstids.new_set ());
+    match load head t && sstids.load path s with
+      | true -> report show head epoch (ref s) t
+      | false -> println "重みまたはデータが読めない"
+  )
+
+let report : u32 -> u32 -> u32 -> ref sstids.set -> mut tape.tape -> () / alloc, fail oom, fail bounds, fs.read, state, log, diverge :=
+  | show head epoch s t -> (
+    let net := bertnet.shape (h := 256, layers := 4, size := 30522, head := head);
+    let order := mut (vec.empty_in r ());
+    sstids.count_up 0 (sstids.size s) order;
+    let b := mut (sstids.new_batch ());
+    let words := mut (vec.empty_in r ());
+    let path := "${"data/ch09/words.f32"}";
+    let _ := tio.load (ref path) words;
+    let hits := batches 0 0 show order (ref net) s words b t;
+    summary show epoch hits (sstids.size s)
+  )
+
+let summary : u32 -> u32 -> u32 -> u32 -> () / alloc, fail oom, log :=
+  | 0 epoch hits n -> (
+    let accuracy := fmath.shown4 (fmath.of_u32 hits / fmath.of_u32 n);
+    println "epoch ${epoch}: 開発セットの正解率 ${accuracy} (${hits}/${n})"
+  )
+  | _ _ _ _ -> ()
+
+let mode : () -> u32 / io, alloc, fail oom :=
+  | () -> match host.argument 0 with
+    | none -> 0
+    | some a -> match string.view a with
+      | "predict" -> 1
+      | _ -> 0
+
+let main :=
+  | () -> (
+    match mode () with
+      | 0 -> (
+        let path := "${"data/ch09/dev.f32"}";
+        run 0 (number 1) (number 2) (ref path)
+      )
+      | _ -> (
+        match host.argument 2 with
+          | some a -> run 1 (number 1) 0 (ref a)
+          | none -> println "path がない"
+      );
+    success
+  )

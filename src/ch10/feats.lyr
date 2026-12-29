@@ -1,0 +1,195 @@
+// 問題 96〜99 で使う特徴を SmolLM2-135M-Instruct で計算する作業用プログラム。
+//
+//   feats prompt|embed train|dev "LIMIT K"   先頭 LIMIT 件のうち K 番目(10 個中)の担当分
+//
+// 問題のプログラムが env.deps.nlp.llm.llmfeat.extract で 10 プロセスを起動する。
+// 先に lyr build --memory 1024 src/ch10/feats.lyr --out .work/bin/ch10_feats で作る。
+// prompt: 指示文つきのプロンプトを読ませ、次トークンの直前の状態を取り出す。
+// embed : 文だけを読ませ、最終層の隠れ状態をトークン全体で平均する。
+let env.core.(
+  arith.(mod),
+  array.(vec),
+  bool.(bool, false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  option.(none, some),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.llm.llm
+let env.deps.nlp.util.tio
+let env.std.(host, host.(success), io.(println), parse, text, vec)
+
+let r := arena 4000000000
+
+let workers := 10
+
+let hidden := 576
+
+// ---- 1 事例 ----
+
+let push_state : u32 -> u32 -> ref llm.model -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | n at m out when 0 < n -> (
+    let _ := vec.push m.s[at] out;
+    push_state (n - 1) (at + 1) m out
+  )
+  | _ _ _ _ -> ()
+
+let add_state : u32 -> u32 -> u32 -> ref llm.model -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | n from to m sum when 0 < n -> (
+    sum[to] := sum[to] + m.s[from];
+    add_state (n - 1) (from + 1) (to + 1) m sum
+  )
+  | _ _ _ _ _ -> ()
+
+let scale_from : u32 -> u32 -> f32 -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | n at f v when 0 < n -> (
+    v[at] := v[at] * f;
+    scale_from (n - 1) (at + 1) f v
+  )
+  | _ _ _ _ -> ()
+
+let pad : u32 -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | n out when 0 < n -> (
+    let _ := vec.push (f32 0.0) out;
+    pad (n - 1) out
+  )
+  | _ _ -> ()
+
+// ids ファイルの at から count 個のトークンを読み込む。
+let feed : u32 -> u32 -> ref (vec f32) -> mut llm.model -> () / fail bounds, state, diverge :=
+  | at count data m when 0 < count -> (
+    llm.step (fmath.round_u32 data[at]) m;
+    feed (at + 1) (count - 1) data m
+  )
+  | _ _ _ _ -> ()
+
+// 1 トークンずつ読み込み、隠れ状態を out[to..] に足す。
+let feed_sum : u32 -> u32 -> u32 -> ref (vec f32) -> mut (vec f32) -> mut llm.model -> () / fail bounds, state, diverge :=
+  | at count to data out m when 0 < count -> (
+    llm.step (fmath.round_u32 data[at]) m;
+    add_state hidden (llm.hidden m) to m out;
+    feed_sum (at + 1) (count - 1) to data out m
+  )
+  | _ _ _ _ _ _ -> ()
+
+let argmax : u32 -> u32 -> f32 -> ref llm.model -> u32 / fail bounds, diverge :=
+  | i best most m when i < llm.vocab_size m -> (
+    let x := llm.logit i m;
+    match most < x with
+      | true -> argmax (i + 1) i x m
+      | false -> argmax (i + 1) best most m
+  )
+  | _ best _ _ -> best
+
+let embed_one : u32 -> u32 -> f32 -> ref (vec f32) -> mut llm.model -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | at count label data m out -> (
+    llm.rewind 0 m;
+    let to := vec.len out;
+    pad hidden out;
+    feed_sum at count to data out m;
+    scale_from hidden to (f32 1.0 / fmath.of_u32 count) out;
+    let _ := vec.push label out;
+    ()
+  )
+
+// 共通の接頭辞はキャッシュに残し、続きだけを読む。
+let prompt_one : u32 -> u32 -> f32 -> (u32, u32, u32) -> ref (vec f32) -> mut llm.model -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | at count label (pos, neg, shared) data m out -> (
+    llm.rewind shared m;
+    feed at count data m;
+    push_state hidden (llm.off_pre m) m out;
+    let zp := llm.logit pos m;
+    let zn := llm.logit neg m;
+    let _ := vec.push zp out;
+    let _ := vec.push zn out;
+    let best := argmax 0 0 (f32 0.0 - f32 1000000.0) m;
+    let _ := vec.push (fmath.of_u32 best) out;
+    let _ := vec.push label out;
+    ()
+  )
+
+// ---- 作業プロセス ----
+
+let get : u32 -> ref (vec f32) -> f32 :=
+  | i data when i < vec.len data -> data[i]
+  | _ _ -> f32 0.0
+
+let int : u32 -> ref (vec f32) -> u32 :=
+  | i data -> fmath.round_u32 (get i data)
+
+// data[at..] から事例を順にたどり、自分の担当 (番号 mod 10 = k) を処理する。
+let examples : u32 -> u32 -> u32 -> u32 -> (u32, u32, u32) -> str -> ref (vec f32) -> mut llm.model -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | at i limit k labels mode data m out when (i < limit) && (at + 1 < vec.len data) -> (
+    let count := int (at + 1) data;
+    let mine := own i k;
+    match mine with
+      | true -> example mode (at + 2) count (get at data) labels data m out
+      | false -> ();
+    examples (at + 2 + count) (i + 1) limit k labels mode data m out
+  )
+  | _ _ _ _ _ _ _ _ _ -> ()
+
+let own : u32 -> u32 -> bool :=
+  | i k when mod i 10 = k -> true
+  | _ _ -> false
+
+let example : str -> u32 -> u32 -> f32 -> (u32, u32, u32) -> ref (vec f32) -> mut llm.model -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | "prompt" at count label labels data m out -> prompt_one at count label labels data m out
+  | _ at count label _ data m out -> embed_one at count label data m out
+
+let load_ids : str -> str -> mut (vec f32) -> () / alloc, fail oom, fs.read, log, state, diverge :=
+  | mode split out -> (
+    let path := "data/llm/ids_${mode}_${split}.f32";
+    match tio.load (ref path) out with
+      | ok _ -> ()
+      | err _ -> println "run src/ch10/tokens.lyr first"
+  )
+
+let work : str -> str -> u32 -> u32 -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, log, state, diverge :=
+  | mode split limit k -> (
+    let data := mut (vec.empty_in r ());
+    load_ids mode split data;
+    let m := mut (llm.new ());
+    llm.load "smollm2" 256 m;
+    let pos := int 0 data;
+    let neg := int 1 data;
+    let shared := int 2 data;
+    feed 3 shared data m;
+    let out := mut (vec.empty_in r ());
+    examples (3 + shared) 0 limit k (pos, neg, shared) mode data m out;
+    let path := "data/llm/f_${mode}_${split}_${k}.f32";
+    match tio.save (ref path) 0 (vec.len out) out with
+      | ok () -> ()
+      | err _ -> println "cannot write features"
+  )
+
+// ---- 引数 ----
+
+let arg : u32 -> string / alloc, fail oom, io :=
+  | i -> match host.argument i with
+    | some a -> a
+    | none -> "${""}"
+
+let number : str -> u32 :=
+  | t -> match parse.natural 1000000 t with
+    | ok n when n <= 1000000 -> u32 n
+    | _ -> 0
+
+// "LIMIT K" の 1 つの引数を分ける。
+let start : str -> str -> str -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, log, state, diverge :=
+  | mode split rest -> match text.cut " " rest with
+    | some (limit, k) -> work mode split (number limit) (number k)
+    | none -> println "usage: feats MODE SPLIT \"LIMIT K\""
+
+let main :=
+  | () -> (
+    let mode := arg 0;
+    let split := arg 1;
+    let third := arg 2;
+    start (string.view mode) (string.view split) (string.view third);
+    success
+  )

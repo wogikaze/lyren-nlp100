@@ -1,0 +1,295 @@
+// env.deps.nlp.llm.llmft: SmolLM2 の最後の層の MLP と最終層正規化だけを学習し直すための部品
+// (問題 98、99)。
+//
+// 最後の層より前は固定し、事例ごとに「最後の層の MLP 直前の残差 x」を前もって計算しておく。
+//   h = RMSNorm_final(x + down(silu(gate(n)) * up(n))),  n = RMSNorm_2(x)
+// ロジットは埋め込み行列 E (固定、入力と共有) と h の積。MLP は位置ごとなので、
+// 学習に必要なのは最後のトークンの x だけである。
+let env.core.(
+  array.(slice, vec),
+  bool.(false, true),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  text.(str),
+)
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.ml.la
+let env.deps.nlp.llm.llmw
+let env.deps.nlp.ml.tape
+let env.std.vec
+
+let r := arena 4000000000
+
+let d := 576
+let ff := 1536
+let {pub} vocab := 49152
+
+// 学習するパラメータの tape.params 内の位置。
+let {pub} block := (
+  ln   : u32,    // RMSNorm_2 の gain (576)
+  gate : u32,    // [576 x 1536] (入力 x 出力)
+  up   : u32,    // [576 x 1536]
+  down : u32,    // [1536 x 576]
+  norm : u32,    // 最終層正規化の gain (576)
+)
+
+// ---- 読み込み ----
+
+// 行 i の列 j を out の [j][i] に置く(重みは [出力][入力] なので転置して持つ)。
+let push_column : u32 -> u32 -> u32 -> ref (vec f32) -> mut tape.tape -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | left at step src t when 0 < left -> (
+    let _ := vec.push src[at] t.params;
+    let _ := vec.push (f32 0.0) t.pgrads;
+    push_column (left - 1) (at + step) step src t
+  )
+  | _ _ _ _ _ -> ()
+
+let columns : u32 -> u32 -> u32 -> ref (vec f32) -> mut tape.tape -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | j outs ins src t when j < ins -> (
+    push_column outs j ins src t;
+    columns (j + 1) outs ins src t
+  )
+  | _ _ _ _ _ -> ()
+
+// テンソルの全行を f32 に展開して out に足す。
+let rows_into : u32 -> u32 -> u32 -> u32 -> ref llmw.weights -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i tensor rows cols g out when i < rows -> (
+    let at := vec.len out;
+    la.push_n cols (f32 0.0) out;
+    llmw.row tensor i at out g;
+    rows_into (i + 1) tensor rows cols g out
+  )
+  | _ _ _ _ _ _ -> ()
+
+let {pub} matrix : str -> ref llmw.weights -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | name g out -> (
+    let tensor := llmw.find name g;
+    rows_into 0 tensor (llmw.rows_of tensor g) (llmw.cols_of tensor g) g out
+  )
+
+// f32 の 1 行のテンソル(正規化の gain)は語がそのまま f32。
+let gain_into : str -> ref llmw.weights -> mut tape.tape -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | name g t -> (
+    let tensor := llmw.find name g;
+    let at := vec.len t.params;
+    la.push_n d (f32 0.0) t.params;
+    la.push_n d (f32 0.0) t.pgrads;
+    llmw.add_bias tensor at t.params g
+  )
+
+let weight_into : str -> u32 -> u32 -> ref llmw.weights -> mut tape.tape -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | name outs ins g t -> (
+    let full := mut (vec.empty_in r ());
+    matrix name g full;
+    columns 0 outs ins full t
+  )
+
+// 事前学習済みの重みを tape のパラメータに入れる。
+let {pub} load : ref llmw.weights -> mut tape.tape -> block / alloc, fail oom, fail bounds, state, diverge :=
+  | g t -> (
+    let ln := vec.len t.params;
+    gain_into "L.29.ln2.w" g t;
+    let gate := vec.len t.params;
+    weight_into "L.29.gate.w" ff d g t;
+    let up := vec.len t.params;
+    weight_into "L.29.up.w" ff d g t;
+    let down := vec.len t.params;
+    weight_into "L.29.down.w" d ff g t;
+    let norm := vec.len t.params;
+    gain_into "norm.w" g t;
+    block (ln := ln, gate := gate, up := up, down := down, norm := norm)
+  )
+
+// ---- 追加の演算 ----
+
+let mean_square : u32 -> u32 -> f32 -> ref (vec f32) -> f32 / fail bounds, diverge :=
+  | n at acc v when 0 < n -> mean_square (n - 1) (at + 1) (acc + v[at] * v[at]) v
+  | _ _ acc _ -> acc
+
+let inverse_rms : u32 -> ref (vec f32) -> f32 / fail bounds, diverge :=
+  | at v -> f32 1.0 / fmath.sqrt (mean_square d at (f32 0.0) v / fmath.of_u32 d + f32 0.00001)
+
+let norm_row : u32 -> u32 -> u32 -> u32 -> f32 -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | n a g c inv v when 0 < n -> (
+    v[c] := v[a] * inv * v[g];
+    norm_row (n - 1) (a + 1) (g + 1) (c + 1) inv v
+  )
+  | _ _ _ _ _ _ -> ()
+
+let norm_rows : u32 -> u32 -> u32 -> u32 -> u32 -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | i m a g c v when i < m -> (
+    let inv := inverse_rms (a + i * d) v;
+    norm_row d (a + i * d) g (c + i * d) inv v;
+    norm_rows (i + 1) m a g c v
+  )
+  | _ _ _ _ _ _ -> ()
+
+// RMSNorm (行ごと)。gain は 1 x 576 のノード。
+let {pub} rmsnorm : u32 -> u32 -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | a gain t -> (
+    let m := tape.rows a t;
+    let id := tape.fresh 100 a gain 0 m d 0 0 0 t;
+    norm_rows 0 m (tape.offset a t) (tape.offset gain t) (tape.offset id t) t.vals;
+    id
+  )
+
+// 1 行の dy * gain * xhat の平均。
+let projection : u32 -> u32 -> u32 -> u32 -> f32 -> f32 -> ref tape.tape -> f32 / fail bounds, diverge :=
+  | n a g c inv acc t when 0 < n ->
+    projection (n - 1) (a + 1) (g + 1) (c + 1) inv (acc + t.grads[c] * t.vals[g] * t.vals[a] * inv) t
+  | _ _ _ _ _ acc _ -> acc
+
+let norm_back_row : u32 -> u32 -> u32 -> u32 -> f32 -> f32 -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | n a g c inv mean t when 0 < n -> (
+    let dy := t.grads[c];
+    let h := t.vals[a] * inv;
+    t.grads[g] := t.grads[g] + dy * h;
+    t.grads[a] := t.grads[a] + inv * (dy * t.vals[g] - h * mean);
+    norm_back_row (n - 1) (a + 1) (g + 1) (c + 1) inv mean t
+  )
+  | _ _ _ _ _ _ _ -> ()
+
+let norm_back : u32 -> u32 -> u32 -> u32 -> u32 -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | i m a g c t when i < m -> (
+    let row := a + i * d;
+    let inv := inverse_rms row t.vals;
+    let mean := projection d row g (c + i * d) inv (f32 0.0) t / fmath.of_u32 d;
+    norm_back_row d row g (c + i * d) inv mean t;
+    norm_back (i + 1) m a g c t
+  )
+  | _ _ _ _ _ _ -> ()
+
+// ---- 語彙全体の交差エントロピー ----
+
+// 列 b の最大値。logits は [語彙 x B]。
+let top_of : u32 -> u32 -> u32 -> f32 -> ref (vec f32) -> f32 / fail bounds, diverge :=
+  | i at step top v when i < vocab -> (
+    let x := v[at];
+    match top < x with
+      | true -> top_of (i + 1) (at + step) step x v
+      | false -> top_of (i + 1) (at + step) step top v
+  )
+  | _ _ _ top _ -> top
+
+// softmax の分母を返し、各要素を exp(x - top) に置き換えて out の行 [B][語彙] に写す。
+let exp_column : u32 -> u32 -> u32 -> u32 -> f32 -> f32 -> mut (vec f32) -> f32 / fail bounds, state, diverge :=
+  | i at step to top acc v when i < vocab -> (
+    let e := fmath.exp (v[at] - top);
+    v[to] := e;
+    exp_column (i + 1) (at + step) step (to + 1) top (acc + e) v
+  )
+  | _ _ _ _ _ acc _ -> acc
+
+// ce_one の結果は (行の損失, argmax が正解なら 1)。work の logits は [語彙 x B]、続けて
+// dP = softmax - onehot を [B x 語彙] に作る。
+let ce_column : u32 -> u32 -> u32 -> u32 -> f32 -> mut (vec f32) -> f32 / fail bounds, state, diverge :=
+  | b m target probs scale w -> (
+    let top := top_of 0 b m (f32 0.0 - f32 1000000.0) w;
+    let to := probs + b * vocab;
+    let total := exp_column 0 b m to top (f32 0.0) w;
+    let p := w[to + target] / total;
+    tape.times vocab to (scale / total) w;
+    w[to + target] := w[to + target] - scale;
+    f32 0.0 - fmath.log p
+  )
+
+let ce_columns : u32 -> u32 -> u32 -> f32 -> f32 -> ref (vec u32) -> mut (vec f32) -> f32 / fail bounds, state, diverge :=
+  | b m probs scale acc targets w when b < m -> (
+    let l := ce_column b m targets[b] probs scale w;
+    ce_columns (b + 1) m probs scale (acc + l) targets w
+  )
+  | _ _ _ _ acc _ _ -> acc
+
+// logits^T [語彙 x B] = E h^T を work の先頭に作る。
+let {pub} vocab_logits : u32 -> u32 -> ref (vec f32) -> ref (vec f32) -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | h m states emb w -> (
+    vec.truncate 0 w;
+    la.push_n (vocab * m) (f32 0.0) w;
+    let turned := vec.len w;
+    la.transpose m d h states w;
+    let dim := la.mm (m := vocab, n := m, k := d, xo := 0, xr := d, yo := turned, yk := m, co := 0, cr := m);
+    la.gemm_y (ref dim) emb w
+  )
+
+// h (B x 576) の語彙全体の平均交差エントロピー。勾配 dL/dh はここで計算してノードに持つ。
+// emb は E [語彙 x 576]、work は作業用の vec。
+let {pub} vocab_ce : u32 -> ref (vec u32) -> ref (vec f32) -> mut (vec f32) -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | h targets emb w t -> (
+    let m := tape.rows h t;
+    let id := tape.fresh 101 h 0 0 1 1 0 0 (m * d) t;
+    let at := tape.offset id t;
+    vocab_logits (tape.offset h t) m t.vals emb w;
+    let probs := vec.len w;
+    la.push_n (m * vocab) (f32 0.0) w;
+    let scale := f32 1.0 / fmath.of_u32 m;
+    let loss := ce_columns 0 m probs scale (f32 0.0) targets w;
+    t.vals[at] := loss * scale;
+    // dH = dP E
+    let dh := la.mm (m := m, n := d, k := vocab, xo := probs, xr := vocab, yo := 0, yk := d, co := at + 1, cr := d);
+    dh_product (ref dh) w emb t;
+    id
+  )
+
+// X = work、Y = E、C = tape.vals
+let dh_product : ref la.mm -> ref (vec f32) -> ref (vec f32) -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | dim w emb t -> la.gemm dim w emb t.vals
+
+// ---- 逆伝播 ----
+
+let walk : u32 -> mut tape.tape -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i t when 0 < i -> (
+    let n := t.nodes[i - 1];
+    back (ref n) t;
+    walk (i - 1) t
+  )
+  | _ _ -> ()
+
+let back : ref tape.node -> mut tape.tape -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | n t -> match n.op with
+    | 100 -> norm_back 0 n.rows (tape.offset n.a t) (tape.offset n.b t) n.at t
+    | 101 -> head_back n t
+    | _ -> tape.back n t
+
+let head_back : ref tape.node -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | n t -> (
+    let m := tape.rows n.a t;
+    add_stored (m * d) (n.at + 1) (tape.offset n.a t) t
+  )
+
+let add_stored : u32 -> u32 -> u32 -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | n from to t when 0 < n -> (
+    t.grads[to] := t.grads[to] + t.vals[from];
+    add_stored (n - 1) (from + 1) (to + 1) t
+  )
+  | _ _ _ _ -> ()
+
+let {pub} backward : u32 -> mut tape.tape -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | loss t -> (
+    vec.truncate 0 t.grads;
+    la.push_n (vec.len t.vals) (f32 0.0) t.grads;
+    let at := tape.offset loss t;
+    t.grads[at] := f32 1.0;
+    walk (loss + 1) t
+  )
+
+// ---- 順伝播 ----
+
+// x (B x 576 のノード) から最終層正規化後の h を作る。
+let {pub} forward : ref block -> u32 -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | p x t -> (
+    let n := rmsnorm x (tape.param p.ln 1 d t) t;
+    let g := tape.matmul n (tape.param p.gate d ff t) t;
+    let u := tape.matmul n (tape.param p.up d ff t) t;
+    let gated := tape.mul g (tape.sigmoid g t) t;
+    let inner := tape.mul gated u t;
+    finish p x inner t
+  )
+
+let finish : ref block -> u32 -> u32 -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | p x inner t -> (
+    let out := tape.matmul inner (tape.param p.down ff d t) t;
+    let y := tape.add x out t;
+    rmsnorm y (tape.param p.norm 1 d t) t
+  )

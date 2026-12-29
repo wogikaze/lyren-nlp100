@@ -1,0 +1,90 @@
+// 43. 実験設定(プロンプト、選択肢の順番、記号、温度)を変えて、正解率の変化を調べる。
+//
+// 時間がかかるので、設定を変える実験は日本史の先頭 60 問で行う。問題 42 を実行して
+// base の結果を作ってから実行すること。
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  task.(async),
+  text.(str, string),
+)
+let env.deps.nlp.llm.bpe
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.llm.llmjm
+let env.deps.nlp.llm.llmjms
+let env.std.(host.(success), io.(println), vec)
+
+let r := arena 4000000000
+
+let subset := 60
+
+// 同時に動かすプロセス数と、問題 42 の結果を分けて書いた数。
+let workers := 8
+let base_workers := 4
+
+let line : str -> ref (vec f32) -> () / alloc, fail oom, log, state, diverge :=
+  | label rows -> (
+    let hit := llmjms.correct 0 subset 0 rows;
+    let accuracy := fmath.shown4 (fmath.of_u32 hit / fmath.of_u32 subset);
+    let a := llmjms.answered 0 subset 0 0 rows;
+    let b := llmjms.answered 0 subset 1 0 rows;
+    let c := llmjms.answered 0 subset 2 0 rows;
+    let d := llmjms.answered 0 subset 3 0 rows;
+    println "${label}: accuracy ${accuracy} (${hit}/${subset}), answers by position ${a}/${b}/${c}/${d}"
+  )
+
+let setting : str -> str -> ref (vec string) -> ref bpe.tok -> () / alloc, fail oom, fail bounds, fail out_of_range, async, fs.read, fs.write, log, process, state, diverge :=
+  | name label cells t -> (
+    llmjm.encode name subset cells t;
+    llmjm.run name subset workers;
+    let rows := mut (vec.empty_in r ());
+    llmjm.results name subset workers rows;
+    line label rows
+  )
+
+// 温度は問題 42 のロジットから、記号 4 つから抽選した場合の正解率の期待値を計算する。
+let temperature : str -> f32 -> ref (vec f32) -> () / alloc, fail oom, log, diverge :=
+  | label temp rows -> (
+    let x := fmath.shown4 (llmjms.expected 0 subset temp (f32 0.0) rows);
+    println "temperature ${label}: expected accuracy ${x}"
+  )
+
+let variants : ref (vec string) -> ref bpe.tok -> () / alloc, fail oom, fail bounds, fail out_of_range, async, fs.read, fs.write, log, process, state, diverge :=
+  | cells t -> (
+    setting "to_d" "correct answer moved to D" cells t;
+    setting "to_a" "correct answer moved to A" cells t;
+    setting "kana" "symbols ア/イ/ウ/エ" cells t;
+    setting "digit" "symbols 1/2/3/4" cells t;
+    setting "english" "English instruction" cells t
+  )
+
+let temperatures : ref (vec f32) -> () / alloc, fail oom, log, diverge :=
+  | base -> (
+    temperature "0.5" (f32 0.5) base;
+    temperature "1.0" (f32 1.0) base;
+    temperature "2.0" (f32 2.0) base;
+    temperature "5.0" (f32 5.0) base
+  )
+
+let experiment : ref bpe.tok -> () / alloc, fail oom, fail bounds, fail out_of_range, async, fs.read, fs.write, log, process, state, diverge :=
+  | t -> (
+    let cells := mut (vec.empty_in r ());
+    llmjm.read cells;
+    let base := mut (vec.empty_in r ());
+    llmjm.results "base" 150 base_workers base;
+    line "baseline" base;
+    variants cells t;
+    println "";
+    temperatures base
+  )
+
+let main :=
+  | () -> (
+    let t := mut (bpe.new ());
+    bpe.load "qwen" t;
+    experiment t;
+    success
+  )

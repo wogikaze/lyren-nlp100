@@ -1,0 +1,59 @@
+// 90. GPT-2 で "The movie was full of" の次のトークンの上位 10 個とその確率を求める。
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+)
+let env.deps.nlp.llm.bpe
+let env.deps.nlp.llm.llm
+let env.deps.nlp.llm.llmgen
+let env.deps.nlp.ml.fmath
+let env.std.(host.(success), io.(println), vec)
+
+let r := arena 4000000000
+
+// プロンプトがどのトークン列になったかを表示する。
+let tokens : u32 -> ref (vec u32) -> ref bpe.tok -> () / alloc, fail oom, state, log, diverge :=
+  | i ids t when i < vec.len ids -> (
+    let piece := bpe.piece ids[i] t;
+    println "  ${ids[i]}\t'${piece}'";
+    tokens (i + 1) ids t
+  )
+  | _ _ _ -> ()
+
+let ranking : u32 -> ref (vec u32) -> ref (vec f32) -> ref bpe.tok -> () / alloc, fail oom, state, log, diverge :=
+  | i best logits t when i < vec.len best -> (
+    let id := best[i];
+    let piece := bpe.piece id t;
+    let p := fmath.shown4 (llmgen.prob id logits);
+    println "  ${i + 1}. '${piece}' (id ${id})\t${p}";
+    ranking (i + 1) best logits t
+  )
+  | _ _ _ _ -> ()
+
+let run : mut llm.model -> mut bpe.tok -> () / alloc, fail oom, fail bounds, state, log, diverge :=
+  | m t -> (
+    let prompt := mut (vec.empty_in r ());
+    bpe.encode "The movie was full of" prompt t;
+    println "prompt tokens:";
+    tokens 0 prompt t;
+    llmgen.feed (vec.view prompt) m;
+    let logits := mut (vec.empty_in r ());
+    llm.logits logits m;
+    let best := mut (vec.empty_in r ());
+    llmgen.top 10 logits best;
+    println "next token top 10:";
+    ranking 0 best logits t
+  )
+
+let main :=
+  | () -> (
+    let t := mut (bpe.new ());
+    bpe.load "gpt2" t;
+    let m := mut (llm.new ());
+    llm.load "gpt2" 64 m;
+    run m t;
+    success
+  )

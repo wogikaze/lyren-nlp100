@@ -1,0 +1,76 @@
+// GUIDE.md の例: 宣言、直和型、レコード、match、ガード、再帰、
+// 浮動小数点数、コマンドライン引数。
+let env.core.(
+  arith.(bits, div, mod),
+  effect.(diverge, fail),
+  failure.(oom),
+  mem.(alloc, ref),
+  num.(f32, f64, i64, u32, u64),
+  option.(none, option, some),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.deps.nlp.util.num
+let env.std.(host, host.(success), io.(println), list, list.(cons, list, nil), math, num.f64, parse)
+
+// 直和型。コンストラクタは引数を 1 つ取り、タプルでもよい。
+let shape := (
+  | circle f64
+  | rect (f64, f64)
+)
+
+// レコード。
+let person := (
+  name : string,
+  age  : u32,
+)
+
+// 節は引数でパターンマッチする。`when` でガードを付ける。順序に意味がある。
+let area : shape -> f64 :=
+  | (circle r) -> math.pi * r * r
+  | (rect (w, h)) -> w * h
+
+let kind : u32 -> str :=
+  | n when n = 0 -> "zero"
+  | n when n & 1 = 0 -> "even"
+  | _ -> "odd"
+
+// ループは再帰で書く。`diverge` は、停止することを検査器が証明できないことを表す。
+let collatz : u32 -> u64 -> u32 / diverge :=
+  | steps 1 -> steps
+  | steps n -> match n & 1 with
+    | 0 -> collatz (steps + 1) (n >> 1)
+    | _ -> collatz (steps + 1) (3 * n + 1)
+
+// 本体内の match。parse の結果を扱う。
+let number : str -> u64 :=
+  | t -> match parse.natural 1000000 t with
+    | ok n -> n
+    | err _ -> 0
+
+let total : ref person -> u32 -> u32 :=
+  | p n -> n + p.age
+
+let main :=
+  | () -> (
+    let p := person (name := "Ada", age := 36);
+    println "${p.name} is ${p.age}";
+    println (num.fixed 3 (area (circle 1.5)));
+    println (num.fixed 2 (area (rect (3, 4.5))));
+    println "${kind 0} ${kind 7} ${kind 8}";
+    println "collatz 27 takes ${collatz 0 27} steps";
+    let pair := (number "42", "x");
+    match pair with
+      | (n, tag) -> println "${n} ${tag}";
+    // f32 と f64 の演算。f64.of_f32 / f64.to_f32 で変換する。
+    let a := f32 1.5;
+    let b := a * f32 3;
+    println (num.fixed 4 (math.exp (f64.of_f32 b)));
+    println "${f64.shown (math.sqrt 2)} ${bits.u32 b}";
+    let m := u32 17;
+    println "${div m 5} ${mod m 5} ${m >> 2}";
+    match host.argument 0 with
+      | some first -> println "argument: ${first}"
+      | none -> println "no argument";
+    success
+  )

@@ -1,0 +1,19 @@
+// env.deps.nlp.llm.llmjudge: 問題 47、48 で川柳を LLM に採点させるための部品。
+let env.core.(
+  effect.(diverge, fail, state),
+  failure.(oom),
+  mem.(alloc, mut, ref),
+  text.(str, string),
+)
+let env.std.(text.builder, text.builder.(builder))
+
+let {pub} request := "次の川柳の面白さを1から10の整数で評価してください(1が最低、10が最高)。点数の数字だけを答えてください。"
+
+// 採点を頼む user の発言の本文を組み立てる。suffix は川柳の末尾に足す文。
+let {pub} ask : ref string -> str -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | poem suffix out -> (
+    builder.add request out;
+    builder.add "\n\n川柳: " out;
+    builder.add (string.view poem) out;
+    builder.add suffix out
+  )

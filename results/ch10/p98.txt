@@ -1,0 +1,9 @@
+$ lyr run --memory 1024 src/ch10/p98.lyr
+train 4000 examples, dev 872 examples, 2655360 trainable parameters
+before: dev accuracy 0.6227 (543/872), right word is the most likely token: 542/872
+epoch 1: train cross entropy 0.4635
+  after: dev accuracy 0.8589 (749/872), right word is the most likely token: 749/872
+epoch 2: train cross entropy 0.3868
+  after: dev accuracy 0.8612 (751/872), right word is the most likely token: 751/872
+epoch 3: train cross entropy 0.3471
+  after: dev accuracy 0.8681 (757/872), right word is the most likely token: 757/872

@@ -1,0 +1,270 @@
+// env.deps.nlp.llm.llmjm: 問題 42、43 の JMMLU (日本史、150 問) の読み込みと、実験設定ごとの採点。
+//
+// 問題ごとに「次の 1 トークン」の位置で 4 つの記号のロジットを取り出し、最大のものを解答とする。
+// モデルの計算は src/ch05/score.lyr を複数プロセスで動かして分担する。
+let env.core.(
+  arith.(div, mod),
+  array.(slice, vec),
+  effect.(attempt, diverge, fail, log, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  option.(none, some),
+  result.(err, ok),
+  task.(async),
+  text.(str, string),
+)
+let env.deps.nlp.llm.bpe
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.util.tio
+let env.std.(fs, host.(program, with_argument), io.(println), process, text, text.builder, text.builder.(builder), vec)
+
+let r := arena 4000000000
+
+// ---- 実験設定 ----
+// base: 元のまま / to_d, to_a: 正解を D (A) の位置に入れ替える / kana, digit: 記号を ア〜エ、1〜4 にする
+// english: 指示文を英語にする
+
+let instruction : str -> str :=
+  | "english" -> "Answer the following question about Japanese history. Output only the letter of the correct choice."
+  | _ -> "次の日本史の4択問題に答えてください。正しい選択肢の記号を1文字だけ出力してください。"
+
+let symbol : str -> u32 -> str :=
+  | "kana" 0 -> "ア"
+  | "kana" 1 -> "イ"
+  | "kana" 2 -> "ウ"
+  | "kana" _ -> "エ"
+  | "digit" 0 -> "1"
+  | "digit" 1 -> "2"
+  | "digit" 2 -> "3"
+  | "digit" _ -> "4"
+  | _ 0 -> "A"
+  | _ 1 -> "B"
+  | _ 2 -> "C"
+  | _ _ -> "D"
+
+// 正解の位置 gold を移す先。それ以外の設定では動かさない。
+let destination : str -> u32 -> u32 :=
+  | "to_d" _ -> 3
+  | "to_a" _ -> 0
+  | _ gold -> gold
+
+// 正解を移すときは、移動先の選択肢と入れ替える。k 番目に表示する選択肢の番号を返す。
+let source : u32 -> u32 -> u32 -> u32 :=
+  | k gold to when k = to -> gold
+  | k gold to when k = gold -> to
+  | k _ _ -> k
+
+// ---- CSV ----
+
+// 先頭の欄と残りに分ける。引用符で囲まれた欄は中のカンマを区切りにしない。
+let field : str -> (str, str) / diverge :=
+  | line -> match text.cut "\"" line with
+    | some (before, body) when text.byte_len before = 0 -> (
+      match text.cut "\"," body with
+        | some pair -> pair
+        | none -> (line, "")
+    )
+    | _ -> (
+      match text.cut "," line with
+        | some pair -> pair
+        | none -> (line, "")
+    )
+
+let number_of : str -> u32 :=
+  | "A" -> 0
+  | "B" -> 1
+  | "C" -> 2
+  | _ -> 3
+
+// 1 行 = 問題文, 選択肢 4 つ, 正解の記号。欄を 6 つずつ cells に積む。
+let fields : u32 -> str -> mut (vec string) -> () / alloc, fail oom, state, diverge :=
+  | left line cells when 1 < left -> (
+    match field line with
+      | (head, rest) -> (
+        let _ := vec.push "${head}" cells;
+        fields (left - 1) rest cells
+      )
+  )
+  | _ line cells -> (
+    let _ := vec.push "${text.trim line}" cells;
+    ()
+  )
+
+let lines : str -> mut (vec string) -> () / alloc, fail oom, state, diverge :=
+  | body cells -> (
+    match text.cut "\n" body with
+      | some (line, rest) -> (
+        fields 6 line cells;
+        lines rest cells
+      )
+      | none -> (
+        match text.byte_len (text.trim body) with
+          | 0 -> ()
+          | _ -> fields 6 body cells
+      )
+  )
+
+let {pub} read : mut (vec string) -> () / alloc, fail oom, fs.read, log, state, diverge :=
+  | cells -> (
+    let path := "${"data/jmmlu/japanese_history.csv"}";
+    match fs.read_to_string (ref path) with
+      | ok content -> lines (string.view content) cells
+      | err _ -> println "data/jmmlu/japanese_history.csv is missing"
+  )
+
+// ---- プロンプト ----
+
+let cell : u32 -> ref (vec string) -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | i cells out when i < vec.len cells -> builder.add (string.view cells[i]) out
+  | _ _ _ -> ()
+
+let {pub} prefix : str -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | setting out -> (
+    builder.add "<|im_start|>system\nYou are Qwen, created by Alibaba Cloud. You are a helpful assistant.<|im_end|>\n<|im_start|>user\n" out;
+    builder.add (instruction setting) out;
+    builder.add "\n\n問題: " out
+  )
+
+let choice : str -> u32 -> u32 -> u32 -> ref (vec string) -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | setting k row gold cells out when k < 4 -> (
+    builder.add "\n" out;
+    builder.add (symbol setting k) out;
+    builder.add ". " out;
+    let from := source k gold (destination setting gold);
+    cell (row * 6 + 1 + from) cells out;
+    choice setting (k + 1) row gold cells out
+  )
+  | _ _ _ _ _ _ -> ()
+
+// row 番目の問題の、接頭辞より後ろの部分。
+let {pub} rest : str -> u32 -> u32 -> ref (vec string) -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | setting row gold cells out -> (
+    cell (row * 6) cells out;
+    choice setting 0 row gold cells out;
+    builder.add "<|im_end|>\n<|im_start|>assistant\n答え：" out
+  )
+
+let {pub} gold_of : u32 -> ref (vec string) -> u32 / diverge :=
+  | row cells when row * 6 + 5 < vec.len cells -> number_of (string.view cells[row * 6 + 5])
+  | _ _ -> 3
+
+// ---- トークン列のファイル ----
+
+let push : u32 -> mut (vec f32) -> () / alloc, fail oom, state :=
+  | n out -> (let _ := vec.push (fmath.of_u32 n) out; ())
+
+let push_ids : u32 -> ref (vec u32) -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | i ids out when i < vec.len ids -> (
+    push ids[i] out;
+    push_ids (i + 1) ids out
+  )
+  | _ _ _ -> ()
+
+let record : str -> ref bpe.tok -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | body t out -> (
+    let ids := mut (vec.empty_in r ());
+    bpe.encode body ids t;
+    push (vec.len ids) out;
+    push_ids 0 ids out
+  )
+
+let labels : str -> u32 -> ref bpe.tok -> mut (vec f32) -> () / alloc, fail oom, state, log, diverge :=
+  | setting k t out when k < 4 -> (
+    let ids := mut (vec.empty_in r ());
+    bpe.encode (symbol setting k) ids t;
+    match vec.len ids with
+      | 1 -> ()
+      | _ -> println "a label symbol is not a single token";
+    push_first ids out;
+    labels setting (k + 1) t out
+  )
+  | _ _ _ _ -> ()
+
+let push_first : ref (vec u32) -> mut (vec f32) -> () / alloc, fail oom, state :=
+  | ids out when 0 < vec.len ids -> push ids[0] out
+  | _ _ -> ()
+
+// 事例ごとの [正解の位置, 長さ, トークン...]
+let examples : str -> u32 -> u32 -> ref (vec string) -> ref bpe.tok -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | setting row n cells t out when row < n -> (
+    let gold := gold_of row cells;
+    push (destination setting gold) out;
+    let body := mut (builder.empty_in r);
+    rest setting row gold cells body;
+    record (builder.view body) t out;
+    examples setting (row + 1) n cells t out
+  )
+  | _ _ _ _ _ _ -> ()
+
+// data/llm/j_SETTING.f32 = [記号のトークン 4 つ, 接頭辞の長さ, 接頭辞..., 事例...]
+let {pub} encode : str -> u32 -> ref (vec string) -> ref bpe.tok -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.write, log, state, diverge :=
+  | setting n cells t -> (
+    let out := mut (vec.empty_in r ());
+    labels setting 0 t out;
+    let head := mut (builder.empty_in r);
+    prefix setting head;
+    record (builder.view head) t out;
+    examples setting 0 n cells t out;
+    let path := "data/llm/j_${setting}.f32";
+    match tio.save (ref path) 0 (vec.len out) out with
+      | ok () -> ()
+      | err _ -> println "cannot write the token file"
+  )
+
+// ---- 並列実行 ----
+
+let goal : str -> u32 -> u32 -> u32 -> () / async, process, fail u32, alloc, fail oom :=
+  | setting n workers k -> (
+    let command := program ".work/bin/ch05_score" |> with_argument "${setting}"
+      |> with_argument "${workers}" |> with_argument "${n} ${k}";
+    match process.output command with
+      | ok done -> ()
+      | err _ -> fail k
+  )
+
+// n 問を workers 個のプロセスに分けて採点する(1 プロセスは約 550 MB)。
+let {pub} run : str -> u32 -> u32 -> () / alloc, fail oom, async, process, log, state, diverge :=
+  | setting n workers -> match with attempt (process.spread workers workers (| (k : u32) -> goal setting n workers k)) with
+    | ok _ -> ()
+    | err _ -> println "a worker failed (build src/ch05/score.lyr first)"
+
+// ---- 結果 ----
+
+// 行は [z0, z1, z2, z3, 正解の位置, 語彙全体の最大が記号だったか]
+let {pub} width := 6
+
+let parts : u32 -> u32 -> str -> mut (vec (vec f32)) -> () / alloc, fail oom, fs.read, log, state, diverge :=
+  | k workers setting out when k < workers -> (
+    let one := mut (vec.empty_in r ());
+    let path := "data/llm/j_${setting}_${k}.out";
+    match tio.load (ref path) one with
+      | ok _ -> ()
+      | err _ -> println "a result file is missing";
+    let _ := vec.push one out;
+    parts (k + 1) workers setting out
+  )
+  | _ _ _ _ -> ()
+
+let copy : u32 -> u32 -> ref (vec f32) -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | left at src out when 0 < left -> (
+    let _ := vec.push src[at] out;
+    copy (left - 1) (at + 1) src out
+  )
+  | _ _ _ _ -> ()
+
+let interleave : u32 -> u32 -> u32 -> ref (vec (vec f32)) -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i n workers all out when (i < n) && (0 < workers) -> (
+    let part := mod i workers;
+    copy width (div i workers * width) all[part] out;
+    interleave (i + 1) n workers all out
+  )
+  | _ _ _ _ _ -> ()
+
+// workers 個に分けて書かれた n 事例の行を、事例の順に out へ読み込む。
+let {pub} results : str -> u32 -> u32 -> mut (vec f32) -> () / alloc, fail oom, fail bounds, fs.read, log, state, diverge :=
+  | setting n workers out -> (
+    let all := mut (vec.empty_in r ());
+    parts 0 workers setting all;
+    interleave 0 n workers all out
+  )

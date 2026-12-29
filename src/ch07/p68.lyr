@@ -1,0 +1,86 @@
+// 68. 重みの大きい 20 個と小さい 20 個。
+let env.core.(
+  arith.(bits),
+  array.(slice, vec),
+  bool.(true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, f64, u32),
+  option.(none, some),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.deps.nlp.util.num
+let env.deps.nlp.ml.sst
+let env.std.(host.(success), io.(println), cmp.(by, words), fmt, num.f64, vec)
+
+let r := arena 4000000000
+let answer : mut sst.vocab -> mut sst.data -> mut sst.data -> mut sst.model -> () / alloc, fail oom, fail bounds, log, state, diverge :=
+  | v train dev m -> (
+    let order := mut (vec.empty_in r ());
+    collect 0 m order;
+    vec.sort ascending order;
+    println "top 20 (positive):";
+    top 1 (vec.len order) v order;
+    println "bottom 20 (negative):";
+    bottom 0 v order
+  )
+
+let entry := (weight : f32, id : u32)
+
+let collect : u32 -> ref sst.model -> mut (vec entry) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i m out when i < vec.len m.w -> (
+    let _ := vec.push (entry (weight := m.w[i], id := i)) out;
+    collect (i + 1) m out
+  )
+  | _ _ _ -> ()
+
+// f32 のビット列を、数値と同じ大小順になる u32 に変換する。
+let rank_of : f32 -> u32 :=
+  | x -> key_of (bits.u32 x)
+
+let key_of : u32 -> u32 :=
+  | w when w < 2147483648 -> (w | 2147483648)
+  | w -> 4294967295 - w
+
+let ascending :=
+  words |> by (| (e : ref entry) -> rank_of e.weight)
+
+let show : u32 -> u32 -> ref sst.vocab -> ref (vec entry) -> () / alloc, fail oom, fail bounds, log, diverge :=
+  | rank k v order -> (
+    let id := order[k].id;
+    println "${fmt.right 4 "${rank}"}  ${num.fixed 4 (f64.of_f32 order[k].weight)}  ${v.words[id]}"
+  )
+
+let top : u32 -> u32 -> ref sst.vocab -> ref (vec entry) -> () / alloc, fail oom, fail bounds, log, diverge :=
+  | rank n v order when rank <= 20 && rank <= n -> (
+    show rank (n - rank) v order;
+    top (rank + 1) n v order
+  )
+  | _ _ _ _ -> ()
+
+let bottom : u32 -> ref sst.vocab -> ref (vec entry) -> () / alloc, fail oom, fail bounds, log, diverge :=
+  | k v order when k < 20 -> (
+    show (k + 1) k v order;
+    bottom (k + 1) v order
+  )
+  | _ _ _ -> ()
+
+// train と dev のデータと、p62 が保存したモデルを用意して本体を呼ぶ。
+let main :=
+  | () -> (
+    let v := mut (sst.new_vocab ());
+    let train := mut (sst.new_data ());
+    let dev := mut (sst.new_data ());
+    match sst.load_both v train dev with
+      | ok () -> (
+        let m := mut (sst.new_model (vec.len v.words));
+        let path := "${"data/ch07_model.f32"}";
+        match sst.load_model (ref path) m with
+          | ok true -> answer v train dev m
+          | _ -> println "run p62 first"
+      )
+      | err _ -> println "run p60 first";
+    success
+  )

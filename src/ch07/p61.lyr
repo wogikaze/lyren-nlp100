@@ -1,0 +1,80 @@
+let env.core.(
+  array.(slice, vec),
+  bool.(bool, false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, f64, u32),
+  option.(none, some),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.deps.nlp.util.num
+let env.deps.nlp.ml.sst
+let env.std.(host.(success), io.(println), num.f64, text, vec)
+
+let r := arena 4000000000
+
+// 事例 i の特徴を Python の辞書の形にする。
+let features : u32 -> u32 -> string -> ref sst.vocab -> ref sst.data -> string / alloc, fail oom, fail bounds, diverge :=
+  | j end made v d when j < end -> (
+    let id := d.ids[j];
+    let count := count_of d.counts[j];
+    let gap := match str.len (string.view made) with
+      | 0 -> ""
+      | _ -> ", ";
+    let next := entry made gap id count v;
+    features (j + 1) end next v d
+  )
+  | _ _ made _ _ -> made
+
+let entry : string -> str -> u32 -> string -> ref sst.vocab -> string / alloc, fail oom, fail bounds :=
+  | made gap id count v -> (
+    let mark := quote_of (text.has "'" (string.view v.words[id]));
+    "${made}${gap}${mark}${v.words[id]}${mark}: ${count}"
+  )
+
+// Python は ' を含む文字列を二重引用符で囲む。
+let quote_of : bool -> str :=
+  | true -> "\""
+  | false -> "'"
+
+let count_of : f32 -> string / alloc, fail oom, diverge :=
+  | c -> num.fixed 1 (f64.of_f32 c) |> drop_tail
+
+// "2.0" を "2" にする。
+let drop_tail : string -> string / alloc, fail oom :=
+  | s -> match text.cut "." (string.view s) with
+    | some (whole, _) -> "${whole}"
+    | none -> "${s}"
+
+let show : u32 -> ref sst.vocab -> ref sst.data -> () / alloc, fail oom, fail bounds, log, diverge :=
+  | i v d -> (
+    let from := d.start[i];
+    let to := d.start[i + 1];
+    let made := features from to "" v d;
+    text_and_label i made d
+  )
+
+let text_and_label : u32 -> string -> ref sst.data -> () / fail bounds, log, alloc, fail oom :=
+  | i made d -> (
+    let mark := quote_of (text.has "'" (string.view d.texts[i]));
+    println "{'text': ${mark}${d.texts[i]}${mark}, 'label': '${d.labels[i]}', 'feature': {${made}}}"
+  )
+
+let main :=
+  | () -> (
+    let v := mut (sst.new_vocab ());
+    let train := mut (sst.new_data ());
+    let dev := mut (sst.new_data ());
+    match sst.load_both v train dev with
+      | ok () -> (
+        println "train: ${sst.size train} examples, dev: ${sst.size dev} examples, vocabulary: ${vec.len v.words} words";
+        println "first example of train:";
+        show 0 v train;
+        println "first example of dev:";
+        show 0 v dev
+      )
+      | err _ -> println "run p60 first";
+    success
+  )

@@ -1,0 +1,38 @@
+// env.deps.nlp.embed.cosine: 1 本の vec に並べた文ベクトルの、全組み合わせのコサイン類似度を表示する。
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, log),
+  failure.(bounds, oom),
+  mem.(alloc, ref),
+  num.(f32, u32),
+)
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.ml.la
+let env.std.(io.(println), vec)
+
+// 幅 h のベクトル i と j のコサイン類似度。
+let {pub} between : u32 -> u32 -> u32 -> ref (vec f32) -> f32 / fail bounds, diverge :=
+  | h i j v -> (
+    let xy := la.dot h (i * h) v (j * h) v (f32 0.0);
+    let xx := la.dot h (i * h) v (i * h) v (f32 0.0);
+    let yy := la.dot h (j * h) v (j * h) v (f32 0.0);
+    xy / (fmath.sqrt xx * fmath.sqrt yy)
+  )
+
+// names の順に並んだベクトルの全ペア(i < j)を表示する。
+let {pub} pairs : u32 -> u32 -> u32 -> ref (vec f32) -> () / alloc, fail oom, fail bounds, log, diverge :=
+  | h count i v when i < count -> (
+    partners h count i (i + 1) v;
+    pairs h count (i + 1) v
+  )
+  | _ _ _ _ -> ()
+
+let partners : u32 -> u32 -> u32 -> u32 -> ref (vec f32) -> () / alloc, fail oom, fail bounds, log, diverge :=
+  | h count i j v when j < count -> (
+    let score := fmath.shown4 (between h i j v);
+    let a := i + 1;
+    let b := j + 1;
+    println "文${a} - 文${b}: ${score}";
+    partners h count i (j + 1) v
+  )
+  | _ _ _ _ _ -> ()

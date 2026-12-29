@@ -1,0 +1,57 @@
+// 87 と 89 の子プロセス。引数は head(分類ヘッドの種類)、ランク、ラウンド。
+let env.core.(
+  array.(vec),
+  bool.(false, true),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(u32, u64),
+  option.(none, some),
+  result.(err, ok),
+  text.(string),
+)
+let env.deps.nlp.bert.bertjob
+let env.deps.nlp.bert.bertnet
+let env.deps.nlp.bert.berttrain
+let env.deps.nlp.ml.sstids
+let env.deps.nlp.util.tio
+let env.std.(host, host.(success), parse, text, vec)
+
+let r := arena 4000000000
+
+let number : u32 -> u32 / io, alloc, fail oom :=
+  | i -> match host.argument i with
+    | none -> 0
+    | some a -> match parse.natural 1000000 (string.view a) with
+      | ok n when n <= 1000000 -> small n
+      | _ -> 0
+
+let small : u64 -> u32 :=
+  | n when n <= 1000000 -> u32 n
+  | _ -> 0
+
+let with_words : u32 -> u32 -> ref bertjob.job -> ref bertnet.shape -> ref sstids.set -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, state, diverge :=
+  | rank round j n train -> (
+    let words := mut (vec.empty_in r ());
+    let path := "${"data/ch09/words.f32"}";
+    match tio.load (ref path) words with
+      | ok _ -> berttrain.work rank round j n train words
+      | err _ -> ()
+  )
+
+let run : u32 -> u32 -> u32 -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, state, diverge :=
+  | head rank round -> (
+    let j := bertjob.job_of head;
+    let n := bertnet.shape (h := 256, layers := 4, size := 30522, head := head);
+    let train := mut (sstids.new_set ());
+    let path := "${"data/ch09/train.f32"}";
+    match sstids.load (ref path) train with
+      | true -> with_words rank round (ref j) (ref n) train
+      | false -> ()
+  )
+
+let main :=
+  | () -> (
+    run (number 0) (number 1) (number 2);
+    success
+  )

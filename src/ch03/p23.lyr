@@ -1,0 +1,51 @@
+// 23. セクション名とそのレベル: == x == はレベル 1、=== x === はレベル 2、...
+let env.core.effect.(attempt, diverge, fail, log, state)
+let env.core.failure.(oom)
+let env.core.mem.(alloc, arena, mut, ref)
+let env.core.num.(u32)
+let env.core.option.(some)
+let env.core.result.(err, ok)
+let env.core.text.(str, string)
+let env.std.(fs, host.(success), io.(println), list, list.(cons, list, nil), regex, regex.(hit))
+
+let r := arena 4000000000
+
+let uk : () -> string / alloc, fail oom, fs.read :=
+  | () -> (
+    let path := "${"data/uk.txt"}";
+    match fs.read_to_string (ref path) with
+      | ok body -> body
+      | err _ -> ""
+  )
+
+// 正規表現のコンパイルは 1 回だけ。`fold` が先頭からすべての一致をたどる。
+let search : str -> () / alloc, fail oom, fail regex.problem, state, diverge, log :=
+  | body -> (
+    let pattern := mut (regex.parse_in r raw "(?m)^(={2,})[ \t]*([^=\n]+?)[ \t]*={2,}[ \t]*$");
+    let found := regex.fold (collect) nil body pattern;
+    list.reverse found |> list.fold (show body pattern) ()
+  )
+
+// 一致のグループは検索の後で取り出す (検索中は正規表現が借用されている)。
+let collect : list hit -> hit -> list hit / alloc, fail oom :=
+  | seen found -> cons (found, seen)
+
+let show : str -> mut regex.regex -> () -> hit -> () / alloc, fail oom, state, diverge, log :=
+  | body pattern () found -> (
+    let groups := regex.groups_of found body pattern;
+    match (regex.group 1 groups, regex.group 2 groups) with
+      | (some marks, some name) -> println "${level (str.len (regex.part marks body))} ${regex.part name body}"
+      | _ -> ()
+  )
+
+// = の個数から 1 を引いた値。
+let level : u32 -> u32 :=
+  | n when 0 < n -> n - 1
+  | _ -> 0
+
+let main :=
+  | () -> (
+    let body := uk ();
+    let _ := with (attempt regex.problem) (search (string.view body));
+    success
+  )

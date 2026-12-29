@@ -1,0 +1,30 @@
+$ rm -rf data/ch02/split && mkdir -p data/ch02/split
+$ split -l 278 -d $F data/ch02/split/x
+$ wc -l data/ch02/split/x*
+  278 data/ch02/split/x00
+  278 data/ch02/split/x01
+  278 data/ch02/split/x02
+  278 data/ch02/split/x03
+  278 data/ch02/split/x04
+  278 data/ch02/split/x05
+  278 data/ch02/split/x06
+  278 data/ch02/split/x07
+  278 data/ch02/split/x08
+  278 data/ch02/split/x09
+ 2780 total
+$ for f in data/ch02/split/x*; do cmp $f data/ch02/p15/${f##*/} || exit 1; done && echo "10 files: same"
+10 files: same
+$ cat data/ch02/p15/x* | cmp - $F && echo "concatenation: same as the input"
+concatenation: same as the input
+$ split -n l/10 -d $F data/ch02/split/n && wc -l data/ch02/split/n*
+  294 data/ch02/split/n00
+  292 data/ch02/split/n01
+  279 data/ch02/split/n02
+  275 data/ch02/split/n03
+  277 data/ch02/split/n04
+  279 data/ch02/split/n05
+  273 data/ch02/split/n06
+  267 data/ch02/split/n07
+  268 data/ch02/split/n08
+  276 data/ch02/split/n09
+ 2780 total

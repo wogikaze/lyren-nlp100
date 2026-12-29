@@ -1,0 +1,17 @@
+let env.core.(
+  effect.(fail),
+  failure.(oom),
+  mem.(alloc),
+  num.(f64, u32),
+  text.(str, string),
+)
+let env.std.(host.(success), io.(println), num.f64)
+
+let sentence : u32 -> str -> f64 -> string / alloc, fail oom :=
+  | x y z -> "${x}時の${y}は${f64.shown z}"
+
+let main :=
+  | () -> (
+    println (sentence 12 "気温" 22.4);
+    success
+  )

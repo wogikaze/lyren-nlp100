@@ -1,0 +1,67 @@
+// 60. SST-2 を取得し、train.tsv と dev.tsv のラベルを数える。
+let env.core.(
+  array.(vec),
+  bool.(false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(u32),
+  result.(err, ok),
+  task.(async),
+  text.(string),
+)
+let env.deps.nlp.ml.sst
+let env.std.(fs, host.(success, tool, with_argument), io.(println), process, vec)
+
+let r := arena 4000000000
+
+// データがまだなければダウンロードして展開する。
+let fetch : () -> () / alloc, fail oom, async, process, fs.read, log :=
+  | () -> (
+    let marker := "${"data/SST-2/train.tsv"}";
+    match fs.exists (ref marker) with
+      | true -> ()
+      | false -> (
+        let curl := tool "curl" |> with_argument "-sSfL" |> with_argument "--create-dirs" |> with_argument "-o"
+          |> with_argument "data/dl/SST-2.zip" |> with_argument "https://dl.fbaipublicfiles.com/glue/data/SST-2.zip";
+        match process.run curl with
+          | ok 0 -> unzip ()
+          | _ -> println "download failed"
+      )
+  )
+
+let unzip : () -> () / alloc, fail oom, async, process, log :=
+  | () -> (
+    let command := tool "unzip" |> with_argument "-q" |> with_argument "-o" |> with_argument "data/dl/SST-2.zip"
+      |> with_argument "-d" |> with_argument "data";
+    match process.run command with
+      | ok 0 -> ()
+      | _ -> println "unzip failed"
+  )
+
+let positives : u32 -> u32 -> ref sst.data -> u32 / diverge :=
+  | i n d when i < vec.len d.labels -> positives (i + 1) (n + d.labels[i]) d
+  | _ n _ -> n
+
+let report : string -> ref string -> () / alloc, fail oom, fail bounds, fs.read, log, state, diverge :=
+  | name path -> (
+    let v := mut (sst.new_vocab ());
+    let d := mut (sst.new_data ());
+    match sst.load path v d with
+      | ok () -> (
+        let all := sst.size d;
+        let pos := positives 0 0 d;
+        println "${name}: positive (1) ${pos}, negative (0) ${all - pos}, total ${all}"
+      )
+      | err _ -> println "cannot read"
+  )
+
+let main :=
+  | () -> (
+    fetch ();
+    let a := "${"data/SST-2/train.tsv"}";
+    let b := "${"data/SST-2/dev.tsv"}";
+    report "train.tsv" (ref a);
+    report "dev.tsv  " (ref b);
+    success
+  )

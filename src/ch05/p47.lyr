@@ -1,0 +1,47 @@
+// 47. LLM を審査員にして、問題 46 の川柳の面白さを 10 段階で評価させる。
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  text.(str, string),
+)
+let env.deps.nlp.llm.bpe
+let env.deps.nlp.llm.llm
+let env.deps.nlp.llm.llmchat
+let env.deps.nlp.llm.llmgen
+let env.deps.nlp.llm.llmjudge
+let env.deps.nlp.llm.llmpoem
+let env.std.(host.(success), io.(println), text.builder, vec)
+
+let r := arena 4000000000
+
+let judge : u32 -> ref (vec string) -> mut llm.model -> ref bpe.tok -> () / alloc, fail oom, fail bounds, state, log, diverge :=
+  | i poems m t when i < vec.len poems -> (
+    let chat := mut (builder.empty_in r);
+    llmchat.begin chat;
+    let body := mut (builder.empty_in r);
+    llmjudge.ask poems[i] "" body;
+    llmgen.turn "user" (builder.view body) chat;
+    let reply := mut (builder.empty_in r);
+    llmchat.respond (ref (llmchat.greedy 30)) chat reply m t;
+    let number := i + 1;
+    println "${number}. ${string.view poems[i]}";
+    println "   judge: ${builder.view reply}";
+    judge (i + 1) poems m t
+  )
+  | _ _ _ _ -> ()
+
+let main :=
+  | () -> (
+    let t := mut (bpe.new ());
+    let m := mut (llm.new ());
+    llmchat.load 512 t m;
+    let poems := mut (vec.empty_in r ());
+    llmpoem.poems poems;
+    println "request: ${llmjudge.request}";
+    println "";
+    judge 0 poems m t;
+    success
+  )

@@ -1,0 +1,222 @@
+// lex.sorted.tsv と matrix.def -> data/unidic/bin にある lib/ja/morph.lyr のバイナリ辞書:
+//   surf    全表層形を続けて並べたもの          soff   各表層形の開始位置 (u32) と終端
+//   first   各表層形の最初のエントリ番号 (u32) と、エントリ総数
+//   ent     エントリごと: u32 左 | 右 << 16、コスト + 32768、品詞番号、lemma 内のオフセット
+//   lemma   "lemma<TAB>orthBase<LF>"            pos    品詞を 1 行に 1 つ
+//   matrix  i16 の連接コスト。添字は 左の単語の右文脈 ID + size * 右の単語の左文脈 ID
+let env.core.(
+  array.(slice, vec),
+  bool.(bool, decide_bool, false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(u32, u64, u8, i64),
+  option.(none, some),
+  result.(err, ok, result),
+  text.(bytes, str, string),
+)
+let env.deps.nlp.util.keys
+let env.std.(fs, hash_map, hash_map.(hash_map), host.(io_error, success), io.(println), parse, text, text.scan, vec)
+
+let r := arena 4000000000
+
+let tables := (
+  surf   : vec u8,
+  soff   : vec u8,
+  first  : vec u8,
+  ent    : vec u8,
+  lemma  : vec u8,
+  pos    : vec u8,
+  last   : vec u8,
+  seen   : hash_map string u32,
+)
+
+let put32 : u32 -> mut (vec u8) -> () / alloc, fail oom, state :=
+  | x out -> (
+    let _ := vec.push (u8 (x & 255)) out;
+    let _ := vec.push (u8 ((x >> 8) & 255)) out;
+    let _ := vec.push (u8 ((x >> 16) & 255)) out;
+    let _ := vec.push (u8 (x >> 24)) out;
+    ()
+  )
+
+let puts : str -> mut (vec u8) -> () / alloc, fail oom, state :=
+  | s out -> (let _ := vec.append (str.bytes s) out; ())
+
+let number : str -> u32 :=
+  | s -> match parse.natural 100000000 s with
+    | ok n when n <= 100000000 -> u32_of n
+    | _ -> 0
+
+let u32_of : u64 -> u32 :=
+  | n when n <= 100000000 -> u32 n
+  | _ -> 0
+
+let signed : str -> u32 :=
+  | s -> match parse.whole (0 - 32768) 32767 s with
+    | ok n -> biased (n + 32768)
+    | err _ -> 32768
+
+let biased : i64 -> u32 :=
+  | n when 0 <= n && n <= 65535 -> u32 n
+  | _ -> 32768
+
+let column : str -> (str, str) :=
+  | line -> match text.cut "\t" line with
+    | some (a, b) -> (a, b)
+    | none -> (line, "")
+
+// 表層形が直前の行と同じかどうか。
+let same_bytes : u32 -> bytes -> ref (vec u8) -> bool / diverge :=
+  | i s last when i < slice.len s && i < vec.len last -> (
+    match decide_bool (s[i] = last[i]) with
+      | true -> same_bytes (i + 1) s last
+      | false -> false
+  )
+  | i s _ when i < slice.len s -> false
+  | _ _ _ -> true
+
+let differs : bool -> bool :=
+  | true -> false
+  | false -> true
+
+let is_new : u32 -> str -> ref (vec u8) -> bool / diverge :=
+  | 0 _ _ -> true
+  | _ s last when str.len s = vec.len last -> differs (same_bytes 0 (str.bytes s) last)
+  | _ _ _ -> true
+
+let pos_id : str -> mut tables -> u32 / alloc, fail oom, state, diverge :=
+  | p t -> (
+    let key := "${p}";
+    match hash_map.get keys.hash_of keys.same (ref key) t.seen with
+      | some n -> n + 0
+      | none -> (
+        let n := hash_map.size t.seen;
+        let _ := hash_map.insert keys.hash_of keys.same "${p}" n t.seen;
+        puts p t.pos;
+        puts "\n" t.pos;
+        n
+      )
+  )
+
+let new_surface : str -> u32 -> mut tables -> () / alloc, fail oom, state :=
+  | s count t -> (
+    put32 (vec.len t.surf) t.soff;
+    put32 count t.first;
+    puts s t.surf;
+    vec.truncate 0 t.last;
+    puts s t.last
+  )
+
+let entry : mut tables -> u32 -> str -> u32 / alloc, fail oom, state, diverge :=
+  | t count line -> match column line with
+    | (s, a) -> (
+      match is_new count s t.last with
+        | true -> new_surface s count t
+        | false -> ();
+      entry_rest a t;
+      count + 1
+    )
+
+let entry_rest : str -> mut tables -> () / alloc, fail oom, state, diverge :=
+  | a t -> match column a with
+    | (lid, b) -> match column b with
+      | (rid, c) -> match column c with
+        | (cost, d) -> match column d with
+          | (p, e) -> (
+            put32 (number lid | (number rid << 16)) t.ent;
+            put32 (signed cost) t.ent;
+            put32 (pos_id p t) t.ent;
+            put32 (vec.len t.lemma) t.ent;
+            puts e t.lemma;
+            puts "\n" t.lemma
+          )
+
+let save : str -> ref (vec u8) -> () / alloc, fail oom, fs.write, log :=
+  | name data -> (
+    let path := "data/unidic/bin/${name}";
+    match fs.write (ref path) (vec.view data) with
+      | ok _ -> ()
+      | err _ -> println "cannot write ${name}"
+  )
+
+let lex : mut tables -> ref fs.handle -> result u32 io_error / alloc, fail oom, fs.read, state, diverge :=
+  | t file -> (
+    let s := mut (scan.empty_in r ());
+    scan.lines (entry t) 0 (fs.read_from file) s
+  )
+
+let finish : u32 -> mut tables -> () / alloc, fail oom, state, fs.write, log :=
+  | count t -> (
+    put32 (vec.len t.surf) t.soff;
+    put32 count t.first;
+    save "surf" t.surf;
+    save "soff" t.soff;
+    save "first" t.first;
+    save "ent" t.ent;
+    save "lemma" t.lemma;
+    save "pos" t.pos
+  )
+
+let cell : mut (vec u8) -> u32 -> str -> u32 / state, fail bounds :=
+  | m n line -> match column_space line with
+    | (a, b) -> match column_space b with
+      | (b1, c) -> (
+        match decide_bool (str.len c = 0) with
+          | true -> ()
+          | false -> put16 (2 * (number a + 5981 * number b1)) (signed c) m;
+        n + 1
+      )
+
+let column_space : str -> (str, str) :=
+  | line -> match text.cut " " line with
+    | some (a, b) -> (a, b)
+    | none -> (line, "")
+
+let put16 : u32 -> u32 -> mut (vec u8) -> () / state, fail bounds :=
+  | at biased m -> (
+    let x := (biased + 32768) & 65535;
+    m[at] := u8 (x & 255);
+    m[at + 1] := u8 (x >> 8);
+  )
+
+let matrix : mut (vec u8) -> ref fs.handle -> result u32 io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | m file -> (
+    let s := mut (scan.empty_in r ());
+    scan.lines (cell m) 0 (fs.read_from file) s
+  )
+
+let build_matrix : () -> () / alloc, fail oom, fail bounds, fs.read, fs.write, state, log, diverge :=
+  | () -> (
+    let m := mut (vec.empty_in r ());
+    vec.fill (u8 0) 71544722 m;
+    let path := "${"data/unidic/unidic-mecab-2.1.2_src/matrix.def"}";
+    match fs.open path (matrix m) with
+      | ok n -> (println "matrix lines: ${n}"; save "matrix" m)
+      | err _ -> println "cannot read matrix.def"
+  )
+
+let build_lex : () -> () / alloc, fail oom, fs.read, fs.write, state, log, diverge :=
+  | () -> (
+    let t := mut (tables (
+      surf := vec.empty_in r (), soff := vec.empty_in r (), first := vec.empty_in r (),
+      ent := vec.empty_in r (), lemma := vec.empty_in r (), pos := vec.empty_in r (),
+      last := vec.empty_in r (), seen := hash_map.empty_in r
+    ));
+    let path := "${"data/unidic/lex.sorted.tsv"}";
+    match fs.open path (lex t) with
+      | ok n -> (
+        println "entries: ${n}, surface bytes: ${vec.len t.surf}, POS: ${hash_map.size t.seen}";
+        finish n t
+      )
+      | err _ -> println "cannot read lex.sorted.tsv"
+  )
+
+let main :=
+  | () -> (
+    let dir := "${"data/unidic/bin"}";
+    let _ := fs.create_dir_all (ref dir);
+    build_lex ();
+    build_matrix ();
+    success
+  )

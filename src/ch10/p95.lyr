@@ -1,0 +1,73 @@
+// 95. 問題 94 の応答に続けて 2 回目の問いかけをする(マルチターン)。
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  text.(str, string),
+)
+let env.deps.nlp.llm.bpe
+let env.deps.nlp.llm.llm
+let env.deps.nlp.llm.llmgen
+let env.std.(host.(success), io.(println), text.builder, vec)
+
+let r := arena 4000000000
+
+let question := "What do you call a sweet eaten after dinner?"
+
+let again := "Please give me the plural form of the word with its spelling in reverse order."
+
+// プロンプトを読み込んで応答を生成し、応答(<|im_end|> を除く)を reply に足す。
+let answer : str -> mut builder.builder -> mut llm.model -> ref bpe.tok -> () / alloc, fail oom, fail bounds, state, log, diverge :=
+  | prompt reply m t -> (
+    let ids := mut (vec.empty_in r ());
+    bpe.encode prompt ids t;
+    println "prompt (${vec.len ids} tokens):";
+    println "${prompt}";
+    llm.rewind 0 m;
+    llmgen.feed (vec.view ids) m;
+    let out := mut (vec.empty_in r ());
+    let probs := mut (vec.empty_in r ());
+    let h := llmgen.how (max := 80, temp := f32 0.0, top_k := 0, top_p := 100, seed := 1, eos := 2, eos2 := 0);
+    llmgen.generate (ref h) out probs m;
+    drop_end_mark out;
+    bpe.decode (vec.view out) reply t;
+    println "response:";
+    println "${builder.view reply}";
+    println ""
+  )
+
+let drop_end_mark : mut (vec u32) -> () / state, diverge :=
+  | out when 0 < vec.len out -> if_mark (vec.len out - 1) out
+  | _ -> ()
+
+let if_mark : u32 -> mut (vec u32) -> () / state :=
+  | i out when (i < vec.len out) && (out[i] = 2) -> vec.truncate i out
+  | _ _ -> ()
+
+let run : mut llm.model -> ref bpe.tok -> () / alloc, fail oom, fail bounds, state, log, diverge :=
+  | m t -> (
+    let chat := mut (builder.empty_in r);
+    llmgen.turn "system" (llmgen.default_system "smollm2") chat;
+    llmgen.turn "user" question chat;
+    let first := mut (builder.empty_in r);
+    let open_one := "${builder.view chat}<|im_start|>assistant\n";
+    answer (string.view open_one) first m t;
+    // 1 回目の応答を会話の履歴に加えて、次の問いかけを続ける
+    llmgen.turn "assistant" (builder.view first) chat;
+    llmgen.turn "user" again chat;
+    llmgen.open_turn chat;
+    let second := mut (builder.empty_in r);
+    answer (builder.view chat) second m t
+  )
+
+let main :=
+  | () -> (
+    let t := mut (bpe.new ());
+    bpe.load "smollm2" t;
+    let m := mut (llm.new ());
+    llm.load "smollm2" 512 m;
+    run m t;
+    success
+  )

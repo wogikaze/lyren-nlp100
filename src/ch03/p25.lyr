@@ -1,0 +1,39 @@
+// 25. テンプレート 基礎情報 のフィールドを辞書 (hash_map、ページ内の順) にする。
+let env.core.effect.(diverge, fail, log, state)
+let env.core.failure.(oom)
+let env.core.mem.(alloc, arena, mut, ref)
+let env.core.result.(err, ok)
+let env.core.text.(str, string)
+let env.deps.nlp.wiki.wiki
+let env.deps.nlp.util.keys
+let env.std.(fs, hash_map, host.(success), io.(println), list)
+
+let r := arena 4000000000
+
+let uk : () -> string / alloc, fail oom, fs.read :=
+  | () -> (
+    let path := "${"data/uk.txt"}";
+    match fs.read_to_string (ref path) with
+      | ok body -> body
+      | err _ -> ""
+  )
+
+// 1 つのフィールドを辞書に入れる。
+let store : mut (hash_map.hash_map string string) -> () -> (string, string) -> () / alloc, fail oom, state, diverge :=
+  | table () (name, value) -> (
+    let _ := hash_map.insert keys.hash_of keys.same name ("${value}") table;
+    ()
+  )
+
+let show : () -> ref string -> ref string -> () / log :=
+  | () name value -> println "${string.view name} = ${string.view value}"
+
+let main :=
+  | () -> (
+    let body := uk ();
+    let table : hash_map.hash_map string string := mut (hash_map.empty_in r);
+    wiki.infobox (string.view body) |> list.fold (store table) ();
+    hash_map.look show () table;
+    println "(${hash_map.size table} 項目)";
+    success
+  )

@@ -1,0 +1,13 @@
+$ lyr run --memory 1024 src/ch10/p96.lyr
+prompt:
+<|im_start|>system
+You are a helpful AI assistant named SmolLM, trained by Hugging Face<|im_end|>
+<|im_start|>user
+Classify the sentiment of the following movie review as positive or negative.
+Review: <TEXT><|im_end|>
+<|im_start|>assistant
+The sentiment of this review is
+
+accuracy (positive vs negative logits): 0.6227 (543/872)
+predicted positive: 121/872
+the most likely token over the whole vocabulary is the right word: 542/872

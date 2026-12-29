@@ -1,0 +1,74 @@
+// 生テキストに対する評価の第 1 段階: UD_Japanese-GSD の test 分割の文
+// ("# text" 行) を解析し、単語、品詞タグ、文節、係り受けを
+// data/ch04/predicted.tsv に書き出す。score.lyr がそれを正解と比較する。(両方を 1 つの
+// プログラムにするとコンパイラの限界を超えるため、2 つに分けている。)
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  num.(u32),
+  text.(str, string),
+)
+let env.deps.nlp.ja.conllu
+let env.deps.nlp.ja.dep
+let env.deps.nlp.ja.kakari
+let env.deps.nlp.ja.morph
+let env.std.(fs, host.(success), io.(println), text.builder, text.builder.(builder), vec)
+
+let r := arena 4000000000
+
+let number : u32 -> mut builder -> () / alloc, fail oom, state :=
+  | n out -> (
+    builder.add "\t" out;
+    let s := "${n}";
+    builder.add (string.view s) out
+  )
+
+let words : u32 -> ref kakari.parser -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | i p out when i < vec.len p.words.forms -> (
+    builder.add "W\t" out;
+    builder.add (dep.form p.words i) out;
+    builder.add "\t" out;
+    builder.add (dep.tag p.words i) out;
+    builder.add "\n" out;
+    words (i + 1) p out
+  )
+  | _ _ _ -> ()
+
+let units : u32 -> ref kakari.parser -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | b p out when b < kakari.count p -> (
+    builder.add "U" out;
+    number (kakari.start p b) out;
+    number (kakari.stop p b) out;
+    number (kakari.head p b) out;
+    builder.add "\n" out;
+    units (b + 1) p out
+  )
+  | _ _ _ -> ()
+
+let sentence : ref conllu.corpus -> u32 -> mut morph.tagger -> mut kakari.parser -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | c k m p out when k < vec.len c.texts -> (
+    kakari.run (string.view c.texts[k]) m p;
+    kakari.link p;
+    builder.add "S\n" out;
+    words 0 p out;
+    units 0 p out;
+    sentence c (k + 1) m p out
+  )
+  | _ _ _ _ _ -> ()
+
+let main :=
+  | () -> (
+    let c := mut (conllu.empty ());
+    conllu.read "data/ud/ja_gsd-ud-test.conllu" c;
+    let m := mut (morph.load ());
+    let p := mut (kakari.load ());
+    let out := mut (builder.empty_in r);
+    sentence c 0 m p out;
+    let target := "${"data/ch04/predicted.tsv"}";
+    let body := builder.text out;
+    let _ := fs.write_text (ref target) (ref body);
+    println "analyzed ${vec.len c.texts} sentences";
+    success
+  )

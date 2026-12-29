@@ -1,0 +1,15 @@
+$ lyr run --memory 1024 src/ch09/p85.lyr
+train: 67349 事例, トークン数の平均 13, 最大 66 ([CLS] と [SEP] を含む)
+ラベル 0
+  ID:       [101, 5342, 2047, 3595, 8496, 2013, 1996, 18643, 3197, 102]
+  トークン: [[CLS], hide, new, secret, ##ions, from, the, parental, units, [SEP]]
+ラベル 0
+  ID:       [101, 3397, 2053, 15966, 1010, 2069, 4450, 2098, 18201, 2015, 102]
+  トークン: [[CLS], contains, no, wit, ,, only, labor, ##ed, gag, ##s, [SEP]]
+dev: 872 事例, トークン数の平均 25, 最大 55 ([CLS] と [SEP] を含む)
+ラベル 1
+  ID:       [101, 2009, 1005, 1055, 1037, 11951, 1998, 2411, 12473, 4990, 1012, 102]
+  トークン: [[CLS], it, ', s, a, charming, and, often, affecting, journey, ., [SEP]]
+ラベル 0
+  ID:       [101, 4895, 10258, 2378, 8450, 2135, 21657, 1998, 7143, 102]
+  トークン: [[CLS], un, ##fl, ##in, ##ching, ##ly, bleak, and, desperate, [SEP]]

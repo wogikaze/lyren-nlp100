@@ -1,0 +1,5 @@
+$ lyr run src/ch07/p63.lyr
+text:      it 's a charming and often affecting journey .
+gold:      1
+predicted: 1
+match:     yes

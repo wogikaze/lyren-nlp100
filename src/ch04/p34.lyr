@@ -1,0 +1,69 @@
+// 34. 主述の関係: メロス が主語である述語。文節の主辞が メロス で、直後の助詞が
+// は か が であれば、その文節を主語とみなす (メロスには のように、に という
+// 格が付くものは含まない)。述語はその文節の係り先の文節。
+let env.core.(
+  bool.(bool, false, true),
+  effect.(diverge, fail, log, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  num.(u32),
+  text.(str, string),
+)
+let env.deps.nlp.ja.dep
+let env.deps.nlp.ja.kakari
+let env.deps.nlp.ja.melos
+let env.deps.nlp.ja.morph
+let env.std.(host.(success), io.(println), text, text.builder, text.builder.(builder))
+
+let r := arena 4000000000
+
+// i から `stop` までの単語が メロス と は または が の並びかどうか。
+let subject_at : u32 -> u32 -> ref kakari.parser -> bool / diverge :=
+  | i stop p when i < stop && 1 < stop - i -> (
+    match text.equal (dep.form p.words i) "メロス" && particle (dep.form p.words (i + 1)) with
+      | true -> true
+      | false -> subject_at (i + 1) stop p
+  )
+  | _ _ _ -> false
+
+let particle : str -> bool :=
+  | w -> text.equal w "は" || text.equal w "が"
+
+let found : u32 -> ref kakari.parser -> mut builder -> mut builder -> () / alloc, fail oom, log, state, diverge :=
+  | b p predicate sentence -> (
+    let h := kakari.head p b;
+    kakari.phrase h p predicate;
+    let s := "${builder.view predicate}\t(${builder.view sentence})";
+    println s
+  )
+
+let subjects : u32 -> ref kakari.parser -> mut builder -> mut builder -> () / alloc, fail oom, log, state, diverge :=
+  | b p predicate sentence when b < kakari.count p -> (
+    match subject_at (kakari.start p b) (kakari.stop p b) p with
+      | true -> found b p predicate sentence
+      | false -> ();
+    subjects (b + 1) p predicate sentence
+  )
+  | _ _ _ _ -> ()
+
+let each : u32 -> mut morph.tagger -> mut kakari.parser -> mut builder -> mut builder -> () / alloc, fail oom, log, state, diverge :=
+  | i t p predicate sentence when i < melos.lines -> (
+    kakari.run (melos.line i) t p;
+    kakari.link p;
+    builder.clear sentence;
+    builder.add (melos.line i) sentence;
+    subjects 0 p predicate sentence;
+    each (i + 1) t p predicate sentence
+  )
+  | _ _ _ _ _ -> ()
+
+let main :=
+  | () -> (
+    let t := mut (morph.load ());
+    let p := mut (kakari.load ());
+    let predicate := mut (builder.empty_in r);
+    let sentence := mut (builder.empty_in r);
+    println "述語\t(文)";
+    each 0 t p predicate sentence;
+    success
+  )

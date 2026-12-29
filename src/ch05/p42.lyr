@@ -1,0 +1,84 @@
+// 42. JMMLU の日本史(150 問)を Qwen2.5-0.5B-Instruct に解かせて、正解率を求める。
+//
+// 先に作業用プログラムを作っておく。
+//   lyr build --memory 1024 src/ch05/score.lyr --out .work/bin/ch05_score
+// 解答は「答え：」の次のトークンで、記号 A〜D のうちロジットが最大のものとする。
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  task.(async),
+  text.(str, string),
+)
+let env.deps.nlp.llm.bpe
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.llm.llmjm
+let env.deps.nlp.llm.llmjms
+let env.std.(host.(success), io.(println), text.builder, vec)
+
+let r := arena 4000000000
+
+let questions := 150
+
+// 同時に動かすプロセス数。1 つが約 550 MB を使う。
+let workers := 4
+
+let show_example : ref (vec string) -> () / alloc, fail oom, log, state, diverge :=
+  | cells -> (
+    let out := mut (builder.empty_in r);
+    llmjm.prefix "base" out;
+    llmjm.rest "base" 0 (llmjm.gold_of 0 cells) cells out;
+    println "prompt of the first question:";
+    println "${builder.view out}";
+    println ""
+  )
+
+let percent : u32 -> u32 -> string / alloc, fail oom :=
+  | hit n -> (
+    let x := fmath.shown4 (fmath.of_u32 hit / fmath.of_u32 n);
+    "${x} (${hit}/${n})"
+  )
+
+let report : u32 -> ref (vec f32) -> () / alloc, fail oom, log, state, diverge :=
+  | n rows -> (
+    let hit := llmjms.correct 0 n 0 rows;
+    let accuracy := percent hit n;
+    println "accuracy: ${accuracy}";
+    let labelled := llmjms.on_label 0 n 0 rows;
+    println "a symbol was also the most likely token over the whole vocabulary: ${labelled}/${n}";
+    println "";
+    distribution 0 n rows
+  )
+
+let distribution : u32 -> u32 -> ref (vec f32) -> () / alloc, fail oom, log, diverge :=
+  | k n rows when k < 4 -> (
+    let said := llmjms.answered 0 n k 0 rows;
+    let right := llmjms.golds 0 n k 0 rows;
+    let name := letter k;
+    println "${name}: answered ${said}, correct answer ${right}";
+    distribution (k + 1) n rows
+  )
+  | _ _ _ -> ()
+
+let letter : u32 -> str :=
+  | 0 -> "A"
+  | 1 -> "B"
+  | 2 -> "C"
+  | _ -> "D"
+
+let main :=
+  | () -> (
+    let cells := mut (vec.empty_in r ());
+    llmjm.read cells;
+    let t := mut (bpe.new ());
+    bpe.load "qwen" t;
+    llmjm.encode "base" questions cells t;
+    show_example cells;
+    llmjm.run "base" questions workers;
+    let rows := mut (vec.empty_in r ());
+    llmjm.results "base" questions workers rows;
+    report questions rows;
+    success
+  )

@@ -1,0 +1,60 @@
+// 65. 与えられたテキスト(第 1 引数)のラベルを予測する。
+let env.core.(
+  array.(slice, vec),
+  bool.(true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, f64, u32),
+  option.(none, some),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.deps.nlp.util.num
+let env.deps.nlp.ml.sst
+let env.std.(host, host.(success), io.(println), num.f64, text.ascii, vec)
+
+let r := arena 4000000000
+let answer : mut sst.vocab -> mut sst.data -> mut sst.data -> mut sst.model -> () / alloc, fail oom, fail bounds, io, log, state, diverge :=
+  | v train dev m -> (
+    let given := match host.argument 0 with
+      | some a -> a
+      | none -> "${"the worst movie I 've ever seen"}";
+    judge (string.view given) v m
+  )
+
+// SST は小文字なので、入力も小文字にする。学習で現れなかった単語の重みは 0。
+let judge : str -> mut sst.vocab -> mut sst.model -> () / alloc, fail oom, fail bounds, log, state, diverge :=
+  | given v m -> (
+    let lower := ascii.lower given;
+    let one := mut (sst.new_data ());
+    sst.add (string.view lower) 0 v one;
+    sst.grow (vec.len v.words) m;
+    let p := f64.of_f32 (sst.prob 0 one m);
+    println "text:       ${given}";
+    println "tokens:     ${vec.len one.ids} distinct";
+    println "P(positive) = ${num.fixed 6 p}";
+    println "prediction: ${name_of (sst.prob 0 one m)}"
+  )
+
+let name_of : f32 -> str :=
+  | p when f32 0.5 < p -> "positive (1)"
+  | _ -> "negative (0)"
+
+// train と dev のデータと、p62 が保存したモデルを用意して本体を呼ぶ。
+let main :=
+  | () -> (
+    let v := mut (sst.new_vocab ());
+    let train := mut (sst.new_data ());
+    let dev := mut (sst.new_data ());
+    match sst.load_both v train dev with
+      | ok () -> (
+        let m := mut (sst.new_model (vec.len v.words));
+        let path := "${"data/ch07_model.f32"}";
+        match sst.load_model (ref path) m with
+          | ok true -> answer v train dev m
+          | _ -> println "run p62 first"
+      )
+      | err _ -> println "run p60 first";
+    success
+  )

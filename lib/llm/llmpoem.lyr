@@ -1,0 +1,40 @@
+// env.deps.nlp.llm.llmpoem: 問題 46 が保存した川柳を読む(問題 47、48)。
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  option.(none, some),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.std.(fs, io.(println), text, vec)
+
+let r := arena 4000000000
+
+let lines : str -> mut (vec string) -> () / alloc, fail oom, state, diverge :=
+  | body out -> (
+    match text.cut "\n" body with
+      | some (line, rest) -> (
+        add line out;
+        lines rest out
+      )
+      | none -> add body out
+  )
+
+let add : str -> mut (vec string) -> () / alloc, fail oom, state, diverge :=
+  | line out -> match text.byte_len (text.trim line) with
+    | 0 -> ()
+    | _ -> (
+      let _ := vec.push "${text.trim line}" out;
+      ()
+    )
+
+// 問題 46 が保存した川柳(1 行に 1 句)を読む。
+let {pub} poems : mut (vec string) -> () / alloc, fail oom, fs.read, log, state, diverge :=
+  | out -> (
+    let path := "${"data/llm/senryu.txt"}";
+    match fs.read_to_string (ref path) with
+      | ok content -> lines (string.view content) out
+      | err _ -> println "data/llm/senryu.txt is missing (run problem 46 first)"
+  )

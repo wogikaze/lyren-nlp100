@@ -1,0 +1,415 @@
+// env.deps.nlp.bert.bert: BERT の順伝播(推論専用)。重みは safetensors から読む。
+//
+// 行列積は env.deps.nlp.ml.la を使い、途中の値は呼び出し側の vec `work` に順に積んでいく。
+// 1 文ずつ処理するのでパディングはない。GELU は BERT 本来の誤差関数版、LayerNorm の
+// epsilon は 1e-12。
+let env.core.(
+  array.(vec),
+  bool.(bool, false, true),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  option.(none, option, some),
+  result.(err, ok, result),
+  text.(str, string),
+)
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.ml.la
+let env.deps.nlp.ml.safetensors
+let env.std.(host.(io_error), vec)
+
+let r := arena 4000000000
+
+// 層の重みは層ごとに 1 本の vec にする(順番は load_layer の want の順)。
+let {pub} model := (
+  h      : u32,            // 隠れ層の幅
+  heads  : u32,
+  layers : u32,
+  inter  : u32,            // FFN の中間の幅
+  size   : u32,            // 語彙数
+  words  : vec f32,        // 単語埋め込み [size x h]
+  embed  : vec f32,        // 位置 [512 x h]、segment [2 x h]、LayerNorm の gain と bias
+  blocks : vec (vec f32),
+  mlm    : vec f32,        // MLM ヘッド: dense [h x h]、bias、LayerNorm、出力の bias
+)
+
+let {pub} new : () -> model / alloc, fail oom :=
+  | () -> model (h := 0, heads := 0, layers := 0, inter := 0, size := 0, words := vec.empty_in r (),
+      embed := vec.empty_in r (), blocks := vec.empty_in r (), mlm := vec.empty_in r ())
+
+// ---- 読み込み ----
+
+// 重みを読み込む。成功すれば true。
+let {pub} load : ref string -> mut model -> bool / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | path m -> (
+    let st := mut (safetensors.new ());
+    match safetensors.header path st with
+      | err _ -> false
+      | ok _ -> (
+        shapes st m;
+        load_words path st m;
+        load_embed path st m;
+        load_blocks 0 path st m;
+        load_mlm path st m;
+        true
+      )
+  )
+
+let rows_named : str -> ref safetensors.archive -> u32 / diverge :=
+  | name st -> match safetensors.find name st with
+    | some i -> safetensors.rows_of i st
+    | none -> 0
+
+let cols_named : str -> ref safetensors.archive -> u32 / diverge :=
+  | name st -> match safetensors.find name st with
+    | some i -> safetensors.cols_of i st
+    | none -> 0
+
+// テンソルの形から構成を決める。ヘッドの幅は BERT では常に 64。
+let shapes : mut safetensors.archive -> mut model -> () / alloc, fail oom, state, diverge :=
+  | st m -> (
+    m.h := cols_named "bert.embeddings.position_embeddings.weight" st;
+    m.size := rows_named "bert.embeddings.word_embeddings.weight" st;
+    m.inter := rows_named "bert.encoder.layer.0.intermediate.dense.weight" st;
+    m.heads := m.h >> 6;
+    m.layers := count_layers 0 st;
+    ()
+  )
+
+let count_layers : u32 -> ref safetensors.archive -> u32 / alloc, fail oom, diverge :=
+  | i st -> (
+    let name := "bert.encoder.layer.${i}.attention.self.query.weight";
+    match safetensors.find (string.view name) st with
+      | some _ -> count_layers (i + 1) st
+      | none -> i
+  )
+
+// `name` の重みを out の末尾に確保する。linear の重みは転置して [入力 x 出力] にする。
+let want : str -> str -> mut safetensors.archive -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | prefix name st out -> (
+    let full := "${prefix}${name}";
+    let _ := safetensors.want (string.view full) st out;
+    ()
+  )
+
+let want_t : str -> str -> mut safetensors.archive -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | prefix name st out -> (
+    let full := "${prefix}${name}";
+    let _ := safetensors.want_t (string.view full) st out;
+    ()
+  )
+
+// LayerNorm は、ファイルによって weight/bias か gamma/beta という名前になる。
+let want_norm : str -> mut safetensors.archive -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | prefix st out -> (
+    let name := "${prefix}LayerNorm.weight";
+    match safetensors.find (string.view name) st with
+      | some _ -> (
+        want prefix "LayerNorm.weight" st out;
+        want prefix "LayerNorm.bias" st out
+      )
+      | none -> (
+        want prefix "LayerNorm.gamma" st out;
+        want prefix "LayerNorm.beta" st out
+      )
+  )
+
+let want_linear : str -> str -> mut safetensors.archive -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | prefix layer st out -> (
+    let full := "${prefix}${layer}";
+    want_t (string.view full) ".weight" st out;
+    want (string.view full) ".bias" st out
+  )
+
+let read : ref string -> mut safetensors.archive -> mut (vec f32) -> () / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | path st out -> (
+    match safetensors.fill path st out with
+      | ok _ -> ()
+      | err _ -> ();
+    safetensors.clear st
+  )
+
+let load_words : ref string -> mut safetensors.archive -> mut model -> () / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | path st m -> (
+    want "bert.embeddings." "word_embeddings.weight" st m.words;
+    read path st m.words
+  )
+
+let load_embed : ref string -> mut safetensors.archive -> mut model -> () / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | path st m -> (
+    want "bert.embeddings." "position_embeddings.weight" st m.embed;
+    want "bert.embeddings." "token_type_embeddings.weight" st m.embed;
+    want_norm "bert.embeddings." st m.embed;
+    read path st m.embed
+  )
+
+let want_layer : u32 -> mut safetensors.archive -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | i st out -> (
+    let prefix := "bert.encoder.layer.${i}.";
+    let p := string.view prefix;
+    want_linear p "attention.self.query" st out;
+    want_linear p "attention.self.key" st out;
+    want_linear p "attention.self.value" st out;
+    want_linear p "attention.output.dense" st out;
+    let attention := "${prefix}attention.output.";
+    want_norm (string.view attention) st out;
+    want_linear p "intermediate.dense" st out;
+    want_linear p "output.dense" st out;
+    let output := "${prefix}output.";
+    want_norm (string.view output) st out
+  )
+
+let load_blocks : u32 -> ref string -> mut safetensors.archive -> mut model -> () / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | i path st m when i < m.layers -> (
+    let block := mut (vec.empty_in r ());
+    want_layer i st block;
+    read path st block;
+    let _ := vec.push block m.blocks;
+    load_blocks (i + 1) path st m
+  )
+  | _ _ _ _ -> ()
+
+let load_mlm : ref string -> mut safetensors.archive -> mut model -> () / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | path st m -> (
+    want_linear "cls.predictions." "transform.dense" st m.mlm;
+    want_norm "cls.predictions.transform." st m.mlm;
+    want "cls.predictions." "bias" st m.mlm;
+    read path st m.mlm
+  )
+
+// ---- 演算 ----
+
+// work の末尾に [m x n] の 0 を足して、その位置を返す。
+let zeros : u32 -> mut (vec f32) -> u32 / alloc, fail oom, state, diverge :=
+  | n work -> (
+    let at := vec.len work;
+    la.push_n n (f32 0.0) work;
+    at
+  )
+
+// work[x..] の [m x k] と w[wo..] の [k x n] の積に w[bo..] のバイアスを足す。
+let linear : u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> ref (vec f32) -> mut (vec f32) -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | x m k n wo bo w work -> (
+    let out := zeros (m * n) work;
+    let d := la.mm (m := m, n := n, k := k, xo := x, xr := k, yo := wo, yk := n, co := out, cr := n);
+    la.gemm_x (ref d) w work;
+    add_bias m n bo out w work;
+    out
+  )
+
+let add_bias : u32 -> u32 -> u32 -> u32 -> ref (vec f32) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | m n bo at w work when 0 < m -> (
+    la.axpy n (f32 1.0) bo w at work;
+    add_bias (m - 1) n bo (at + n) w work
+  )
+  | _ _ _ _ _ _ -> ()
+
+let sum_of : u32 -> u32 -> f32 -> ref (vec f32) -> f32 / fail bounds, diverge :=
+  | n at acc v when 0 < n -> sum_of (n - 1) (at + 1) (acc + v[at]) v
+  | _ _ acc _ -> acc
+
+let spread_of : u32 -> u32 -> f32 -> f32 -> ref (vec f32) -> f32 / fail bounds, diverge :=
+  | n at mean acc v when 0 < n -> (
+    let d := v[at] - mean;
+    spread_of (n - 1) (at + 1) mean (acc + d * d) v
+  )
+  | _ _ _ acc _ -> acc
+
+// work[at..] の rows 行を層正規化する。gain は w[go..]、bias は w[bo..]。
+let norm : u32 -> u32 -> u32 -> u32 -> u32 -> ref (vec f32) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | rows n at go bo w work when 0 < rows && 0 < n -> (
+    let count := fmath.of_u32 n;
+    let mean := sum_of n at (f32 0.0) work / count;
+    let inv := f32 1.0 / fmath.sqrt (spread_of n at mean (f32 0.0) work / count + f32 0.000000000001);
+    norm_row n at mean inv go bo w work;
+    norm (rows - 1) n (at + n) go bo w work
+  )
+  | _ _ _ _ _ _ _ -> ()
+
+let norm_row : u32 -> u32 -> f32 -> f32 -> u32 -> u32 -> ref (vec f32) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | n at mean inv go bo w work when 0 < n -> (
+    work[at] := (work[at] - mean) * inv * w[go] + w[bo];
+    norm_row (n - 1) (at + 1) mean inv (go + 1) (bo + 1) w work
+  )
+  | _ _ _ _ _ _ _ _ -> ()
+
+// 誤差関数の近似 (Abramowitz-Stegun 7.1.26、誤差 1.5e-7)。
+let erf : f32 -> f32 :=
+  | x when x < f32 0.0 -> f32 0.0 - erf_pos (f32 0.0 - x)
+  | x -> erf_pos x
+
+let erf_pos : f32 -> f32 :=
+  | x -> (
+    let t := f32 1.0 / (f32 1.0 + f32 0.3275911 * x);
+    let p := t * (f32 0.254829592 + t * (f32 0.0 - f32 0.284496736 + t * (f32 1.421413741 + t * (f32 0.0 - f32 1.453152027 + t * f32 1.061405429))));
+    f32 1.0 - p * fmath.exp (f32 0.0 - x * x)
+  )
+
+let gelu_all : u32 -> u32 -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | n at work when 0 < n -> (
+    let x := work[at];
+    work[at] := f32 0.5 * x * (f32 1.0 + erf (x * f32 0.7071067811865476));
+    gelu_all (n - 1) (at + 1) work
+  )
+  | _ _ _ -> ()
+
+// ---- アテンション ----
+
+// 1 行のスコアを scale 倍して softmax にする。
+let soften : u32 -> u32 -> f32 -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | n at scale work -> (
+    scaled n at scale work;
+    normalize n at work
+  )
+
+let scaled : u32 -> u32 -> f32 -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | n at f work when 0 < n -> (
+    work[at] := work[at] * f;
+    scaled (n - 1) (at + 1) f work
+  )
+  | _ _ _ _ -> ()
+
+let largest : u32 -> u32 -> f32 -> ref (vec f32) -> f32 / fail bounds, diverge :=
+  | n at top v when 0 < n -> (
+    let x := v[at];
+    match top < x with
+      | true -> largest (n - 1) (at + 1) x v
+      | false -> largest (n - 1) (at + 1) top v
+  )
+  | _ _ top _ -> top
+
+// work[at..at+n] を softmax にする。
+let {pub} normalize : u32 -> u32 -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | n at work when 0 < n -> (
+    let top := largest (n - 1) (at + 1) work[at] work;
+    let z := exps n at top (f32 0.0) work;
+    scaled n at (f32 1.0 / z) work
+  )
+  | _ _ _ -> ()
+
+let exps : u32 -> u32 -> f32 -> f32 -> mut (vec f32) -> f32 / fail bounds, state, diverge :=
+  | n at top acc work when 0 < n -> (
+    let e := fmath.exp (work[at] - top);
+    work[at] := e;
+    exps (n - 1) (at + 1) top (acc + e) work
+  )
+  | _ _ _ acc _ -> acc
+
+let soft_rows : u32 -> u32 -> u32 -> f32 -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | rows len at f work when 0 < rows -> (
+    soften len at f work;
+    soft_rows (rows - 1) len (at + len) f work
+  )
+  | _ _ _ _ _ -> ()
+
+// ヘッド i 以降の文脈ベクトルを ctx に足し込む。kt は転置したキー [h x t]。
+let heads_from : u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i heads t h q kt v ctx work when i < heads && 0 < heads -> (
+    one_head (i * 64) t h q kt v ctx work;
+    heads_from (i + 1) heads t h q kt v ctx work
+  )
+  | _ _ _ _ _ _ _ _ _ -> ()
+
+// 列 col から 64 列ぶんが 1 ヘッド。S = softmax(Q K^T / 8)、ctx = S V。
+let one_head : u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | col t h q kt v ctx work -> (
+    let s := zeros (t * t) work;
+    let scores := la.mm (m := t, n := t, k := 64, xo := q + col, xr := h, yo := kt + col * t, yk := t, co := s, cr := t);
+    la.gemm_in (ref scores) work;
+    soft_rows t t s (f32 0.125) work;
+    let out := la.mm (m := t, n := 64, k := t, xo := s, xr := t, yo := v + col, yk := h, co := ctx + col, cr := h);
+    la.gemm_in (ref out) work
+  )
+
+// ---- 順伝播 ----
+
+// 単語 ids[i] の行に位置 i と segment 0 の埋め込みを足して積む。
+let embed_from : u32 -> ref (vec u32) -> ref model -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i ids m work when i < vec.len ids -> (
+    let at := zeros m.h work;
+    la.axpy m.h (f32 1.0) (ids[i] * m.h) m.words at work;
+    la.axpy m.h (f32 1.0) (i * m.h) m.embed at work;
+    la.axpy m.h (f32 1.0) (512 * m.h) m.embed at work;
+    embed_from (i + 1) ids m work
+  )
+  | _ _ _ _ -> ()
+
+// 1 層ぶん。x は入力 [t x h] の位置で、出力の位置を返す。
+let layer : u32 -> u32 -> ref (vec f32) -> ref model -> mut (vec f32) -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | x t w m work -> (
+    let y := attend x t w m work;
+    feed y t w m work
+  )
+
+let attend : u32 -> u32 -> ref (vec f32) -> ref model -> mut (vec f32) -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | x t w m work -> (
+    let h := m.h;
+    let a := h * h + h;                       // linear 1 個ぶんの重みの数
+    let q := linear x t h h 0 (h * h) w work;
+    let k := linear x t h h a (a + h * h) w work;
+    let v := linear x t h h (a + a) (a + a + h * h) w work;
+    let kt := la.transpose_in t h k work;
+    let ctx := zeros (t * h) work;
+    heads_from 0 m.heads t h q kt v ctx work;
+    let o := linear ctx t h h (3 * a) (3 * a + h * h) w work;
+    la.axpy_in (t * h) (f32 1.0) x o work;
+    norm t h o (4 * a) (4 * a + h) w work;
+    o
+  )
+
+let feed : u32 -> u32 -> ref (vec f32) -> ref model -> mut (vec f32) -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | x t w m work -> (
+    let h := m.h;
+    let n := m.inter;
+    let wi := 4 * (h * h + h) + 2 * h;
+    let mid := linear x t h n wi (wi + h * n) w work;
+    gelu_all (t * n) mid work;
+    let wf := wi + h * n + n;
+    let y := linear mid t n h wf (wf + n * h) w work;
+    la.axpy_in (t * h) (f32 1.0) x y work;
+    let g := wf + n * h + h;
+    norm t h y g (g + h) w work;
+    y
+  )
+
+let layers_from : u32 -> u32 -> u32 -> ref model -> mut (vec f32) -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | i x t m work when i < vec.len m.blocks -> (
+    let y := layer x t m.blocks[i] m work;
+    layers_from (i + 1) y t m work
+  )
+  | _ x _ _ _ -> x
+
+// ids([CLS] と [SEP] を含む)の最終層の出力 [t x h] を計算し、work 内の位置を返す。
+let {pub} forward : ref (vec u32) -> ref model -> mut (vec f32) -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | ids m work -> (
+    vec.truncate 0 work;
+    embed_from 0 ids m work;
+    let t := vec.len ids;
+    let pos := 514 * m.h;
+    norm t m.h 0 pos (pos + m.h) m.embed work;
+    layers_from 0 0 t m work
+  )
+
+// ---- マスク単語予測 ----
+
+// 位置 row(work 内)の語彙全体のスコアを積み、その位置を返す。
+let {pub} mlm_logits : u32 -> ref model -> mut (vec f32) -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | row m work -> (
+    let h := m.h;
+    let y := linear row 1 h h 0 (h * h) m.mlm work;
+    gelu_all h y work;
+    norm 1 h y (h * h + h) (h * h + h + h) m.mlm work;
+    let out := vec.len work;
+    decode 0 y (h * h + h + h + h) m work;
+    out
+  )
+
+// 出力層の重みは単語埋め込みと共有している。
+let decode : u32 -> u32 -> u32 -> ref model -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i y bias m work when i < m.size -> (
+    let score := la.dot m.h (i * m.h) m.words y work (f32 0.0) + m.mlm[bias + i];
+    let _ := vec.push score work;
+    decode (i + 1) y bias m work
+  )
+  | _ _ _ _ _ -> ()

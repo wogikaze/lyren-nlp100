@@ -1,0 +1,6 @@
+$ lyr run --memory 1024 src/ch08/p71.lyr
+train: 66650 of 67349 examples kept (699 empty ones removed)
+dev:   872 of 872 examples kept (0 removed)
+{'text': 'hide new secretions from the parental units', 'label': tensor([0.]), 'input_ids': tensor([3201, 57, 10935, 15, 9, 5669, 1177])}
+{'text': 'contains no wit , only labored gags', 'label': tensor([0.]), 'input_ids': tensor([2251, 74, 5815, 77, 7485, 8753])}
+{'text': 'that loves its characters and communicates something rather beautiful about human nature', 'label': tensor([1.]), 'input_ids': tensor([3, 2934, 39, 2162, 7906, 287, 705, 1919, 41, 968, 1407])}

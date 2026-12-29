@@ -1,0 +1,13 @@
+$ lyr run src/ch06/p57.lyr
+116 countries
+best of 20 k-means++ starts: seed 11, within-cluster sum of squares 604.1130
+cluster 0 (31 countries):
+  Australia Bahamas Bangladesh Belize Bhutan Canada Chile China Cuba Dominica Ecuador Fiji Greenland Guyana Honduras Indonesia Jamaica Japan Laos Nepal Nicaragua Peru Philippines Samoa Suriname Taiwan Thailand Tuvalu Uruguay Venezuela Vietnam
+cluster 1 (25 countries):
+  Angola Botswana Burundi Eritrea Gabon Gambia Ghana Guinea Kenya Liberia Madagascar Malawi Mali Mauritania Mozambique Namibia Niger Nigeria Rwanda Senegal Somalia Sudan Uganda Zambia Zimbabwe
+cluster 2 (34 countries):
+  Albania Austria Belgium Bulgaria Croatia Cyprus Denmark England Estonia Finland France Georgia Germany Greece Hungary Ireland Italy Latvia Liechtenstein Lithuania Macedonia Malta Montenegro Norway Poland Portugal Romania Serbia Slovakia Slovenia Spain Sweden Switzerland Turkey
+cluster 3 (11 countries):
+  Armenia Azerbaijan Belarus Kazakhstan Kyrgyzstan Moldova Russia Tajikistan Turkmenistan Ukraine Uzbekistan
+cluster 4 (15 countries):
+  Afghanistan Algeria Bahrain Egypt Iran Iraq Jordan Lebanon Libya Morocco Oman Pakistan Qatar Syria Tunisia

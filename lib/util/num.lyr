@@ -1,0 +1,41 @@
+// env.deps.nlp.util.num: 浮動小数点数を、小数部の桁数を固定した 10 進テキストにする。
+let env.core.(
+  arith.(quot, rem),
+  bool.(false, true),
+  effect.(diverge, fail),
+  failure.(oom),
+  mem.(alloc),
+  num.(f32, f64, i64, u32, u64),
+  option.(none, some),
+  text.(str, string),
+)
+let env.std.(math, num.f64)
+
+// x を小数点以下 `digits` 桁に丸めて "3.14" の形にする。`digits` は 1 から 12。
+// スケーリングすると i64 に収まらない数、NaN、無限大には f64.shown を使う。
+let {pub} fixed : u32 -> f64 -> string / alloc, fail oom, diverge :=
+  | digits x -> (
+    let scale := math.power (f64.of_i64 (i64 digits)) 10;
+    let size := match x < 0 with
+      | true -> 0 - x
+      | false -> x;
+    match f64.to_i64 (math.round (size * scale)) with
+      | none -> f64.shown x
+      | some whole -> (
+        let unit := match f64.to_i64 scale with
+          | some u when 0 < u -> u
+          | _ -> 1;
+        let sign := match x < 0 && 0 < whole with
+          | true -> "-"
+          | false -> "";
+        "${sign}${quot whole unit}.${padded digits (rem whole unit)}"
+      )
+  )
+
+// n の前をゼロで埋めて `width` 桁にする。
+let padded : u32 -> i64 -> string / alloc, fail oom, diverge :=
+  | width n -> zeros width n "${n}"
+
+let zeros : u32 -> i64 -> string -> string / alloc, fail oom, diverge :=
+  | width n made when str.len (string.view made) < width -> zeros width n "0${made}"
+  | _ _ made -> made

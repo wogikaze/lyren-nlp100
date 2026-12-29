@@ -1,0 +1,100 @@
+// 問題 36-39 の準備: data/jawiki-country-plain.jsonl (第 3 章の unpack.lyr と corpus.lyr が
+// 作るマークアップなしの記事) を lib/ja/morph.lyr で解析する。
+// data/ch04/tokens.tsv に、記事ごとに "=title" の行、続いて単語ごとに
+// "表層形<TAB>品詞1<TAB>品詞2" の行を書き出す。
+let env.core.(
+  array.(vec),
+  effect.(attempt, diverge, fail, log, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  num.(u32),
+  option.(none, some),
+  result.(err, ok, result),
+  text.(str, string),
+)
+let env.deps.nlp.ja.morph
+let env.std.(encoding.json, fs, host.(failure, io_error, success), io.(println), text, text.builder, text.builder.(builder), text.scan, vec)
+
+let r := arena 4000000000
+
+// "pos1,pos2,pos3,..." から 品詞1<TAB>品詞2 を作る。
+let add_pos : str -> mut builder -> () / alloc, fail oom, state :=
+  | p out -> match text.cut "," p with
+    | some (a, rest) -> (
+      builder.add a out;
+      builder.add "\t" out;
+      match text.cut "," rest with
+        | some (b, _) -> builder.add b out
+        | none -> builder.add rest out
+    )
+    | none -> builder.add p out
+
+let words : u32 -> ref morph.tagger -> mut builder -> u32 -> u32 / alloc, fail oom, state, diverge :=
+  | i t out n when i < morph.count t -> (
+    builder.add (morph.surface t i) out;
+    builder.add "\t" out;
+    add_pos (morph.pos t i) out;
+    builder.add "\n" out;
+    words (i + 1) t out (n + 1)
+  )
+  | _ _ _ n -> n
+
+let lines_of : str -> mut morph.tagger -> mut builder -> u32 -> u32 / alloc, fail oom, state, diverge :=
+  | rest t out n -> match text.cut "\n" rest with
+    | some (line, more) -> (
+      let next := one_line line t out n;
+      lines_of more t out next
+    )
+    | none -> one_line rest t out n
+
+let one_line : str -> mut morph.tagger -> mut builder -> u32 -> u32 / alloc, fail oom, state, diverge :=
+  | line t out n -> (
+    morph.analyze line t;
+    words 0 t out n
+  )
+
+let article : str -> mut morph.tagger -> mut builder -> u32 / alloc, fail oom, fail json.problem, state, diverge :=
+  | line t out -> (
+    let parsed := json.parse line;
+    match (json.member "title" parsed, json.member "text" parsed) with
+      | (some (json.text title), some (json.text body)) -> (
+        builder.add "=" out;
+        builder.add (string.view title) out;
+        builder.add "\n" out;
+        lines_of (string.view body) t out 0
+      )
+      | _ -> 0
+  )
+
+let all : str -> mut morph.tagger -> mut builder -> u32 -> u32 / alloc, fail oom, fail json.problem, state, diverge :=
+  | rest t out n -> match text.cut "\n" rest with
+    | some (line, more) -> (
+      let found := article line t out;
+      all more t out (n + found)
+    )
+    | none -> n
+
+let convert : mut morph.tagger -> mut builder -> u32 / alloc, fail oom, fail json.problem, fs.read, state, diverge, log :=
+  | t out -> (
+    let source := "${"data/jawiki-country-plain.jsonl"}";
+    match fs.read_to_string (ref source) with
+      | ok body -> all (string.view body) t out 0
+      | err _ -> (println "cannot read data/jawiki-country-plain.jsonl"; 0)
+  )
+
+let main :=
+  | () -> (
+    let t := mut (morph.load ());
+    let out := mut (builder.empty_in r);
+    match with (attempt json.problem) (convert t out) with
+      | ok n -> (
+        let dir := "${"data/ch04"}";
+        let _ := fs.create_dir_all (ref dir);
+        let target := "${"data/ch04/tokens.tsv"}";
+        let body := builder.text out;
+        let _ := fs.write_text (ref target) (ref body);
+        println "${n} words";
+        success
+      )
+      | err _ -> failure 1
+  )

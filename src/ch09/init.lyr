@@ -1,0 +1,23 @@
+// 87 と 89 の準備: prajjwal1/bert-mini の safetensors を、学習用の重みファイル
+// data/ch09/init.f32 に変換する(分類層は乱数で初期化する)。
+let env.core.(
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, ref),
+  num.(u32),
+  text.(string),
+)
+let env.deps.nlp.bert.bertinit
+let env.std.(host.(success), io.(println))
+
+let r := arena 1000000
+
+let main :=
+  | () -> (
+    let source := "${"data/ch09/bert-mini/model.safetensors"}";
+    let target := "${"data/ch09/init.f32"}";
+    let words := "${"data/ch09/words.f32"}";
+    let count := bertinit.build (ref source) (ref words) (ref target);
+    println "学習する重み ${count} 個を ${target} に、固定する単語埋め込みを ${words} に書き出した";
+    success
+  )

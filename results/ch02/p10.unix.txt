@@ -1,0 +1,6 @@
+$ wc -l $F
+2780 data/popular-names.txt
+$ .work/bin/ch02_p10
+2780
+$ test "$(.work/bin/ch02_p10)" = "$(wc -l < $F)" && echo same
+same

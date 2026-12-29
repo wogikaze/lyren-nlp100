@@ -1,0 +1,24 @@
+$ lyr run --memory 1024 src/ch10/p91.lyr
+[greedy]
+The movie was full of jokes and jokes about how the movie was a joke. It was a joke about how the movie was a joke. It was a joke about how the
+
+[temperature 0.3, seed 1]
+The movie was full of jokes and jokes and jokes and jokes and jokes and jokes and jokes and jokes and jokes and jokes and jokes and jokes and jokes and jokes and jokes and
+
+[temperature 1.0, seed 1]
+The movie was full of gratuitous rape and rape of an innocent victim. Anyone younger might think (thanks, YouTube) that this would be the kind of film where content piracy
+
+[temperature 1.0, seed 2]
+The movie was full of very mysterious subtext and there were scapes that appeared to cover entities eavesdropping on normal activities.
+
+The proof for this is in the ren
+
+[temperature 2.0, seed 1]
+The movie was full of nationalism lying solely dest Anim fin The tut Diary Arthur Extras Ruin Kempbaum ideals Wrap over meanwhile The Pherry Bed intercourse Adventure approaches 2005 hosts Colonial lieutenant!:
+
+[top-k 50 (temperature 1.0), seed 1]
+The movie was full of plot holes and inconsistencies that were never explained and I tried desperately not to be swayed by it. I've watched this movie countless times and know its ending
+
+[top-p 0.9 (temperature 1.0), seed 1]
+The movie was full of white noise and racial prejudice, and was expected to disappoint more gay, lesbian and bisexual men than any other film I've seen. I always feel vind
+

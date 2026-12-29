@@ -1,0 +1,16 @@
+let env.core.(
+  text.(str, string),
+)
+let env.deps.nlp.util.strs
+let env.std.(host.(success), io.(println), list.(cons, list))
+
+// 2 文字ずつ取り出し、後ろの方 (2、4、... 番目) だけを残す。
+let evens : list str -> string :=
+  | (cons (_, cons (c, rest))) -> "${c}${evens rest}"
+  | _ -> ""
+
+let main :=
+  | () -> (
+    println (evens (strs.chars "パタトクカシーー"));
+    success
+  )

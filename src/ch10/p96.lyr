@@ -1,0 +1,90 @@
+// 96. 指示文だけで感情分析をして、SST-2 の開発データ 872 件の正解率を測る。
+//
+// 先に次の 2 つを済ませておく。
+//   lyr run --memory 1024 src/ch10/tokens.lyr
+//   lyr build --memory 1024 src/ch10/feats.lyr --out .work/bin/ch10_feats
+// 特徴の計算は 10 個のプロセスに分ける(src/ch10/feats.lyr)。
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  task.(async),
+)
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.llm.llmfeat
+let env.deps.nlp.llm.llmsst
+let env.std.(host.(success), io.(println), vec)
+
+let r := arena 4000000000
+
+// 正解数と、予測の内訳を数える。
+let score := (
+  hit      : u32,
+  said_pos : u32,   // positive と答えた数
+  top_one  : u32,   // 語彙全体で最大のトークンが正解ラベルの単語だった数
+)
+
+let at : u32 -> ref (vec f32) -> f32 :=
+  | i v when i < vec.len v -> v[i]
+  | _ _ -> f32 0.0
+
+let predicted : f32 -> f32 -> u32 :=
+  | zp zn when zn < zp -> 1
+  | _ _ -> 0
+
+let same : u32 -> u32 -> u32 :=
+  | a b when a = b -> 1
+  | _ _ -> 0
+
+let tally : u32 -> u32 -> ref (vec f32) -> u32 -> u32 -> mut score -> () / state, diverge :=
+  | i n rows pos neg s when i < n -> (
+    let base := i * llmsst.prompt_width + llmsst.hidden;
+    let zp := at base rows;
+    let zn := at (base + 1) rows;
+    let best := fmath.round_u32 (at (base + 2) rows);
+    let gold := fmath.round_u32 (at (base + 3) rows);
+    let guess := predicted zp zn;
+    s.hit := s.hit + same guess gold;
+    s.said_pos := s.said_pos + guess;
+    s.top_one := s.top_one + same best (word gold pos neg);
+    tally (i + 1) n rows pos neg s
+  )
+  | _ _ _ _ _ _ -> ()
+
+let word : u32 -> u32 -> u32 -> u32 :=
+  | 1 pos _ -> pos
+  | _ _ neg -> neg
+
+let run : u32 -> () / alloc, fail oom, fail bounds, async, fs.read, log, process, state, diverge :=
+  | n -> (
+    llmfeat.extract "prompt" "dev" n;
+    let rows := mut (vec.empty_in r ());
+    llmfeat.load "prompt" "dev" n llmsst.prompt_width rows;
+    let ids := mut (vec.empty_in r ());
+    llmfeat.label_ids "prompt" "dev" ids;
+    let s := mut (score (hit := 0, said_pos := 0, top_one := 0));
+    tally 0 n rows (at_id 0 ids) (at_id 1 ids) s;
+    report n s
+  )
+
+let report : u32 -> ref score -> () / alloc, fail oom, log :=
+  | n s -> (
+    let accuracy := fmath.shown4 (fmath.of_u32 s.hit / fmath.of_u32 n);
+    println "prompt:";
+    println "${llmsst.prefix} <TEXT>${llmsst.suffix}";
+    println "";
+    println "accuracy (positive vs negative logits): ${accuracy} (${s.hit}/${n})";
+    println "predicted positive: ${s.said_pos}/${n}";
+    println "the most likely token over the whole vocabulary is the right word: ${s.top_one}/${n}"
+  )
+
+let at_id : u32 -> ref (vec f32) -> u32 :=
+  | i v -> fmath.round_u32 (at i v)
+
+let main :=
+  | () -> (
+    run 872;
+    success
+  )

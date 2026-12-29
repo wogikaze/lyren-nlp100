@@ -1,0 +1,88 @@
+// env.deps.nlp.util.tally: data/ch04/tokens.tsv から読んだ単語の出現回数と、頻出語。
+let env.core.(
+  array.(slice, vec),
+  bool.(bool, false, true),
+  effect.(diverge, fail, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  num.(u32, u8),
+  option.(none, option, some),
+  result.(err, ok, result),
+  text.(bytes, str, string),
+)
+let env.deps.nlp.util.keys
+let env.std.(cmp.(by, texts, then, reversed, words), fs, hash_map, hash_map.(hash_map), text, vec)
+
+let r := arena 4000000000
+
+let {pub} row := (
+  word  : string,
+  count : u32,
+)
+
+// data/ch04/tokens.tsv の内容。tokenize.lyr がまだ作っていなければ ""。
+let {pub} tokens : () -> string / alloc, fail oom, fs.read :=
+  | () -> (
+    let path := "${"data/ch04/tokens.tsv"}";
+    match fs.read_to_string (ref path) with
+      | ok body -> body
+      | err _ -> ""
+  )
+
+// 行の (表層形, 品詞1, 品詞2)。記事タイトルの行は none。
+let {pub} token : str -> option (str, str, str) :=
+  | line -> match text.cut "\t" line with
+    | some (surface, rest) -> (
+      match text.cut "\t" rest with
+        | some (p1, p2) -> some (surface, p1, p2)
+        | none -> none
+    )
+    | none -> none
+
+// 単語: 記号と空白を除くすべての形態素。
+let {pub} is_word : str -> bool :=
+  | p1 -> differs (text.equal p1 "補助記号" || text.equal p1 "空白")
+
+// 数詞以外の名詞 (数詞は 1 桁ずつに分割される)。辞書の未知語規則では
+// - や , などの ASCII 記号が名詞になるので、それらも除く。
+let {pub} is_noun : str -> str -> str -> bool :=
+  | surface p1 p2 -> text.equal p1 "名詞" && differs (text.equal p2 "数詞") && differs (mark surface)
+
+let mark : str -> bool :=
+  | s -> ascii_mark (str.bytes s)
+
+let ascii_mark : bytes -> bool :=
+  | b when 0 < slice.len b -> between 33 47 b[0] || between 58 64 b[0] || between 91 96 b[0] || between 123 126 b[0]
+  | _ -> false
+
+let between : u8 -> u8 -> u8 -> bool :=
+  | lo hi c when lo <= c && c <= hi -> true
+  | _ _ _ -> false
+
+let differs : bool -> bool :=
+  | true -> false
+  | false -> true
+
+let one_more : mut u32 -> () / state :=
+  | n -> (
+    n := n + 1;
+  )
+
+let {pub} add : str -> mut (hash_map string u32) -> () / alloc, fail oom, state, diverge :=
+  | w counts -> hash_map.update keys.hash_of keys.same one_more 0 "${w}" counts
+
+let to_row : mut (vec row) -> () -> ref string -> ref u32 -> () / alloc, fail oom, state :=
+  | out () w n -> (
+    let _ := vec.push (row (word := "${w}", count := n + 0)) out;
+    ()
+  )
+
+let by_count :=
+  words |> by (| (p : ref row) -> p.count) |> reversed |> then (texts |> by (| (p : ref row) -> string.view p.word))
+
+// すべての単語とその出現回数 (多い順)。
+let {pub} ranked : ref (hash_map string u32) -> mut (vec row) -> () / alloc, fail oom, state, diverge :=
+  | counts out -> (
+    hash_map.look (to_row out) () counts;
+    vec.sort by_count out
+  )

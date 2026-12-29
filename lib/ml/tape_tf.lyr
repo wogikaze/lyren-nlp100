@@ -1,0 +1,390 @@
+// env.deps.nlp.ml.tape_tf: env.deps.nlp.ml.tape のテープに載せる Transformer 用の演算。層正規化、
+// マルチヘッドアテンション、行の抽出、列の連結。これらを使うプログラムは tape.backward では
+// なく tape_tf.backward を呼ぶ。(tape と分けてあるのは、import を含む 1 つの翻訳単位が
+// 32,768 トークンまでだから。)
+let env.core.(
+  arith.(div, mod),
+  array.(slice, vec),
+  bool.(false, true),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom),
+  mem.(alloc, mut, ref),
+  num.(f32, u32),
+)
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.ml.la
+let env.deps.nlp.ml.tape
+let env.std.vec
+
+// ---- 層正規化 ----
+
+// a の各行を平均 0、分散 1 に正規化してから gain を掛けて bias を足す(gain と bias は
+// 1 x n のノードで、ふつうはパラメータ)。
+let {pub} layernorm : u32 -> u32 -> u32 -> f32 -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | a gain bias eps t -> (
+    let m := tape.rows a t;
+    let n := tape.cols a t;
+    let id := tape.fresh 13 a gain bias m n 0 0 0 t;
+    let _ := tape.with_f eps id t;
+    ln_rows 0 m n (tape.offset a t) (tape.offset gain t) (tape.offset bias t) (tape.offset id t) eps t.vals;
+    id
+  )
+
+let sum_of : u32 -> u32 -> f32 -> ref (vec f32) -> f32 / fail bounds, diverge :=
+  | n at acc v when 0 < n -> sum_of (n - 1) (at + 1) (acc + v[at]) v
+  | _ _ acc _ -> acc
+
+let spread_of : u32 -> u32 -> f32 -> f32 -> ref (vec f32) -> f32 / fail bounds, diverge :=
+  | n at mean acc v when 0 < n -> (
+    let d := v[at] - mean;
+    spread_of (n - 1) (at + 1) mean (acc + d * d) v
+  )
+  | _ _ _ acc _ -> acc
+
+let ln_rows : u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> f32 -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | i m n a g b c eps v when i < m && 0 < n -> (
+    let at := a + i * n;
+    let count := fmath.of_u32 n;
+    let mean := sum_of n at (f32 0.0) v / count;
+    let inv := f32 1.0 / fmath.sqrt (spread_of n at mean (f32 0.0) v / count + eps);
+    ln_row n at mean inv g b (c + i * n) v;
+    ln_rows (i + 1) m n a g b c eps v
+  )
+  | _ _ _ _ _ _ _ _ _ -> ()
+
+let ln_row : u32 -> u32 -> f32 -> f32 -> u32 -> u32 -> u32 -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | n a mean inv g b c v when 0 < n -> (
+    v[c] := (v[a] - mean) * inv * v[g] + v[b];
+    ln_row (n - 1) (a + 1) mean inv (g + 1) (b + 1) (c + 1) v
+  )
+  | _ _ _ _ _ _ _ _ -> ()
+
+// 答えの i 行目は a の ids[i] 行目。
+let {pub} pick : u32 -> slice u32 -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | a ids t -> (
+    let y := tape.keep ids t;
+    let n := tape.cols a t;
+    let id := tape.fresh 16 a 0 0 (slice.len ids) n 0 y 0 t;
+    pick_rows 0 (slice.len ids) n y (tape.offset a t) (tape.offset id t) t;
+    id
+  )
+
+let pick_rows : u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | i m n y a c t when i < m -> (
+    let w := t.ints[y + i];
+    la.axpy_in n (f32 1.0) (a + w * n) (c + i * n) t.vals;
+    pick_rows (i + 1) m n y a c t
+  )
+  | _ _ _ _ _ _ _ -> ()
+
+// a と b の列を横に並べる。
+let {pub} concat : u32 -> u32 -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | a b t -> (
+    let m := tape.rows a t;
+    let n := tape.cols a t;
+    let k := tape.cols b t;
+    let id := tape.fresh 22 a b 0 m (n + k) 0 0 0 t;
+    cat_rows 0 m n k (tape.offset a t) (tape.offset b t) (tape.offset id t) t.vals;
+    id
+  )
+
+let cat_rows : u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | i m n k a b c v when i < m -> (
+    la.axpy_in n (f32 1.0) (a + i * n) (c + i * (n + k)) v;
+    la.axpy_in k (f32 1.0) (b + i * k) (c + i * (n + k) + n) v;
+    cat_rows (i + 1) m n k a b c v
+  )
+  | _ _ _ _ _ _ _ _ -> ()
+
+// ---- アテンション ----
+
+// q、k、v (すべて [B*T x d]、B = slice.len lens、系列の長さ T) のマルチヘッドアテンション。
+// lens[b] 以降のキーはマスクする。causal ならクエリより後のキーもマスクする。答えは
+// [B*T x d] で、確率(T x T のブロックが B * heads 個)はその後ろに保存する。
+let {pub} attention : u32 -> u32 -> u32 -> u32 -> u32 -> slice u32 -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | q k v heads causal lens t -> (
+    let b := slice.len lens;
+    let _ := vec.push b t.ints;
+    let y := tape.keep lens t;
+    let m := tape.rows q t;
+    let d := tape.cols q t;
+    let id := att_make q k v heads y b t;
+    let _ := tape.with_f (fmath.of_u32 causal) id t;
+    att_run id t;
+    id
+  )
+
+// 答えと b 系列ぶんの確率を置く場所を持つノード。
+let att_make : u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | q k v heads y b t -> (
+    let m := tape.rows q t;
+    let d := tape.cols q t;
+    let len := quotient m b;
+    tape.fresh 14 q k v m d heads y (b * heads * len * len) t
+  )
+
+let quotient : u32 -> u32 -> u32 :=
+  | a b when 0 < b -> div a b
+  | _ _ -> 0
+
+let att_run : u32 -> mut tape.tape -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | id t -> (
+    let n := t.nodes[id];
+    let b := seqs_of n.y t;
+    let size := n.rows * n.cols;
+    let s := att (q_at := tape.offset n.a t, k_at := tape.offset n.b t, v_at := tape.offset n.c t, o_at := n.at, p_at := n.at + size,
+      b := b, heads := n.x, len := quotient n.rows b, width := quotient n.cols n.x, d := n.cols,
+      causal := causal_of n.f, lens := n.y);
+    att_all 0 (ref s) t
+  )
+
+let causal_of : f32 -> u32 :=
+  | f when f32 0.5 < f -> 1
+  | _ -> 0
+
+// アテンションノード 1 個の各部の位置と大きさ。
+let att := (
+  q_at : u32, k_at : u32, v_at : u32, o_at : u32, p_at : u32,
+  b : u32, heads : u32, len : u32, width : u32, d : u32,
+  causal : u32, lens : u32,
+)
+
+// 系列 i / heads の、ヘッド h = i mod heads。
+let att_all : u32 -> ref att -> mut tape.tape -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i s t when i < s.b * s.heads -> (
+    let heads := s.heads;
+    match 0 < heads with
+      | true -> att_one (div i heads) (mod i heads) i s t
+      | false -> ();
+    att_all (i + 1) s t
+  )
+  | _ _ _ -> ()
+
+let att_one : u32 -> u32 -> u32 -> ref att -> mut tape.tape -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | n h i s t -> (
+    let row := n * s.len * s.d + h * s.width;
+    let p := s.p_at + i * s.len * s.len;
+    let mark := vec.len t.vals;
+    // キーを転置する: [width x len]
+    transpose_rows s.width s.len s.d (s.k_at + row) t.vals;
+    let scores := la.mm (m := s.len, n := s.len, k := s.width, xo := s.q_at + row, xr := s.d,
+        yo := mark, yk := s.len, co := p, cr := s.len);
+    la.gemm_in (ref scores) t.vals;
+    vec.truncate mark t.vals;
+    let count := t.ints[s.lens + n];
+    let f := f32 1.0 / fmath.sqrt (fmath.of_u32 s.width);
+    att_soft 0 s.len count s.causal f p t.vals;
+    let out := la.mm (m := s.len, n := s.width, k := s.len, xo := p, xr := s.len,
+        yo := s.v_at + row, yk := s.d, co := s.o_at + row, cr := s.d);
+    la.gemm_in (ref out) t.vals
+  )
+
+// 行の間隔が `stride` の r x c ブロックを転置して末尾に追加する。
+// 答えは `len` 個の数からなる行が `width` 本。
+let transpose_rows : u32 -> u32 -> u32 -> u32 -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | width len stride at v -> tr_cols 0 width len stride at v
+
+let tr_cols : u32 -> u32 -> u32 -> u32 -> u32 -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | j width len stride at v when j < width -> (
+    tr_col len stride (at + j) v;
+    tr_cols (j + 1) width len stride at v
+  )
+  | _ _ _ _ _ _ -> ()
+
+let tr_col : u32 -> u32 -> u32 -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | n stride at v when 0 < n -> (
+    let x := v[at];
+    let _ := vec.push x v;
+    tr_col (n - 1) stride (at + stride) v
+  )
+  | _ _ _ _ -> ()
+
+// len x len のスコアのブロック 1 個の各行を、スケーリングし、マスクし、正規化する。
+let att_soft : u32 -> u32 -> u32 -> u32 -> f32 -> u32 -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | i len count causal f p v when i < len -> (
+    let row := p + i * len;
+    let seen := seen_of causal i count;
+    tape.times len row f v;
+    tape.softmax_row seen row row v;
+    zero_from seen len row v;
+    att_soft (i + 1) len count causal f p v
+  )
+  | _ _ _ _ _ _ _ -> ()
+
+// i 行目のクエリが参照できるキーの数。
+let seen_of : u32 -> u32 -> u32 -> u32 :=
+  | 1 i count when i + 1 < count -> i + 1
+  | _ _ count -> count
+
+let zero_from : u32 -> u32 -> u32 -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | i n row v when i < n -> (
+    v[row + i] := f32 0.0;
+    zero_from (i + 1) n row v
+  )
+  | _ _ _ _ -> ()
+
+// ---- 逆伝播 ----
+
+// tape.backward と同じだが、このモジュールのノードを含むテープも扱える。
+let {pub} backward : u32 -> mut tape.tape -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | loss t -> (
+    vec.truncate 0 t.grads;
+    la.push_n (vec.len t.vals) (f32 0.0) t.grads;
+    let at := tape.offset loss t;
+    t.grads[at] := f32 1.0;
+    walk (loss + 1) t
+  )
+
+let walk : u32 -> mut tape.tape -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i t when 0 < i -> (
+    let n := t.nodes[i - 1];
+    back (ref n) t;
+    walk (i - 1) t
+  )
+  | _ _ -> ()
+
+let back : ref tape.node -> mut tape.tape -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | n t -> match n.op with
+    | 13 -> ln_back 0 n t
+    | 14 -> att_back n t
+    | 16 -> pick_back 0 n t
+    | 22 -> cat_back 0 n t
+    | _ -> tape.back n t
+
+let ln_back : u32 -> ref tape.node -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | i n t when i < n.rows && 0 < n.cols -> (
+    let w := n.cols;
+    let at := tape.offset n.a t + i * w;
+    let g := tape.offset n.b t;
+    let b := tape.offset n.c t;
+    let c := n.at + i * w;
+    let count := fmath.of_u32 w;
+    let mean := sum_of w at (f32 0.0) t.vals / count;
+    let inv := f32 1.0 / fmath.sqrt (spread_of w at mean (f32 0.0) t.vals / count + n.f);
+    match ln_sums w at mean inv g c (f32 0.0) (f32 0.0) t with
+      | (s1, s2) -> ln_grad w at mean inv g b c (s1 / count) (s2 / count) t;
+    ln_back (i + 1) n t
+  )
+  | _ _ _ -> ()
+
+// 1 行ぶんの dy * gain の和と dy * gain * xhat の和。
+let ln_sums : u32 -> u32 -> f32 -> f32 -> u32 -> u32 -> f32 -> f32 -> ref tape.tape -> (f32, f32) / fail bounds, diverge :=
+  | left a mean inv g c s1 s2 t when 0 < left -> (
+    let d := t.grads[c] * t.vals[g];
+    let h := (t.vals[a] - mean) * inv;
+    ln_sums (left - 1) (a + 1) mean inv (g + 1) (c + 1) (s1 + d) (s2 + d * h) t
+  )
+  | _ _ _ _ _ _ s1 s2 _ -> (s1, s2)
+
+let ln_grad : u32 -> u32 -> f32 -> f32 -> u32 -> u32 -> u32 -> f32 -> f32 -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | left a mean inv g b c m1 m2 t when 0 < left -> (
+    let dy := t.grads[c];
+    let h := (t.vals[a] - mean) * inv;
+    t.grads[g] := t.grads[g] + dy * h;
+    t.grads[b] := t.grads[b] + dy;
+    t.grads[a] := t.grads[a] + inv * (dy * t.vals[g] - m1 - h * m2);
+    ln_grad (left - 1) (a + 1) mean inv (g + 1) (b + 1) (c + 1) m1 m2 t
+  )
+  | _ _ _ _ _ _ _ _ _ _ -> ()
+
+let pick_back : u32 -> ref tape.node -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | i n t when i < n.rows -> (
+    let w := t.ints[n.y + i];
+    let a := tape.offset n.a t;
+    la.axpy_in n.cols (f32 1.0) (n.at + i * n.cols) (a + w * n.cols) t.grads;
+    pick_back (i + 1) n t
+  )
+  | _ _ _ -> ()
+
+let cat_back : u32 -> ref tape.node -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | i n t when i < n.rows -> (
+    let w := tape.cols n.a t;
+    let k := tape.cols n.b t;
+    let a := tape.offset n.a t;
+    let b := tape.offset n.b t;
+    la.axpy_in w (f32 1.0) (n.at + i * n.cols) (a + i * w) t.grads;
+    la.axpy_in k (f32 1.0) (n.at + i * n.cols + w) (b + i * k) t.grads;
+    cat_back (i + 1) n t
+  )
+  | _ _ _ -> ()
+
+let att_back : ref tape.node -> mut tape.tape -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | n t -> (
+    let b := seqs_of n.y t;
+    let size := n.rows * n.cols;
+    let s := att (q_at := tape.offset n.a t, k_at := tape.offset n.b t, v_at := tape.offset n.c t, o_at := n.at, p_at := n.at + size,
+      b := b, heads := n.x, len := quotient n.rows b, width := quotient n.cols n.x, d := n.cols,
+      causal := causal_of n.f, lens := n.y);
+    att_back_all 0 (ref s) t
+  )
+
+// 系列の数。長さの並びの直前に保存してある。
+let seqs_of : u32 -> ref tape.tape -> u32 / fail bounds :=
+  | y t when 0 < y -> t.ints[y - 1]
+  | _ _ -> 0
+
+let att_back_all : u32 -> ref att -> mut tape.tape -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i s t when i < s.b * s.heads -> (
+    let heads := s.heads;
+    match 0 < heads with
+      | true -> att_back_one (div i heads) (mod i heads) i s t
+      | false -> ();
+    att_back_all (i + 1) s t
+  )
+  | _ _ _ -> ()
+
+// P = softmax(Q K^T / sqrt(width))、O = P V とすると、
+//   dP = dO V^T、dV += P^T dO、dS = P (dP - sum P dP) / sqrt(width)、dQ += dS K、dK += dS^T Q
+let att_back_one : u32 -> u32 -> u32 -> ref att -> mut tape.tape -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | n h i s t -> (
+    let row := n * s.len * s.d + h * s.width;
+    let p := s.p_at + i * s.len * s.len;
+    let len := s.len;
+    let width := s.width;
+    let vmark := vec.len t.vals;
+    let gmark := vec.len t.grads;
+    la.push_n (len * len) (f32 0.0) t.grads;
+    // V を転置する [width x len]
+    transpose_rows width len s.d (s.v_at + row) t.vals;
+    let dp := la.mm (m := len, n := len, k := width, xo := s.o_at + row, xr := s.d,
+        yo := vmark, yk := len, co := gmark, cr := len);
+    la.gemm_x (ref dp) t.vals t.grads;
+    vec.truncate vmark t.vals;
+    // P を転置する
+    transpose_rows len len len p t.vals;
+    let dv := la.mm (m := len, n := width, k := len, xo := vmark, xr := len,
+        yo := s.o_at + row, yk := s.d, co := s.v_at + row, cr := s.d);
+    la.gemm_y (ref dv) t.vals t.grads;
+    vec.truncate vmark t.vals;
+    let f := f32 1.0 / fmath.sqrt (fmath.of_u32 width);
+    soft_back 0 len f p gmark t;
+    let dq := la.mm (m := len, n := width, k := len, xo := gmark, xr := len,
+        yo := s.k_at + row, yk := s.d, co := s.q_at + row, cr := s.d);
+    la.gemm_x (ref dq) t.vals t.grads;
+    let tmark := vec.len t.grads;
+    transpose_rows len len len gmark t.grads;
+    let dk := la.mm (m := len, n := width, k := len, xo := tmark, xr := len,
+        yo := s.q_at + row, yk := s.d, co := s.k_at + row, cr := s.d);
+    la.gemm_x (ref dk) t.vals t.grads;
+    vec.truncate gmark t.grads
+  )
+
+// grads[g..] の dP を行ごとに dS へ変換する。
+let soft_back : u32 -> u32 -> f32 -> u32 -> u32 -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | i len f p g t when i < len -> (
+    let mean := dot_pg len (p + i * len) (g + i * len) (f32 0.0) t;
+    soft_cols len f mean (p + i * len) (g + i * len) t;
+    soft_back (i + 1) len f p g t
+  )
+  | _ _ _ _ _ _ -> ()
+
+let dot_pg : u32 -> u32 -> u32 -> f32 -> ref tape.tape -> f32 / fail bounds, diverge :=
+  | n p g acc t when 0 < n -> dot_pg (n - 1) (p + 1) (g + 1) (acc + t.vals[p] * t.grads[g]) t
+  | _ _ _ acc _ -> acc
+
+let soft_cols : u32 -> f32 -> f32 -> u32 -> u32 -> mut tape.tape -> () / fail bounds, state, diverge :=
+  | n f mean p g t when 0 < n -> (
+    t.grads[g] := f * t.vals[p] * (t.grads[g] - mean);
+    soft_cols (n - 1) f mean (p + 1) (g + 1) t
+  )
+  | _ _ _ _ _ _ -> ()

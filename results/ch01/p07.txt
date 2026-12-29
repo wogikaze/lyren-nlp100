@@ -1,0 +1,2 @@
+$ lyr run src/ch01/p07.lyr
+12時の気温は22.4

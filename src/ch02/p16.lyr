@@ -1,0 +1,70 @@
+let env.core.(
+  failure.(oom),
+  mem.(alloc, ref),
+  result.(err, ok),
+  text.(str, string),
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(out_of_range),
+  mem.(arena, mut),
+  num.(u32, u64),
+  option.(none, some),
+)
+let env.deps.nlp.util.filelines
+let env.std.(fs, host, host.(failure, success), io.(println), parse, random, vec)
+
+let r := arena 1000000
+
+let load : str -> mut (vec string) -> () / alloc, fail oom, state, diverge :=
+  | t out -> match filelines.next t with
+    | none -> ()
+    | some (line, rest) -> (
+      let _ := vec.push "${line}" out;
+      load rest out
+    )
+
+// xs の位置 0..i を Fisher-Yates 法でシャッフルする。
+let shuffle : u32 -> mut (vec string) -> random.source -> () / state, diverge, fail out_of_range :=
+  | i xs src when 0 < i -> (
+    match random.up_to (u64 i) src with
+      | (k, next) -> (
+        vec.swap i (u32 k) xs;
+        shuffle (i - 1) xs next
+      )
+  )
+  | _ _ _ -> ()
+
+let print_line : ref string -> () / log :=
+  | s -> println "${s}"
+
+let shuffled : u64 -> str -> () / alloc, fail oom, fail out_of_range, state, log, diverge :=
+  | seed t -> (
+    let lines := mut (vec.empty_in r ());
+    load t lines;
+    match vec.len lines with
+      | n when 0 < n -> shuffle (n - 1) lines (random.xoshiro seed)
+      | _ -> ();
+    vec.each print_line lines
+  )
+
+// 乱数の種は第 2 引数。なければ時刻を使う。
+let seed : () -> u64 / clock, io, alloc, fail oom :=
+  | () -> match host.argument 1 with
+    | none -> host.now ()
+    | some given -> match parse.natural 18446744073709551615 (string.view given) with
+      | ok n -> n
+      | err _ -> 0
+
+let main :=
+  | () -> (
+    let path := filelines.argument_or 0 "data/popular-names.txt";
+    match fs.read_to_string (ref path) with
+      | ok content -> (
+        shuffled (seed ()) (string.view content);
+        success
+      )
+      | err _ -> (
+        println "cannot read ${path}";
+        failure 1
+      )
+  )

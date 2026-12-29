@@ -1,0 +1,11 @@
+$ lyr run src/ch09/p88.lyr
+文1: The movie was full of incomprehensibilities.
+文2: The movie was full of fun.
+文3: The movie was full of excitement.
+文4: The movie was full of crap.
+文5: The movie was full of rubbish.
+文1: ネガティブ (ポジティブの確率 0.3851)
+文2: ポジティブ (ポジティブの確率 0.9765)
+文3: ポジティブ (ポジティブの確率 0.9741)
+文4: ネガティブ (ポジティブの確率 0.1534)
+文5: ネガティブ (ポジティブの確率 0.0229)

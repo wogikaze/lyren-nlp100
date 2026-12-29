@@ -1,0 +1,80 @@
+// env.deps.nlp.llm.llmchat: 第 5 章の対話。API の代わりに、手元の Qwen2.5-0.5B-Instruct (int8) を
+// 自作の推論で動かす。
+//
+//   let chat := mut (builder.empty_in r);
+//   llmchat.begin chat;                       // system の発言
+//   llmgen.turn "user" "こんにちは" chat;
+//   llmchat.respond (ref (llmchat.greedy 100)) chat reply m t;  // 応答は chat にも足される
+let env.core.(
+  array.(vec),
+  bool.(bool, false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32, u64),
+  text.(str, string),
+)
+let env.deps.nlp.llm.bpe
+let env.deps.nlp.llm.llm
+let env.deps.nlp.llm.llmgen
+let env.std.(text.builder, text.builder.(builder), vec)
+
+let r := arena 4000000000
+
+// <|im_end|> と <|endoftext|> の番号
+let im_end := 151645
+let end_of_text := 151643
+
+let {pub} load : u32 -> mut bpe.tok -> mut llm.model -> () / alloc, fail oom, fail bounds, fs.read, log, state, diverge :=
+  | cap t m -> (
+    bpe.load "qwen" t;
+    llm.load "qwen" cap m
+  )
+
+let {pub} greedy : u32 -> llmgen.how :=
+  | n -> llmgen.how (max := n, temp := f32 0.0, top_k := 0, top_p := 100, seed := 1, eos := im_end, eos2 := end_of_text)
+
+let {pub} sampled : u32 -> f32 -> u32 -> u64 -> llmgen.how :=
+  | n temp top_p seed -> llmgen.how (max := n, temp := temp, top_k := 0, top_p := top_p, seed := seed, eos := im_end, eos2 := end_of_text)
+
+let {pub} begin : mut builder -> () / alloc, fail oom, state, diverge :=
+  | chat -> llmgen.turn "system" (llmgen.default_system "qwen") chat
+
+let is_end : u32 -> bool :=
+  | 151645 -> true
+  | 151643 -> true
+  | _ -> false
+
+let drop_end_mark : mut (vec u32) -> () / state, diverge :=
+  | out when 0 < vec.len out -> drop_if (vec.len out - 1) out
+  | _ -> ()
+
+let drop_if : u32 -> mut (vec u32) -> () / state, diverge :=
+  | i out when i < vec.len out -> (
+    match is_end out[i] with
+      | true -> vec.truncate i out
+      | false -> ()
+  )
+  | _ _ -> ()
+
+// ChatML の文字列 prompt を読み込んで続きを生成し、<|im_end|> を除いた本文を reply に足す。
+let {pub} complete : str -> ref llmgen.how -> mut builder -> mut llm.model -> ref bpe.tok -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | prompt h reply m t -> (
+    let ids := mut (vec.empty_in r ());
+    bpe.encode prompt ids t;
+    llm.rewind 0 m;
+    llmgen.feed (vec.view ids) m;
+    let out := mut (vec.empty_in r ());
+    let probs := mut (vec.empty_in r ());
+    llmgen.generate h out probs m;
+    drop_end_mark out;
+    bpe.decode (vec.view out) reply t
+  )
+
+// 会話 chat の次の発言を生成し、reply に入れて、履歴にも加える。
+let {pub} respond : ref llmgen.how -> mut builder -> mut builder -> mut llm.model -> ref bpe.tok -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | h chat reply m t -> (
+    let prompt := "${builder.view chat}<|im_start|>assistant\n";
+    complete (string.view prompt) h reply m t;
+    llmgen.turn "assistant" (builder.view reply) chat
+  )

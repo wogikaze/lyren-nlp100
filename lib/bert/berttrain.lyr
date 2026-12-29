@@ -1,0 +1,321 @@
+// env.deps.nlp.bert.berttrain: bertnet の分類器を SST-2 で学習する子プロセスの処理。
+//
+// 1 コアでは遅いので、プロセス並列の parameter averaging で学習する。親は 1 エポックを
+// 何回かの「ラウンド」に分け、ラウンドごとに W 個の子プロセスを起動する。子は平均した重みを
+// 読み、訓練データの担当分(の 1 区間)を学習して重みと AdamW の状態を書き出し、親が W 個の
+// 重みを平均する。各エポックの終わりに親が開発セットの正解率を測る。
+//
+let env.core.(
+  arith.(div, mod),
+  array.(vec),
+  bool.(false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32, u64),
+  option.(none, some),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.deps.nlp.bert.bertjob
+let env.deps.nlp.bert.bertjob.(job)
+let env.deps.nlp.bert.bertnet
+let env.deps.nlp.util.chunkio
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.ml.optim
+let env.deps.nlp.ml.sstids
+let env.deps.nlp.ml.tape
+let env.deps.nlp.ml.tape_tf
+let env.deps.nlp.util.tio
+let env.std.vec
+
+let r := arena 4000000000
+
+// ---- ファイル ----
+
+let {pub} load_params : ref string -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | path t -> (
+    vec.truncate 0 t.params;
+    vec.truncate 0 t.pgrads;
+    match tio.load path t.params with
+      | err _ -> 0
+      | ok n -> (
+        grow (vec.len t.params) t.pgrads;
+        n
+      )
+  )
+
+let grow : u32 -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | n v when 0 < n -> (
+    let _ := vec.push (f32 0.0) v;
+    grow (n - 1) v
+  )
+  | _ _ -> ()
+
+// ---- 乱数と並べ替え ----
+
+let next : u32 -> u32 :=
+  | x -> (
+    let a := x ^ (x << 13);
+    let b := a ^ (a >> 17);
+    b ^ (b << 5)
+  )
+
+let below : u32 -> u32 -> u32 :=
+  | x n when 0 < n -> mod x n
+  | _ _ -> 0
+
+// Fisher-Yates 法。
+let shuffle : u32 -> u32 -> mut (vec u32) -> () / state, diverge :=
+  | i seed xs when 0 < i && i < vec.len xs -> (
+    let s := next seed;
+    let j := below s (i + 1);
+    match j < vec.len xs with
+      | true -> vec.swap i j xs
+      | false -> ();
+    shuffle (i - 1) s xs
+  )
+  | _ _ _ -> ()
+
+let shuffled : u32 -> mut (vec u32) -> () / state, diverge :=
+  | seed xs when 0 < vec.len xs -> shuffle (vec.len xs - 1) seed xs
+  | _ _ -> ()
+
+// ---- 子プロセス ----
+
+// order の [from, to) のうち、ランク rank の担当(W 個おき)を選ぶ。
+let share : u32 -> u32 -> u32 -> u32 -> ref (vec u32) -> mut (vec u32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i step to rank order out when i + rank < to && i + rank < vec.len order && 0 < step -> (
+    let _ := vec.push order[i + rank] out;
+    share (i + step) step to rank order out
+  )
+  | _ _ _ _ _ _ -> ()
+
+// パディングを減らすために長さの順に並べる(長さは 128 以下)。
+let by_length : u32 -> ref (vec u32) -> ref sstids.set -> mut (vec u32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | len items s out when len <= 128 -> (
+    of_length 0 len items s out;
+    by_length (len + 1) items s out
+  )
+  | _ _ _ _ -> ()
+
+let of_length : u32 -> u32 -> ref (vec u32) -> ref sstids.set -> mut (vec u32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i len items s out when i < vec.len items -> (
+    let k := items[i];
+    keep_if (s.lens[k]) len k out;
+    of_length (i + 1) len items s out
+  )
+  | _ _ _ _ _ -> ()
+
+let keep_if : u32 -> u32 -> u32 -> mut (vec u32) -> () / alloc, fail oom, state :=
+  | a b k out when a = b -> (
+    let _ := vec.push k out;
+    ()
+  )
+  | _ _ _ _ -> ()
+
+// 学習率: 最初の 10% で直線的に上げ、そのあと 0 まで直線的に下げる。
+let rate_at : u32 -> u32 -> f32 -> f32 :=
+  | step all peak -> (
+    let warm := div all 10 + 1;
+    match step < warm with
+      | true -> peak * fmath.of_u32 (step + 1) / fmath.of_u32 warm
+      | false -> peak * ratio (all - step) (all - warm + 1)
+  )
+
+let ratio : u32 -> u32 -> f32 :=
+  | a b when 0 < b -> fmath.of_u32 a / fmath.of_u32 b
+  | _ _ -> f32 0.0
+
+// b1t、b2t を steps 回進めた状態にする。
+let advance : u32 -> mut optim.adam -> () / state, diverge :=
+  | n a when 0 < n -> (
+    a.b1t := a.b1t * f32 0.9;
+    a.b2t := a.b2t * f32 0.999;
+    advance (n - 1) a
+  )
+  | _ _ -> ()
+
+// 子が学習中に数える値と学習率の設定。
+let {pub} meter := (
+  first : u32,     // このラウンドの最初のステップが、学習全体の何番目か
+  all   : u32,     // 学習全体のステップ数
+  peak  : f32,     // 最大の学習率
+  loss  : f32,     // 損失の合計
+  seen  : u32,     // 合計したステップ数
+)
+
+let forward : ref bertnet.shape -> u32 -> ref (vec f32) -> mut sstids.batch -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | net len emb b t -> (
+    tape.reset t;
+    let z := bertnet.logits net len 1 emb b t;
+    tape.cross_entropy z (vec.view b.labels) t
+  )
+
+let count_loss : u32 -> ref tape.tape -> mut meter -> () / fail bounds, state :=
+  | loss t m -> (
+    let l := tape.item loss 0 t;
+    m.loss := m.loss + l;
+    m.seen := m.seen + 1;
+    ()
+  )
+
+// 逆伝播して重みを更新する。
+let update : u32 -> f32 -> mut optim.adam -> mut tape.tape -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | loss lr a t -> (
+    tape_tf.backward loss t;
+    let _ := optim.clip (f32 1.0) t;
+    optim.adamw lr (f32 0.01) a t
+  )
+
+// cuts[k] から cuts[k+1] までが 1 つのミニバッチ(ordering は長さ順)。picks の順に処理する。
+let batches : u32 -> ref (vec u32) -> ref (vec u32) -> ref (vec u32) -> ref bertnet.shape -> ref sstids.set -> ref (vec f32) -> mut sstids.batch -> mut optim.adam -> mut tape.tape -> mut meter -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i picks cuts ordering net examples emb b a t m when i < vec.len picks -> (
+    let len := next_batch picks[i] cuts ordering examples b;
+    let lr := rate_at (m.first + i) m.all m.peak;
+    let loss := forward net len emb b t;
+    count_loss loss t m;
+    update loss lr a t;
+    batches (i + 1) picks cuts ordering net examples emb b a t m
+  )
+  | _ _ _ _ _ _ _ _ _ _ _ -> ()
+
+let next_batch : u32 -> ref (vec u32) -> ref (vec u32) -> ref sstids.set -> mut sstids.batch -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | k cuts ordering examples b -> (
+    let from := start_at k cuts;
+    let upto := start_at (k + 1) cuts;
+    let count := gap_of from upto;
+    sstids.fill_batch from count ordering examples b
+  )
+
+let start_at : u32 -> ref (vec u32) -> u32 :=
+  | k starts when k < vec.len starts -> starts[k]
+  | _ _ -> 0
+
+let gap_of : u32 -> u32 -> u32 :=
+  | from to when from <= to -> to - from
+  | _ _ -> 0
+
+// 長さ順の order を、事例数が most 以下かつ 事例数 x 長さが 640 以下の区間に切る。
+// (長い文ばかりのバッチでメモリがあふれないようにするため。)区間の境界を starts に足す。
+let cut_batches : u32 -> u32 -> u32 -> ref (vec u32) -> ref sstids.set -> mut (vec u32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i count most order s starts when i < vec.len order -> (
+    let len := s.lens[order[i]];
+    let full := over (count + 1) len count most;
+    match full with
+      | 1 -> (let _ := vec.push i starts; ())
+      | _ -> ();
+    cut_batches (i + 1) (restart full count) most order s starts
+  )
+  | _ _ _ order _ starts -> (
+    let _ := vec.push (vec.len order) starts;
+    ()
+  )
+
+// 区間を閉じるべきなら 1。
+let over : u32 -> u32 -> u32 -> u32 -> u32 :=
+  | next _ count most when 0 < count && most < next -> 1
+  | next len count _ when 0 < count && 640 < next * len -> 1
+  | _ _ _ _ -> 0
+
+let restart : u32 -> u32 -> u32 :=
+  | 1 _ -> 1
+  | _ count -> count + 1
+
+// 重みと AdamW の状態を読み、担当分を学習して書き出す。round は 0 から。
+let {pub} work : u32 -> u32 -> ref job -> ref bertnet.shape -> ref sstids.set -> ref (vec f32) -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, state, diverge :=
+  | rank round j net train emb -> (
+    let t := mut (tape.new ());
+    let path := bertjob.file_of j.dir "avg" 0;
+    let n := load_params (ref path) t;
+    t.seed := 1 + round * 131 + rank;
+    let a := mut (optim.adam_new 0);
+    restore_adam rank round n j a;
+    learn rank round j net train emb a t;
+    store rank n j a t
+  )
+
+let restore_adam : u32 -> u32 -> u32 -> ref job -> mut optim.adam -> () / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | rank round n j a when 0 < round -> (
+    let pm := bertjob.file_of j.dir "m" rank;
+    let pv := bertjob.file_of j.dir "v" rank;
+    let _ := tio.load (ref pm) a.m;
+    let _ := tio.load (ref pv) a.v;
+    ()
+  )
+  | _ _ n _ a -> (
+    grow n a.m;
+    grow n a.v
+  )
+
+let store : u32 -> u32 -> ref job -> ref optim.adam -> ref tape.tape -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.write, state, diverge :=
+  | rank n j a t -> (
+    let pw := bertjob.file_of j.dir "w" rank;
+    let pm := bertjob.file_of j.dir "m" rank;
+    let pv := bertjob.file_of j.dir "v" rank;
+    let _ := chunkio.save (ref pw) 0 n t.params;
+    let _ := chunkio.save (ref pm) 0 n a.m;
+    let _ := chunkio.save (ref pv) 0 n a.v;
+    ()
+  )
+
+let div_by : u32 -> u32 -> u32 :=
+  | a b when 0 < b -> div a b
+  | _ _ -> 0
+
+let mod_by : u32 -> u32 -> u32 :=
+  | a b when 0 < b -> mod a b
+  | _ _ -> 0
+
+// エポック内の順序を決め、担当分を長さ順にする。
+let learn : u32 -> u32 -> ref job -> ref bertnet.shape -> ref sstids.set -> ref (vec f32) -> mut optim.adam -> mut tape.tape -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.write, state, diverge :=
+  | rank round j net train emb a t -> (
+    let sorted := mut (vec.empty_in r ());
+    my_share rank round j train sorted;
+    learn_sorted rank round j net train emb sorted a t
+  )
+
+let my_share : u32 -> u32 -> ref job -> ref sstids.set -> mut (vec u32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | rank round j train sorted -> (
+    let parts := j.parts;
+    let epoch := div_by round parts;
+    let part := mod_by round parts;
+    let order := mut (vec.empty_in r ());
+    sstids.count_up 0 (sstids.size train) order;
+    shuffled (1000003 + epoch * 7919) order;
+    let size := div_by (sstids.size train) parts;
+    let mine := mut (vec.empty_in r ());
+    share (part * size) j.workers ((part + 1) * size) rank order mine;
+    by_length 1 mine train sorted
+  )
+
+let learn_sorted : u32 -> u32 -> ref job -> ref bertnet.shape -> ref sstids.set -> ref (vec f32) -> ref (vec u32) -> mut optim.adam -> mut tape.tape -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.write, state, diverge :=
+  | rank round j net train emb sorted a t -> (
+    let cuts := mut (vec.empty_in r ());
+    let _ := vec.push 0 cuts;
+    cut_batches 0 0 j.batch sorted train cuts;
+    let picks := mut (vec.empty_in r ());
+    sstids.count_up 0 (vec.len cuts - 1) picks;
+    shuffled (31 + round * 13 + rank) picks;
+    let steps := vec.len picks;
+    let m := mut (meter (first := round * steps, all := steps * j.parts * j.epochs, peak := j.rate, loss := f32 0.0, seen := 0));
+    advance (round * steps) a;
+    let b := mut (sstids.new_batch ());
+    batches 0 picks cuts sorted net train emb b a t m;
+    report_loss rank j m
+  )
+
+// 平均の損失を親に渡すためのファイル。
+let report_loss : u32 -> ref job -> ref meter -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.write, state, diverge :=
+  | rank j s -> (
+    let out := mut (vec.empty_in r ());
+    let mean := s.loss / fmath.of_u32 (at_least_one s.seen);
+    let _ := vec.push mean out;
+    let path := bertjob.file_of j.dir "loss" rank;
+    let _ := chunkio.save (ref path) 0 1 out;
+    ()
+  )
+
+let at_least_one : u32 -> u32 :=
+  | 0 -> 1
+  | n -> n

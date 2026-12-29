@@ -1,0 +1,115 @@
+// 98. 指示文への応答が正解ラベルの単語になるように、SmolLM2 の最後の層の MLP と最終層正規化を
+// ファインチューニングする(それより前の層と埋め込みは固定)。
+//
+// 先に src/ch10/tokens.lyr、feats のビルド、問題 96(開発データの特徴)を済ませておく。
+// 訓練データの先頭 4000 件の特徴はこのプログラムが作る(10 プロセス)。
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  task.(async),
+  text.(str),
+)
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.llm.llmfeat
+let env.deps.nlp.llm.llmft
+let env.deps.nlp.llm.llmsst
+let env.deps.nlp.llm.llmtune
+let env.deps.nlp.llm.llmw
+let env.deps.nlp.ml.optim
+let env.deps.nlp.ml.tape
+let env.std.(host.(success), io.(println), vec)
+
+let r := arena 4000000000
+
+let epochs := 3
+
+// 目的は、正解ラベルの単語を語彙全体の中で最も確率の高いトークンにすること(交差エントロピー)。
+let targets_of : u32 -> (u32, u32) -> ref llmtune.set -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | i (pos, neg) part out when i < vec.len part.gold -> (
+    let _ := vec.push (word part.gold[i] pos neg) out;
+    targets_of (i + 1) (pos, neg) part out
+  )
+  | _ _ _ _ -> ()
+
+let word : u32 -> u32 -> u32 -> u32 :=
+  | 1 pos _ -> pos
+  | _ _ neg -> neg
+
+let train_step : ref llmft.block -> (u32, u32) -> ref llmtune.set -> ref (vec f32) -> mut (vec f32) -> mut optim.adam -> mut tape.tape -> f32 / alloc, fail oom, fail bounds, state, diverge :=
+  | p words part emb work a t -> (
+    let m := vec.len part.gold;
+    let targets := mut (vec.empty_in r ());
+    targets_of 0 words part targets;
+    tape.reset t;
+    let x := tape.input m 576 part.x 0 t;
+    let h := llmft.forward p x t;
+    let loss := llmft.vocab_ce h targets emb work t;
+    let value := tape.item loss 0 t;
+    llmft.backward loss t;
+    optim.adamw (f32 0.00005) (f32 0.0) a t;
+    value * fmath.of_u32 m
+  )
+
+let batches : u32 -> f32 -> ref llmft.block -> (u32, u32) -> ref (vec u32) -> ref llmtune.set -> ref (vec f32) -> mut (vec f32) -> mut optim.adam -> mut tape.tape -> f32 / alloc, fail oom, fail bounds, state, diverge :=
+  | at total p words order train emb work a t when at < train.n -> (
+    let part := mut (llmtune.empty 0);
+    llmtune.collect at llmtune.batch order train part;
+    let l := train_step p words part emb work a t;
+    batches (at + llmtune.batch) (total + l) p words order train emb work a t
+  )
+  | _ total _ _ _ _ _ _ _ _ -> total
+
+let run_epochs : u32 -> ref llmft.block -> (u32, u32) -> mut (vec u32) -> ref llmtune.set -> ref llmtune.set -> ref (vec f32) -> mut (vec f32) -> mut optim.adam -> mut tape.tape -> () / alloc, fail oom, fail bounds, log, state, diverge :=
+  | k p words order train dev emb work a t when k <= epochs -> (
+    llmtune.shuffle (vec.len order) order t;
+    let total := batches 0 (f32 0.0) p words order train emb work a t;
+    let loss := fmath.shown4 (total / fmath.of_u32 train.n);
+    println "epoch ${k}: train cross entropy ${loss}";
+    llmtune.evaluate "  after" p words dev emb work t;
+    run_epochs (k + 1) p words order train dev emb work a t
+  )
+  | _ _ _ _ _ _ _ _ _ _ -> ()
+
+let tune : (u32, u32) -> ref llmtune.set -> ref llmtune.set -> () / alloc, fail oom, fail bounds, fs.read, log, state, diverge :=
+  | words train dev -> (
+    let g := mut (llmw.empty ());
+    llmw.load "smollm2" g;
+    let emb := mut (vec.empty_in r ());
+    llmft.matrix "emb" g emb;
+    let t := mut (tape.new ());
+    let p := llmft.load g t;
+    let work := mut (vec.empty_in r ());
+    println "train ${train.n} examples, dev ${dev.n} examples, ${vec.len t.params} trainable parameters";
+    llmtune.evaluate "before" (ref p) words dev emb work t;
+    let a := mut (optim.adam_new (vec.len t.params));
+    let order := mut (vec.empty_in r ());
+    llmtune.count_up 0 train.n order;
+    run_epochs 1 (ref p) words order train dev emb work a t
+  )
+
+let prepare : str -> mut llmtune.set -> () / alloc, fail oom, fail bounds, fs.read, log, state, diverge :=
+  | split s -> (
+    let rows := mut (vec.empty_in r ());
+    llmfeat.load "prompt" split s.n llmsst.prompt_width rows;
+    llmtune.fill 0 rows s
+  )
+
+let at_id : u32 -> ref (vec f32) -> u32 :=
+  | i v when i < vec.len v -> fmath.round_u32 v[i]
+  | _ _ -> 0
+
+let main :=
+  | () -> (
+    llmfeat.extract "prompt" "train" 4000;
+    let ids := mut (vec.empty_in r ());
+    llmfeat.label_ids "prompt" "train" ids;
+    let train := mut (llmtune.empty 4000);
+    let dev := mut (llmtune.empty 872);
+    prepare "train" train;
+    prepare "dev" dev;
+    tune (at_id 0 ids, at_id 1 ids) train dev;
+    success
+  )

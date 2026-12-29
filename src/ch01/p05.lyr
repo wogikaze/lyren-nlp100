@@ -1,0 +1,40 @@
+let env.core.(
+  array.(slice, vec),
+  effect.(diverge, fail, log),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(u32),
+  text.(str, string),
+)
+let env.deps.nlp.util.ngram
+let env.deps.nlp.util.strs
+let env.std.(host.(success), io.(println), vec)
+
+let r := arena 100000
+
+// n-gram 1 つを ['a', 'b', 'c'] の形にする。
+let item : ref string -> string :=
+  | x -> "'${x}'"
+
+let shown : u32 -> slice string -> string / diverge, fail bounds :=
+  | i w when i < slice.len w && (i + 1 = slice.len w) -> item w[i]
+  | i w when i < slice.len w -> "${item w[i]}, ${shown (i + 1) w}"
+  | _ _ -> ""
+
+let show : () -> slice string -> () / log, diverge, fail bounds :=
+  | () w -> println "[${shown 0 w}]"
+
+let sentence : str := "I am an NLPer"
+
+let main :=
+  | () -> (
+    let chars := mut (vec.empty_in r ());
+    let words := mut (vec.empty_in r ());
+    strs.push_chars sentence chars;
+    strs.push_words sentence words;
+    println "character tri-grams:";
+    ngram.fold show () 3 (vec.view chars);
+    println "word bi-grams:";
+    ngram.fold show () 2 (vec.view words);
+    success
+  )

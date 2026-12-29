@@ -1,0 +1,15 @@
+// env.deps.nlp.util.keys: 文字列キーのハッシュ関数と等値判定。env.std.hash_map と
+// env.std.hash_set で使う。
+let env.core.(
+  bool.(bool, decide_bool),
+  mem.(ref),
+  num.(u64),
+  text.(string),
+)
+let env.std.hash
+
+let {pub} hash_of : ref string -> u64 :=
+  | s -> hash.text (string.view s) hash.start
+
+let {pub} same : ref string -> ref string -> bool :=
+  | x y -> decide_bool (string.view x = string.view y)

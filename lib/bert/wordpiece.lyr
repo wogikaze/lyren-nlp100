@@ -1,0 +1,188 @@
+// env.deps.nlp.bert.wordpiece: BERT (uncased) のトークナイザ。基本分割(小文字化、アクセント除去、
+// 記号と漢字の切り出し)のあと、語彙への最長一致で WordPiece に分ける。
+// 対応する文字は ASCII と Latin-1、一般的な句読点と CJK。
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  num.(u32),
+  option.(none, some),
+  result.(err, ok, result),
+  text.(str, string),
+)
+let env.deps.nlp.util.keys
+let env.std.(fs, hash_map, hash_map.(hash_map), host.(io_error), text, text.builder, text.builder.(builder), text.utf8, vec)
+
+let r := arena 100000000
+
+// words[id] がトークン、ids はその逆引き。
+let {pub} vocab := (
+  ids : hash_map string u32,
+  words : vec string,
+)
+
+let {pub} new : () -> vocab / alloc, fail oom :=
+  | () -> vocab (ids := hash_map.empty_in r, words := vec.empty_in r ())
+
+// vocab.txt を読む(i 行目が ID i)。語彙数を返す。
+let {pub} load : ref string -> mut vocab -> result u32 io_error / alloc, fail oom, fs.read, state, diverge :=
+  | path v -> match fs.read_to_string path with
+    | err e -> err e
+    | ok content -> (
+      let _ := text.lines (add_line v) () (string.view content);
+      ok (vec.len v.words)
+    )
+
+let keep_id : mut u32 -> () / state :=
+  | n -> ()
+
+let add_line : mut vocab -> () -> str -> () / alloc, fail oom, state, diverge :=
+  | v () line -> (
+    let id := vec.len v.words;
+    let _ := vec.push "${line}" v.words;
+    hash_map.update keys.hash_of keys.same keep_id id "${line}" v.ids;
+    ()
+  )
+
+// トークンの ID。なければ既定値。
+let {pub} id_of : str -> u32 -> ref vocab -> u32 / alloc, fail oom, diverge :=
+  | word other v -> (
+    let key := "${word}";
+    match hash_map.get keys.hash_of keys.same key v.ids with
+      | some n -> n + 0
+      | none -> other
+  )
+
+let {pub} word : u32 -> ref vocab -> string / alloc, fail oom :=
+  | i v when i < vec.len v.words -> "${v.words[i]}"
+  | _ _ -> "[UNK]"
+
+// ---- 基本分割 ----
+
+// 文字の種類。0 = 捨てる、1 = 空白、2 = 単独のトークンにする(記号・漢字)、3 = 普通の文字。
+let class_of : u32 -> u32 :=
+  | c when (c = 9) || (c = 10) || (c = 13) || (c = 32) || (c = 160) || (c = 12288) -> 1
+  | c when 8192 <= c && c <= 8202 -> 1
+  | c when c < 32 || (c = 127) || (c = 8203) || (c = 65279) || (c = 65533) -> 0
+  | c when 33 <= c && c <= 47 -> 2
+  | c when 58 <= c && c <= 64 -> 2
+  | c when 91 <= c && c <= 96 -> 2
+  | c when 123 <= c && c <= 126 -> 2
+  | c when (c = 161) || (c = 167) || (c = 171) || (c = 182) || (c = 183) || (c = 187) || (c = 191) -> 2
+  | c when 8208 <= c && c <= 8231 -> 2
+  | c when 8240 <= c && c <= 8286 -> 2
+  | c when 12289 <= c && c <= 12351 -> 2
+  | c when 13312 <= c && c <= 19903 -> 2
+  | c when 19968 <= c && c <= 40959 -> 2
+  | c when 63744 <= c && c <= 64255 -> 2
+  | c when 65281 <= c && c <= 65295 -> 2
+  | c when 131072 <= c && c <= 195103 -> 2
+  | _ -> 3
+
+// 小文字にしてからアクセントを落とす。
+let folded : u32 -> u32 :=
+  | c when 65 <= c && c <= 90 -> c + 32
+  | c when 192 <= c && c <= 222 && (c < 215 || 215 < c) -> bare (c + 32)
+  | c -> bare c
+
+let bare : u32 -> u32 :=
+  | c when 224 <= c && c <= 229 -> 97
+  | c when (c = 231) -> 99
+  | c when 232 <= c && c <= 235 -> 101
+  | c when 236 <= c && c <= 239 -> 105
+  | c when (c = 241) -> 110
+  | c when 242 <= c && c <= 246 -> 111
+  | c when 249 <= c && c <= 252 -> 117
+  | c when (c = 253) || (c = 255) -> 121
+  | c -> c
+
+let normalize : mut builder -> () -> u32 -> () / alloc, fail oom, state, diverge :=
+  | out () c -> match class_of c with
+    | 0 -> ()
+    | 1 -> builder.add_char 32 out
+    | 2 -> (
+      builder.add_char 32 out;
+      builder.add_char c out;
+      builder.add_char 32 out
+    )
+    | _ -> builder.add_char (folded c) out
+
+// ---- WordPiece ----
+
+// 文を WordPiece の ID 列にして out に追加する([CLS] などは付けない)。
+let {pub} encode : str -> ref vocab -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | line v out -> (
+    let flat := mut (builder.empty_in r);
+    utf8.fold (normalize flat) () line;
+    let normal := builder.text flat;
+    let _ := text.words (piece_up v out) () (string.view normal);
+    ()
+  )
+
+// [CLS] 文 [SEP] の ID 列を追加する。
+let {pub} encode_sentence : str -> ref vocab -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | line v out -> (
+    let _ := vec.push 101 out;
+    encode line v out;
+    let _ := vec.push 102 out;
+    ()
+  )
+
+// "[MASK]" を含む文を [CLS] ... [SEP] の ID 列にする。[MASK] (ID 103) は分割しない。
+let {pub} encode_masked : str -> ref vocab -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | line v out -> (
+    let _ := vec.push 101 out;
+    encode_parts line v out;
+    let _ := vec.push 102 out;
+    ()
+  )
+
+let encode_parts : str -> ref vocab -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | line v out -> match text.cut "[MASK]" line with
+    | none -> encode line v out
+    | some (before, after) -> (
+      encode before v out;
+      let _ := vec.push 103 out;
+      encode_parts after v out
+    )
+
+let piece_up : ref vocab -> mut (vec u32) -> () -> str -> () / alloc, fail oom, state, diverge :=
+  | v out () w when 100 < utf8.count w -> (let _ := vec.push 100 out; ())
+  | v out () w -> (
+    let from := vec.len out;
+    match greedy 0 w v out with
+      | 1 -> ()
+      | _ -> (
+        vec.truncate from out;
+        let _ := vec.push 100 out;
+        ()
+      )
+  )
+
+// 語の残りを最長一致で切り出す。cont は 2 文字目以降のピース(## を付ける)。失敗なら 0。
+let greedy : u32 -> str -> ref vocab -> mut (vec u32) -> u32 / alloc, fail oom, state, diverge :=
+  | cont rest v out when str.len rest = 0 -> 1
+  | cont rest v out -> longest (utf8.count rest) cont rest v out
+
+let longest : u32 -> u32 -> str -> ref vocab -> mut (vec u32) -> u32 / alloc, fail oom, state, diverge :=
+  | n cont rest v out when 0 < n -> (
+    match utf8.cut n rest with
+      | (head, tail) -> (
+        let id := lookup cont head v;
+        match id with
+          | 4294967295 -> longest (n - 1) cont rest v out
+          | _ -> (
+            let _ := vec.push id out;
+            greedy 1 tail v out
+          )
+      )
+  )
+  | _ _ _ _ _ -> 0
+
+let lookup : u32 -> str -> ref vocab -> u32 / alloc, fail oom, diverge :=
+  | 0 head v -> id_of head 4294967295 v
+  | _ head v -> (
+    let joined := "##${head}";
+    id_of (string.view joined) 4294967295 v
+  )

@@ -1,0 +1,234 @@
+// 評価の第 2 段階: data/ch04/predicted.tsv (predict.lyr が作成) を、正解の単語、
+// 品詞タグ、文節、係り受けと、テキスト内の位置 (空白は数えない) で比較する。
+let env.core.(
+  array.(vec),
+  bool.(bool, false, true),
+  effect.(diverge, fail, log, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f64, i64, u32),
+  option.(none, some),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.deps.nlp.ja.conllu
+let env.deps.nlp.ja.dep
+let env.deps.nlp.util.num
+let env.std.(host.(success), fs, io.(println), num.f64, parse, text, vec)
+
+let r := arena 4000000000
+
+let value : ref (vec u32) -> u32 -> u32 :=
+  | v i when i < vec.len v -> v[i]
+  | _ _ -> 0
+
+// 単語 lo..hi の開始バイトオフセットと、全体の長さ。
+let offsets : ref dep.doc -> u32 -> u32 -> u32 -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | d i hi sum out when i < hi -> (
+    let _ := vec.push sum out;
+    offsets d (i + 1) hi (sum + str.len (dep.form d i)) out
+  )
+  | _ _ _ sum out -> (let _ := vec.push sum out; ())
+
+// tally: 0 正解の単語数、1 解析結果の単語数、2 範囲一致、3 範囲とタグの一致、4 正解の文節数、
+// 5 解析結果の文節数、6 一致した文節数、7 正解の辺数、8 解析結果の辺数、9 一致した辺数
+let count : u32 -> u32 -> mut (vec u32) -> () / state :=
+  | i n t when i < vec.len t -> (
+    t[i] := t[i] + n;
+  )
+  | _ _ _ -> ()
+
+let same : u32 -> u32 -> bool :=
+  | a b when a = b -> true
+  | _ _ -> false
+
+// predict.lyr が書き出した、1 文の解析結果。
+let found := (
+  words : dep.doc,
+  units : vec u32,
+  heads : vec u32,
+)
+
+// 2 つの単語列を範囲の順にたどる。
+let merge : ref conllu.corpus -> ref found -> ref (vec u32) -> ref (vec u32) -> u32 -> u32 -> u32 -> mut (vec u32) -> () / state, diverge :=
+  | c p gold mine lo i j t when i + 1 < vec.len gold && j + 1 < vec.len mine -> (
+    let a := value gold i;
+    let b := value mine j;
+    let a1 := value gold (i + 1);
+    let b1 := value mine (j + 1);
+    match same a b && same a1 b1 with
+      | true -> (
+        count 2 1 t;
+        match text.equal (dep.tag c.words (lo + i)) (dep.tag p.words j) with
+          | true -> count 3 1 t
+          | false -> ()
+      )
+      | false -> ();
+    match a1 <= b1 with
+      | true -> (
+        match b1 <= a1 with
+          | true -> merge c p gold mine lo (i + 1) (j + 1) t
+          | false -> merge c p gold mine lo (i + 1) j t
+      )
+      | false -> merge c p gold mine lo i (j + 1) t
+  )
+  | _ _ _ _ _ _ _ _ -> ()
+
+// 解析結果の文節 (開始、終了オフセット) が正解の文節 g と一致するかどうか。
+let find_unit : ref (vec u32) -> ref (vec u32) -> u32 -> u32 -> u32 -> u32 / diverge :=
+  | u offs s e b when b < dep.units_in u -> (
+    match same (value offs (dep.unit_start u b)) s && same (value offs (dep.unit_stop u b)) e with
+      | true -> b
+      | false -> find_unit u offs s e (b + 1)
+  )
+  | _ _ _ _ _ -> 4294967295
+
+let units_match : ref conllu.corpus -> ref found -> ref (vec u32) -> ref (vec u32) -> ref (vec u32) -> u32 -> u32 -> mut (vec u32) -> () / state, diverge :=
+  | c p u gold mine lo b t when b < dep.units_in u -> (
+    count 4 1 t;
+    let found := find_unit p.units mine (value gold (dep.unit_start u b - lo_of lo b u)) (value gold (dep.unit_stop u b - lo_of lo b u)) 0;
+    match found < dep.units_in p.units with
+      | true -> count 6 1 t
+      | false -> ();
+    let h := conllu.gold_head c u lo b (dep.unit_start u b);
+    match same h b with
+      | true -> ()
+      | false -> (
+        count 7 1 t;
+        match found < dep.units_in p.units with
+          | true -> arc p u gold mine lo found h t
+          | false -> ()
+      );
+    units_match c p u gold mine lo (b + 1) t
+  )
+  | _ _ _ _ _ _ _ _ -> ()
+
+let lo_of : u32 -> u32 -> ref (vec u32) -> u32 :=
+  | lo b u when lo <= dep.unit_start u b && lo <= dep.unit_stop u b -> lo
+  | _ _ _ -> 0
+
+// 解析結果の文節 `mine_b` の係り先が、正解の係り先 h と同じテキストを覆うかどうか。
+let arc : ref found -> ref (vec u32) -> ref (vec u32) -> ref (vec u32) -> u32 -> u32 -> u32 -> mut (vec u32) -> () / state, diverge :=
+  | p u gold mine lo b h t -> (
+    let head := value p.heads b;
+    let target := find_unit p.units mine (value gold (dep.unit_start u h - lo_of lo h u)) (value gold (dep.unit_stop u h - lo_of lo h u)) 0;
+    match same head target && differs (same head b) with
+      | true -> count 9 1 t
+      | false -> ()
+  )
+
+let differs : bool -> bool :=
+  | true -> false
+  | false -> true
+
+let percent : u32 -> u32 -> string / alloc, fail oom, diverge :=
+  | a b -> num.fixed 2 (100.0 * f64.of_i64 (i64 a) / f64.of_i64 (i64 b))
+
+let line : str -> u32 -> u32 -> u32 -> () / alloc, fail oom, log, diverge :=
+  | name right mine gold -> (
+    let p := percent right mine;
+    let rc := percent right gold;
+    let f := percent (2 * right) (mine + gold);
+    println "${name}\t${p}\t${rc}\t${f}"
+  )
+
+let natural : str -> u32 :=
+  | s -> match parse.natural 1000000 s with
+    | ok n when n <= 1000000 -> u32 n
+    | _ -> 0
+
+let cut : str -> (str, str) :=
+  | line -> match text.cut "\t" line with
+    | some (a, b) -> (a, b)
+    | none -> (line, "")
+
+let unit_line : str -> mut found -> () / alloc, fail oom, state :=
+  | rest f -> match cut rest with
+    | (start, a) -> match cut a with
+      | (stop, head) -> (
+        let _ := vec.push (natural start) f.units;
+        let _ := vec.push (natural stop) f.units;
+        let _ := vec.push 0 f.units;
+        let _ := vec.push 0 f.units;
+        let _ := vec.push (natural head) f.heads;
+        ()
+      )
+
+let finish : ref conllu.corpus -> u32 -> ref found -> mut (vec u32) -> mut (vec u32) -> mut (vec u32) -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | c k p u gold mine t when k < conllu.sentences c -> (
+    let lo := conllu.first c k;
+    let hi := conllu.first c (k + 1);
+    vec.truncate 0 gold;
+    vec.truncate 0 mine;
+    offsets c.words lo hi 0 gold;
+    let n := vec.len p.words.forms;
+    offsets p.words 0 n 0 mine;
+    count 0 (vec.len gold - 1) t;
+    count 1 n t;
+    merge c p gold mine lo 0 0 t;
+    conllu.units c lo hi u;
+    units_match c p u gold mine lo 0 t;
+    let arcs := dep.units_in p.units;
+    count 5 arcs t;
+    match 0 < arcs with
+      | true -> count 8 (arcs - 1) t
+      | false -> ()
+  )
+  | _ _ _ _ _ _ _ -> ()
+
+let line_in : ref conllu.corpus -> mut found -> mut (vec u32) -> mut (vec u32) -> mut (vec u32) -> mut (vec u32) -> u32 -> str -> u32 / alloc, fail oom, state, diverge :=
+  | c f u gold mine t k line -> match cut line with
+    | (kind, rest) -> (
+      match text.equal kind "S" with
+        | true -> (
+          match 0 < k with
+            | true -> finish c (k - 1) f u gold mine t
+            | false -> ();
+          dep.clear f.words;
+          vec.truncate 0 f.units;
+          vec.truncate 0 f.heads;
+          k + 1
+        )
+        | false -> (
+          match text.equal kind "W" with
+            | true -> (
+              match cut rest with
+                | (form, tag) -> dep.push_word form tag f.words
+            )
+            | false -> (
+              match text.equal kind "U" with
+                | true -> unit_line rest f
+                | false -> ()
+            );
+          k
+        )
+    )
+
+let main :=
+  | () -> (
+    let c := mut (conllu.empty ());
+    conllu.read "data/ud/ja_gsd-ud-test.conllu" c;
+    let f := mut (found (words := dep.empty_doc (), units := vec.empty_in r (), heads := vec.empty_in r ()));
+    let u := mut (vec.empty_in r ());
+    let gold := mut (vec.empty_in r ());
+    let mine := mut (vec.empty_in r ());
+    let t := mut (vec.empty_in r ());
+    let zero : u32 := 0;
+    vec.fill zero 10 t;
+    let path := "${"data/ch04/predicted.tsv"}";
+    match fs.read_to_string (ref path) with
+      | ok body -> (
+        let k := text.lines (line_in c f u gold mine t) 0 (string.view body);
+        match 0 < k with
+          | true -> finish c (k - 1) f u gold mine t
+          | false -> ()
+      )
+      | err _ -> println "run predict.lyr first";
+    println "test sentences: ${conllu.sentences c}";
+    println "\tprecision\trecall\tF1 (%)";
+    line "word boundaries" (value t 2) (value t 1) (value t 0);
+    line "word + POS" (value t 3) (value t 1) (value t 0);
+    line "bunsetsu" (value t 6) (value t 5) (value t 4);
+    line "dependencies" (value t 9) (value t 8) (value t 7);
+    success
+  )

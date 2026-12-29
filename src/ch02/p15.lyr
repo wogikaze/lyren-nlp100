@@ -1,0 +1,55 @@
+let env.core.(
+  arith.(div),
+  bool.(false, true),
+  failure.(oom),
+  mem.(alloc, ref),
+  result.(err, ok),
+  text.(str, string),
+  effect.(diverge, fail, log),
+  num.(u32),
+)
+let env.deps.nlp.util.filelines
+let env.std.(fs, host.(failure, success), io.(println), text)
+
+let folder : str := "data/ch02/p15"
+
+// 次の `per` 行を分割ファイル i (x00, x01, ...) に書き、残りを続けて処理する。
+let pieces : u32 -> u32 -> str -> () / alloc, fail oom, fs.write, log, diverge :=
+  | i per t when str.len t = 0 -> ()
+  | i per t -> (
+    let rest := filelines.after per t;
+    let body := "${filelines.first per t}";
+    let name := match i < 10 with
+      | true -> "x0${i}"
+      | false -> "x${i}";
+    let path := "${folder}/${name}";
+    match fs.write_text (ref path) (ref body) with
+      | ok _ -> println "${path}: ${text.count "\n" (string.view body)} lines"
+      | err _ -> println "cannot write ${path}";
+    pieces (i + 1) per rest
+  )
+
+// `split -l` と同じく、各ファイルは total / n 行 (切り上げ) になる。
+let split_into : u32 -> str -> () / alloc, fail oom, fs.read, fs.write, log, diverge :=
+  | n t when 0 < n -> (
+    let dir := "${folder}";
+    let total := filelines.count t;
+    match fs.create_dir_all (ref dir) with
+      | ok _ -> pieces 0 (div (total + n - 1) n) t
+      | err _ -> println "cannot make ${dir}"
+  )
+  | _ _ -> println "N must be positive"
+
+let main :=
+  | () -> (
+    let path := filelines.argument_or 0 "data/popular-names.txt";
+    match fs.read_to_string (ref path) with
+      | ok content -> (
+        split_into (filelines.number_or 1 10) (string.view content);
+        success
+      )
+      | err _ -> (
+        println "cannot read ${path}";
+        failure 1
+      )
+  )

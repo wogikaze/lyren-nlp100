@@ -1,0 +1,737 @@
+// env.deps.nlp.llm.bpe: GPT-2 型のバイト単位 BPE トークナイザ。
+//
+// GPT-2、SmolLM2、Qwen2 の vocab.json と merges.txt を読む。違いは分割の正規表現で、
+// 正規表現エンジンは使わず、同じ分け方をする走査を手で書いてある。
+//   kind 0: GPT-2    's|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+
+//   kind 1: SmolLM2  数字を 1 文字ずつに切ってから kind 0
+//   kind 2: Qwen2    (?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+
+// \p{L}, \p{N} は日本語と欧文で使う範囲だけを判定する。Qwen の NFC 正規化は行わない
+// (入力が NFC であることを仮定する)。
+//
+//   let t := mut (bpe.new ());
+//   bpe.load "gpt2" t;
+//   bpe.encode "Hello" ids t;          // ids : mut (vec u32)
+//   bpe.piece id t                     // 1 トークンの文字列(表示用)
+//   bpe.decode (vec.view ids) out t    // out : mut builder にバイト列を戻す
+let env.core.(
+  arith.(mod),
+  array.(slice, vec),
+  bool.(bool, decide_bool, false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(u32, u64, u8),
+  option.(none, option, some),
+  result.(err, ok, result),
+  text.(str, string),
+)
+let env.deps.nlp.util.keys
+let env.std.(
+  fs,
+  hash_map,
+  hash_map.(hash_map),
+  io.(println),
+  text,
+  text.builder,
+  text.builder.(builder),
+  vec,
+)
+
+let r := arena 4000000000
+
+let {pub} tok := (
+  vocab  : hash_map string u32,
+  words  : vec string,        // 番号 -> バイトを文字に写した表記
+  merges : hash_map string u32,
+  kind   : u32,
+)
+
+let {pub} new : () -> tok / alloc, fail oom :=
+  | () -> tok (vocab := hash_map.empty_in r, words := vec.empty_in r (), merges := hash_map.empty_in r, kind := 0)
+
+// ---- バイトと文字の対応 (GPT-2 の bytes_to_unicode) ----
+
+let byte_char : u32 -> u32 :=
+  | b when (33 <= b) && (b <= 126) -> b
+  | b when (161 <= b) && (b <= 172) -> b
+  | b when (174 <= b) && (b <= 255) -> b
+  | b when b <= 32 -> 256 + b
+  | b when (127 <= b) && (b <= 160) -> b + 162
+  | _ -> 323
+
+let char_byte : u32 -> u32 :=
+  | c when (33 <= c) && (c <= 126) -> c
+  | c when (161 <= c) && (c <= 172) -> c
+  | c when (174 <= c) && (c <= 255) -> c
+  | c when (256 <= c) && (c <= 288) -> c - 256
+  | c when (289 <= c) && (c <= 322) -> c - 162
+  | c when c = 323 -> 173
+  | _ -> 63
+
+// ---- UTF-8 ----
+
+let byte : u32 -> slice u8 -> u32 :=
+  | i s when i < slice.len s -> u32 s[i]
+  | _ _ -> 0
+
+let cont : u32 -> slice u8 -> u32 :=
+  | i s -> byte i s & 63
+
+// i から始まる文字の番号と次の位置。
+let {pub} decode_at : u32 -> slice u8 -> (u32, u32) :=
+  | i s -> (
+    let b := byte i s;
+    match b with
+      | _ when b < 128 -> (b, i + 1)
+      | _ when b < 224 -> (((b & 31) << 6) | cont (i + 1) s, i + 2)
+      | _ when b < 240 -> (((b & 15) << 12) | (cont (i + 1) s << 6) | cont (i + 2) s, i + 3)
+      | _ -> (((b & 7) << 18) | (cont (i + 1) s << 12) | (cont (i + 2) s << 6) | cont (i + 3) s, i + 4)
+  )
+
+let chars_of : u32 -> slice u8 -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | i s out when i < slice.len s -> (
+    match decode_at i s with
+      | (c, next) -> (
+        let _ := vec.push c out;
+        chars_of next s out
+      )
+  )
+  | _ _ _ -> ()
+
+// ---- 語彙の読み込み ----
+
+let hex : u32 -> u32 :=
+  | c when (48 <= c) && (c <= 57) -> c - 48
+  | c when (97 <= c) && (c <= 102) -> c - 87
+  | c when (65 <= c) && (c <= 70) -> c - 55
+  | _ -> 0
+
+let escape : u32 -> u32 :=
+  | 110 -> 10
+  | 116 -> 9
+  | 114 -> 13
+  | 98 -> 8
+  | 102 -> 12
+  | c -> c
+
+// 開き引用符の次の位置 i から JSON の文字列を読み、閉じ引用符の次の位置を返す。
+let quoted : u32 -> slice u8 -> mut builder -> u32 / alloc, fail oom, state, diverge :=
+  | i s out when i < slice.len s -> (
+    match decode_at i s with
+      | (34, next) -> next
+      | (92, next) -> (
+        let c := byte next s;
+        match c with
+          | 117 -> (
+            let v := (hex (byte (next + 1) s) << 12) | (hex (byte (next + 2) s) << 8) | (hex (byte (next + 3) s) << 4) | hex (byte (next + 4) s);
+            builder.add_char v out;
+            quoted (next + 5) s out
+          )
+          | _ -> (
+            builder.add_char (escape c) out;
+            quoted (next + 1) s out
+          )
+      )
+      | (c, next) -> (
+        builder.add_char c out;
+        quoted next s out
+      )
+  )
+  | i _ _ -> i
+
+let number : u32 -> u32 -> slice u8 -> (u32, u32) / diverge :=
+  | i acc s -> (
+    let c := byte i s;
+    match c with
+      | _ when (48 <= c) && (c <= 57) -> number (i + 1) (acc * 10 + (c - 48)) s
+      | _ when c = 32 -> number (i + 1) acc s
+      | _ when c = 58 -> number (i + 1) acc s
+      | _ -> (acc, i)
+  )
+
+// {"token": id, ...} を読む。
+let entries : u32 -> slice u8 -> mut builder -> mut tok -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i s word t when i < slice.len s -> (
+    match byte i s with
+      | 34 -> (
+        builder.clear word;
+        let after := quoted (i + 1) s word;
+        match number after 0 s with
+          | (id, next) -> (
+            add_word id word t;
+            entries next s word t
+          )
+      )
+      | _ -> entries (i + 1) s word t
+  )
+  | _ _ _ _ -> ()
+
+let grow_to : u32 -> mut (vec string) -> () / alloc, fail oom, state, diverge :=
+  | n words when vec.len words < n -> (
+    let _ := vec.push "" words;
+    grow_to n words
+  )
+  | _ _ -> ()
+
+let add_word : u32 -> ref builder -> mut tok -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | id word t -> (
+    let w := "${builder.view word}";
+    let _ := hash_map.insert keys.hash_of keys.same "${builder.view word}" id t.vocab;
+    grow_to (id + 1) t.words;
+    t.words[id] := w;
+    ()
+  )
+
+// merges.txt の各行(先頭の #version を除く)に順位を付ける。
+let ranks : u32 -> str -> mut tok -> () / alloc, fail oom, state, diverge :=
+  | n body t -> match text.cut "\n" body with
+    | some (line, rest) -> (
+      match text.starts "#version" line with
+        | true -> ranks n rest t
+        | false -> (
+          let _ := hash_map.insert keys.hash_of keys.same "${line}" n t.merges;
+          ranks (n + 1) rest t
+        )
+    )
+    | none -> ()
+
+let kind_of : str -> u32 :=
+  | "qwen" -> 2
+  | "smollm2" -> 1
+  | _ -> 0
+
+// 特殊トークンは vocab.json にないもの(Qwen)もあるので、名前と番号を足しておく。
+let special : str -> u32 -> mut tok -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | name id t -> (
+    let b := mut (builder.empty_in r);
+    builder.add name b;
+    add_word id b t
+  )
+
+let specials : str -> mut tok -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | "qwen" t -> (
+    special "<|endoftext|>" 151643 t;
+    special "<|im_start|>" 151644 t;
+    special "<|im_end|>" 151645 t
+  )
+  | _ _ -> ()
+
+let {pub} load : str -> mut tok -> () / alloc, fail oom, fail bounds, fs.read, log, state, diverge :=
+  | name t -> (
+    t.kind := kind_of name;
+    let vocab := "data/models/${name}/vocab.json";
+    let merges := "data/models/${name}/merges.txt";
+    match fs.read_to_string (ref vocab) with
+      | ok content -> (
+        let word := mut (builder.empty_in r);
+        entries 0 (str.bytes (string.view content)) word t
+      )
+      | err _ -> println "cannot read vocab.json of ${name}";
+    match fs.read_to_string (ref merges) with
+      | ok content -> ranks 0 (string.view content) t
+      | err _ -> println "cannot read merges.txt of ${name}";
+    specials name t
+  )
+
+// ---- 文字の分類 ----
+
+let within : u32 -> u32 -> u32 -> bool :=
+  | c lo hi when (lo <= c) && (c <= hi) -> true
+  | _ _ _ -> false
+
+let letter : u32 -> bool :=
+  | c when (65 <= c) && (c <= 90) -> true
+  | c when (97 <= c) && (c <= 122) -> true
+  | c when c < 170 -> false
+  | 170 -> true
+  | 181 -> true
+  | 186 -> true
+  | 215 -> false
+  | 247 -> false
+  | c when within c 192 687 -> true
+  | c when within c 880 1327 -> true
+  | c when within c 12353 12438 -> true    // ひらがな
+  | c when within c 12445 12447 -> true
+  | c when within c 12449 12538 -> true    // カタカナ
+  | c when within c 12540 12543 -> true    // 長音記号など
+  | c when within c 12293 12294 -> true    // 々〆
+  | c when within c 13312 19903 -> true
+  | c when within c 19968 40959 -> true    // 漢字
+  | c when within c 44032 55203 -> true
+  | c when within c 63744 64255 -> true
+  | c when within c 65313 65338 -> true    // 全角英字
+  | c when within c 65345 65370 -> true
+  | c when within c 65382 65437 -> true    // 半角カナ
+  | _ -> false
+
+let digit : u32 -> bool :=
+  | c when within c 48 57 -> true
+  | c when within c 65296 65305 -> true    // 全角数字
+  | c when within c 8544 8584 -> true
+  | c when within c 9312 9371 -> true
+  | 12295 -> true
+  | 178 -> true
+  | 179 -> true
+  | 185 -> true
+  | c when within c 188 190 -> true
+  | _ -> false
+
+let blank : u32 -> bool :=
+  | 32 -> true
+  | c when within c 9 13 -> true
+  | 133 -> true
+  | 160 -> true
+  | 12288 -> true
+  | c when within c 8192 8202 -> true
+  | _ -> false
+
+let other : u32 -> bool :=
+  | c -> !(letter c) && !(digit c) && !(blank c)
+
+let newline : u32 -> bool :=
+  | 10 -> true
+  | 13 -> true
+  | _ -> false
+
+// ---- 分割 ----
+
+let at : u32 -> ref (vec u32) -> u32 :=
+  | i cs when i < vec.len cs -> cs[i]
+  | _ _ -> 0
+
+let inside : u32 -> ref (vec u32) -> bool :=
+  | i cs when i < vec.len cs -> true
+  | _ _ -> false
+
+// i から class に入る文字が続く限り進んだ位置。class: 0 = 文字, 1 = 数字, 2 = その他, 3 = 空白
+let is_class : u32 -> u32 -> bool :=
+  | 0 c -> letter c
+  | 1 c -> digit c
+  | 2 c -> other c
+  | _ c -> blank c
+
+let run : u32 -> u32 -> ref (vec u32) -> u32 / diverge :=
+  | class i cs when i < vec.len cs -> (
+    match is_class class cs[i] with
+      | true -> run class (i + 1) cs
+      | false -> i
+  )
+  | _ i _ -> i
+
+let lower : u32 -> u32 :=
+  | c when within c 65 90 -> c + 32
+  | c -> c
+
+// アポストロフィに続く短縮形の長さ(なければ 0)。Qwen は大文字小文字を区別しない。
+let contraction : u32 -> u32 -> ref (vec u32) -> u32 :=
+  | kind i cs when at i cs = 39 -> (
+    let a := fold_case kind (at (i + 1) cs);
+    let b := fold_case kind (at (i + 2) cs);
+    match a with
+      | 115 -> 2
+      | 116 -> 2
+      | 109 -> 2
+      | 100 -> 2
+      | _ when (a = 114) && (b = 101) -> 3
+      | _ when (a = 118) && (b = 101) -> 3
+      | _ when (a = 108) && (b = 108) -> 3
+      | _ -> 0
+  )
+  | _ _ _ -> 0
+
+let fold_case : u32 -> u32 -> u32 :=
+  | 2 c -> lower c
+  | _ c -> c
+
+// GPT-2 / SmolLM2 の 1 区切りの終わり。
+let next_gpt : u32 -> u32 -> ref (vec u32) -> u32 / diverge :=
+  | kind i cs -> (
+    let short := contraction kind i cs;
+    match 0 < short with
+      | true -> i + short
+      | false -> words_gpt kind i cs
+  )
+
+let below : u32 -> u32 -> bool :=
+  | a b when a < b -> true
+  | _ _ -> false
+
+let words_gpt : u32 -> u32 -> ref (vec u32) -> u32 / diverge :=
+  | kind i cs -> (
+    let c := at i cs;
+    let j := after_space i cs;
+    let d := at j cs;
+    let split_digits := decide_bool (kind = 1);
+    let spaced := below i j;
+    match true with
+      | _ when letter d -> run 0 j cs
+      | _ when digit d && split_digits && spaced -> blanks kind i cs
+      | _ when digit d && split_digits -> j + 1
+      | _ when digit d -> run 1 j cs
+      | _ when other d && inside j cs -> run 2 j cs
+      | _ -> blanks kind i cs
+  )
+
+// 先頭が半角空白 1 個なら読み飛ばした位置。
+let after_space : u32 -> ref (vec u32) -> u32 :=
+  | i cs when (at i cs = 32) && (i + 1 < vec.len cs) -> i + 1
+  | i _ -> i
+
+// \s+(?!\S)|\s+
+let blanks : u32 -> u32 -> ref (vec u32) -> u32 / diverge :=
+  | kind i cs -> blank_end kind i (run 3 i cs) cs
+
+let blank_end : u32 -> u32 -> u32 -> ref (vec u32) -> u32 :=
+  | _ i j _ when j <= i -> i + 1
+  | _ i j cs when vec.len cs <= j -> j
+  | kind i j cs -> (
+    let at_digit := decide_bool (kind = 1) && digit (at j cs);
+    match at_digit with
+      | true -> j
+      | false -> keep_one i j
+  )
+
+// 後ろに非空白が続くときは、最後の 1 文字を次の区切りに残す。
+let keep_one : u32 -> u32 -> u32 :=
+  | i j when i + 1 < j -> j - 1
+  | _ j -> j
+
+// Qwen の 1 区切りの終わり。
+let next_qwen : u32 -> ref (vec u32) -> u32 / diverge :=
+  | i cs -> (
+    let short := contraction 2 i cs;
+    match 0 < short with
+      | true -> i + short
+      | false -> words_qwen i cs
+  )
+
+let words_qwen : u32 -> ref (vec u32) -> u32 / diverge :=
+  | i cs -> (
+    let c := at i cs;
+    match true with
+      | _ when letter c -> run 0 i cs
+      | _ when !(newline c) && !(digit c) && letter (at (i + 1) cs) -> run 0 (i + 1) cs
+      | _ when digit c -> i + 1
+      | _ -> punct_qwen i cs
+  )
+
+let punct_qwen : u32 -> ref (vec u32) -> u32 / diverge :=
+  | i cs -> (
+    let j := after_space i cs;
+    match other (at j cs) && inside j cs with
+      | true -> newlines (run 2 j cs) cs
+      | false -> spaces_qwen i cs
+  )
+
+let newlines : u32 -> ref (vec u32) -> u32 / diverge :=
+  | i cs when newline (at i cs) -> newlines (i + 1) cs
+  | i _ -> i
+
+// i から end の手前までで最後の改行の次の位置(改行がなければ 0)。
+let last_newline : u32 -> u32 -> u32 -> ref (vec u32) -> u32 / diverge :=
+  | i end found cs when i < end -> (
+    match newline (at i cs) with
+      | true -> last_newline (i + 1) end (i + 1) cs
+      | false -> last_newline (i + 1) end found cs
+  )
+  | _ _ found _ -> found
+
+let spaces_qwen : u32 -> ref (vec u32) -> u32 / diverge :=
+  | i cs -> (
+    let j := run 3 i cs;
+    let k := last_newline i j 0 cs;
+    match 0 < k with
+      | true -> k
+      | false -> blanks 2 i cs
+  )
+
+let next : u32 -> u32 -> ref (vec u32) -> u32 / diverge :=
+  | 2 i cs -> next_qwen i cs
+  | kind i cs -> next_gpt kind i cs
+
+// ---- BPE ----
+
+// 区切り cs[from..to] の文字を UTF-8 のバイトにし、バイトを文字に写した記号列にする。
+let symbols : u32 -> u32 -> ref (vec u32) -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | i to cs out when (i < to) && (i < vec.len cs) -> (
+    utf8_symbols cs[i] out;
+    symbols (i + 1) to cs out
+  )
+  | _ _ _ _ -> ()
+
+let push_byte : u32 -> mut (vec u32) -> () / alloc, fail oom, state :=
+  | b out -> (let _ := vec.push (byte_char b) out; ())
+
+let utf8_symbols : u32 -> mut (vec u32) -> () / alloc, fail oom, state :=
+  | c out when c < 128 -> push_byte c out
+  | c out when c < 2048 -> (
+    push_byte (192 | (c >> 6)) out;
+    push_byte (128 | (c & 63)) out
+  )
+  | c out when c < 65536 -> (
+    push_byte (224 | (c >> 12)) out;
+    push_byte (128 | ((c >> 6) & 63)) out;
+    push_byte (128 | (c & 63)) out
+  )
+  | c out -> (
+    push_byte (240 | (c >> 18)) out;
+    push_byte (128 | ((c >> 12) & 63)) out;
+    push_byte (128 | ((c >> 6) & 63)) out;
+    push_byte (128 | (c & 63)) out
+  )
+
+let add_range : u32 -> u32 -> ref (vec u32) -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | i to sym out when (i < to) && (i < vec.len sym) -> (
+    builder.add_char sym[i] out;
+    add_range (i + 1) to sym out
+  )
+  | _ _ _ _ -> ()
+
+let rank_of : u32 -> u32 -> u32 -> ref (vec u32) -> ref tok -> u32 / alloc, fail oom, state, diverge :=
+  | a b c sym t -> (
+    let key := mut (builder.empty_in r);
+    add_range a b sym key;
+    builder.add " " key;
+    add_range b c sym key;
+    let k := "${builder.view key}";
+    match hash_map.get keys.hash_of keys.same (ref k) t.merges with
+      | some n -> n + 0
+      | none -> 4294967295
+  )
+
+let bound : u32 -> ref (vec u32) -> u32 :=
+  | i cuts when i < vec.len cuts -> cuts[i]
+  | _ _ -> 0
+
+// cuts は記号の区切り位置。順位が最も小さい隣接対(cuts の添字)を探す。
+let best_pair : u32 -> u32 -> u32 -> ref (vec u32) -> ref (vec u32) -> ref tok -> u32 / alloc, fail oom, state, diverge :=
+  | i where least cuts sym t when i + 2 < vec.len cuts -> (
+    let rank := rank_of (bound i cuts) (bound (i + 1) cuts) (bound (i + 2) cuts) sym t;
+    match rank < least with
+      | true -> best_pair (i + 1) (i + 1) rank cuts sym t
+      | false -> best_pair (i + 1) where least cuts sym t
+  )
+  | _ where _ _ _ _ -> where
+
+let merge_all : mut (vec u32) -> ref (vec u32) -> ref tok -> () / alloc, fail oom, state, diverge :=
+  | cuts sym t -> (
+    let at := best_pair 0 0 4294967295 cuts sym t;
+    match 0 < at with
+      | true -> (
+        let _ := vec.remove at cuts;
+        merge_all cuts sym t
+      )
+      | false -> ()
+  )
+
+let count_up : u32 -> u32 -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | i n out when i <= n -> (
+    let _ := vec.push i out;
+    count_up (i + 1) n out
+  )
+  | _ _ _ -> ()
+
+let ids_of : u32 -> ref (vec u32) -> ref (vec u32) -> mut (vec u32) -> ref tok -> () / alloc, fail oom, state, diverge :=
+  | i cuts sym out t when i + 1 < vec.len cuts -> (
+    let part := mut (builder.empty_in r);
+    add_range (bound i cuts) (bound (i + 1) cuts) sym part;
+    let k := "${builder.view part}";
+    match hash_map.get keys.hash_of keys.same (ref k) t.vocab with
+      | some n -> (let _ := vec.push (n + 0) out; ())
+      | none -> ();
+    ids_of (i + 1) cuts sym out t
+  )
+  | _ _ _ _ _ -> ()
+
+let word : u32 -> u32 -> ref (vec u32) -> mut (vec u32) -> ref tok -> () / alloc, fail oom, state, diverge :=
+  | from to cs out t -> (
+    let sym := mut (vec.empty_in r ());
+    symbols from to cs sym;
+    let cuts := mut (vec.empty_in r ());
+    count_up 0 (vec.len sym) cuts;
+    merge_all cuts sym t;
+    ids_of 0 cuts sym out t
+  )
+
+let pieces : u32 -> ref (vec u32) -> mut (vec u32) -> ref tok -> () / alloc, fail oom, state, diverge :=
+  | i cs out t when i < vec.len cs -> (
+    let j := next t.kind i cs;
+    word i j cs out t;
+    pieces j cs out t
+  )
+  | _ _ _ _ -> ()
+
+let plain : str -> mut (vec u32) -> ref tok -> () / alloc, fail oom, state, diverge :=
+  | s out t -> (
+    let cs := mut (vec.empty_in r ());
+    chars_of 0 (str.bytes s) cs;
+    pieces 0 cs out t
+  )
+
+// ---- 特殊トークン ----
+
+let special_name : u32 -> str :=
+  | 0 -> "<|endoftext|>"
+  | 1 -> "<|im_start|>"
+  | _ -> "<|im_end|>"
+
+let special_id : u32 -> ref tok -> u32 / alloc, fail oom, diverge :=
+  | which t -> (
+    let k := "${special_name which}";
+    match hash_map.get keys.hash_of keys.same (ref k) t.vocab with
+      | some n -> n + 0
+      | none -> 4294967295
+  )
+
+// which 番の特殊トークンで切りながら符号化する。そのモデルにないトークンは普通の文字列。
+let split_on : u32 -> str -> mut (vec u32) -> ref tok -> () / alloc, fail oom, state, diverge :=
+  | which s out t when which < 3 -> (
+    let id := special_id which t;
+    match id < 4294967295 with
+      | true -> cut_at which id s out t
+      | false -> split_on (which + 1) s out t
+  )
+  | _ s out t -> plain s out t
+
+let cut_at : u32 -> u32 -> str -> mut (vec u32) -> ref tok -> () / alloc, fail oom, state, diverge :=
+  | which id s out t -> match text.cut (special_name which) s with
+    | some (before, rest) -> (
+      split_on (which + 1) before out t;
+      let _ := vec.push id out;
+      split_on which rest out t
+    )
+    | none -> split_on (which + 1) s out t
+
+// s のトークン番号を out の末尾に足す。
+let {pub} encode : str -> mut (vec u32) -> ref tok -> () / alloc, fail oom, state, diverge :=
+  | s out t -> split_on 0 s out t
+
+// ---- 復号 ----
+
+let raw_bytes : u32 -> slice u8 -> mut (vec u8) -> () / alloc, fail oom, state, diverge :=
+  | i s out when i < slice.len s -> (
+    match decode_at i s with
+      | (c, next) -> (
+        add_byte (char_byte c) out;
+        raw_bytes next s out
+      )
+  )
+  | _ _ _ -> ()
+
+let add_byte : u32 -> mut (vec u8) -> () / alloc, fail oom, state :=
+  | b out when b <= 255 -> (let _ := vec.push (u8 (b & 255)) out; ())
+  | _ _ -> ()
+
+let is_special : u32 -> ref tok -> bool / alloc, fail oom, diverge :=
+  | id t -> decide_special (special_id 0 t) (special_id 1 t) (special_id 2 t) id
+
+let decide_special : u32 -> u32 -> u32 -> u32 -> bool :=
+  | a b c id when (id = a) || (id = b) || (id = c) -> true
+  | _ _ _ _ -> false
+
+// トークン id の生バイトを out の末尾に足す。
+let {pub} bytes_of : u32 -> mut (vec u8) -> ref tok -> () / alloc, fail oom, state, diverge :=
+  | id out t when id < vec.len t.words -> raw_word id out t
+  | _ _ _ -> ()
+
+let raw_word : u32 -> mut (vec u8) -> ref tok -> () / alloc, fail oom, state, diverge :=
+  | id out t when id < vec.len t.words -> (
+    match is_special id t with
+      | true -> plain_bytes 0 (str.bytes (string.view t.words[id])) out
+      | false -> raw_bytes 0 (str.bytes (string.view t.words[id])) out
+  )
+  | _ _ _ -> ()
+
+let plain_bytes : u32 -> slice u8 -> mut (vec u8) -> () / alloc, fail oom, state, diverge :=
+  | i s out when i < slice.len s -> (
+    let _ := vec.push s[i] out;
+    plain_bytes (i + 1) s out
+  )
+  | _ _ _ -> ()
+
+// UTF-8 として読める部分は文字に、読めないバイトは \xNN にして足す。
+let {pub} show_bytes : u32 -> ref (vec u8) -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | i raw out when i < vec.len raw -> (
+    let next := one_char i raw out;
+    show_bytes next raw out
+  )
+  | _ _ _ -> ()
+
+let follows : u32 -> u32 -> ref (vec u8) -> bool :=
+  | i n raw when (i < n) && (i < vec.len raw) -> (
+    let b := u32 raw[i];
+    cont_byte b
+  )
+  | i n _ -> done_at i n
+
+let cont_byte : u32 -> bool :=
+  | b when (128 <= b) && (b < 192) -> true
+  | _ -> false
+
+let done_at : u32 -> u32 -> bool :=
+  | i n when n <= i -> true
+  | _ _ -> false
+
+let size_of_lead : u32 -> u32 :=
+  | b when b < 128 -> 1
+  | b when (194 <= b) && (b < 224) -> 2
+  | b when (224 <= b) && (b < 240) -> 3
+  | b when (240 <= b) && (b < 245) -> 4
+  | _ -> 0
+
+let whole : u32 -> u32 -> ref (vec u8) -> bool :=
+  | i 1 _ -> true
+  | i 2 raw -> follows (i + 1) (i + 2) raw
+  | i 3 raw -> follows (i + 1) (i + 3) raw && follows (i + 2) (i + 3) raw
+  | i 4 raw -> follows (i + 1) (i + 4) raw && follows (i + 2) (i + 4) raw && follows (i + 3) (i + 4) raw
+  | _ _ _ -> false
+
+let one_char : u32 -> ref (vec u8) -> mut builder -> u32 / alloc, fail oom, state, diverge :=
+  | i raw out when i < vec.len raw -> (
+    let b := u32 raw[i];
+    let n := size_of_lead b;
+    match (0 < n) && (i + n <= vec.len raw) && whole i n raw with
+      | true -> (
+        match decode_at i (vec.view raw) with
+          | (c, next) -> (
+            builder.add_char c out;
+            next
+          )
+      )
+      | false -> (
+        builder.add "\\x" out;
+        builder.add_char (hex_char (b >> 4)) out;
+        builder.add_char (hex_char (b & 15)) out;
+        i + 1
+      )
+  )
+  | i _ _ -> i + 1
+
+let hex_char : u32 -> u32 :=
+  | v when v < 10 -> 48 + v
+  | v -> 87 + v
+
+let collect : u32 -> slice u32 -> mut (vec u8) -> ref tok -> () / alloc, fail oom, state, diverge :=
+  | i ids raw t when i < slice.len ids -> (
+    bytes_of ids[i] raw t;
+    collect (i + 1) ids raw t
+  )
+  | _ _ _ _ -> ()
+
+// ids を復号して out に足す。
+let {pub} decode : slice u32 -> mut builder -> ref tok -> () / alloc, fail oom, state, diverge :=
+  | ids out t -> (
+    let raw := mut (vec.empty_in r ());
+    collect 0 ids raw t;
+    show_bytes 0 raw out
+  )
+
+// 1 トークンの表示用の文字列。
+let {pub} piece : u32 -> ref tok -> string / alloc, fail oom, state, diverge :=
+  | id t -> (
+    let raw := mut (vec.empty_in r ());
+    bytes_of id raw t;
+    let out := mut (builder.empty_in r);
+    show_bytes 0 raw out;
+    "${builder.view out}"
+  )

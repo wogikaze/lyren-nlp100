@@ -1,0 +1,10 @@
+$ lyr run --memory 1024 src/ch08/p77.lyr
+8 worker processes, parameter averaging after each epoch
+epoch 1: dev accuracy 0.7775 (678/872)  wall time 1491 ms
+epoch 2: dev accuracy 0.7787 (679/872)  wall time 1230 ms
+epoch 3: dev accuracy 0.7867 (686/872)  wall time 1390 ms
+epoch 4: dev accuracy 0.7878 (687/872)  wall time 1493 ms
+epoch 5: dev accuracy 0.7924 (691/872)  wall time 1416 ms
+epoch 6: dev accuracy 0.7982 (696/872)  wall time 1407 ms
+epoch 7: dev accuracy 0.7982 (696/872)  wall time 1433 ms
+epoch 8: dev accuracy 0.7970 (695/872)  wall time 1837 ms

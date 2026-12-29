@@ -1,0 +1,81 @@
+// env.deps.nlp.util.filelines: テキストファイルの行をバイト単位でそのまま保持し ('\n' の前の
+// '\r' は行の一部のまま)、あわせて第 2 章のプログラムの引数を扱う。
+let env.core.(
+  effect.(diverge, fail, state),
+  failure.(oom),
+  mem.(alloc, mut, ref),
+  num.(u32, u64),
+  option.(none, option, some),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.std.(hash_map, hash_map.(hash_map), host, parse, text)
+let env.deps.nlp.util.keys
+
+// テキストの先頭行 ('\n' を除く) と、その後ろの残り。'\n' で終わらない最後の行も
+// 1 行と数える。空のテキストには行がない。
+let {pub} next : str -> option (str, str) :=
+  | t when str.len t = 0 -> none
+  | t -> match text.cut "\n" t with
+    | none -> some (t, "")
+    | some (line, rest) -> some (line, rest)
+
+// テキストから先頭の n 行を除いた残り。
+let {pub} after : u32 -> str -> str / diverge :=
+  | 0 t -> t
+  | n t when 0 < n -> (
+    match next t with
+      | none -> t
+      | some (_, rest) -> after (n - 1) rest
+  )
+  | _ t -> t
+
+// テキストの先頭 n 行 (テキストの一部分として返す)。
+let {pub} first : u32 -> str -> str / diverge :=
+  | n t -> match text.drop_end (after n t) t with
+    | some head -> head
+    | none -> t
+
+// 行数。'\n' のない最後の行も数える。
+let {pub} count : str -> u32 / diverge :=
+  | t -> count_onto 0 t
+
+let count_onto : u32 -> str -> u32 / diverge :=
+  | n t -> match next t with
+    | none -> n
+    | some (_, rest) -> count_onto (n + 1) rest
+
+// 行のうち、最初のタブより前の部分。
+let {pub} column1 : str -> str :=
+  | line -> match text.cut "\t" line with
+    | none -> line
+    | some (head, _) -> head
+
+// 全行について、第 1 列の値の出現回数を 1 増やす。
+let {pub} count_column1 : str -> mut (hash_map string u32) -> () / alloc, fail oom, state, diverge :=
+  | t counts -> match next t with
+    | none -> ()
+    | some (line, rest) -> (
+      hash_map.update keys.hash_of keys.same one_more 0 "${column1 line}" counts;
+      count_column1 rest counts
+    )
+
+let one_more : mut u32 -> () / state :=
+  | n -> (
+    n := n + 1;
+  )
+
+// i 番目の引数。なければ `other`。
+let {pub} argument_or : u32 -> str -> string / io, alloc, fail oom :=
+  | i other -> match host.argument i with
+    | none -> "${other}"
+    | some given -> given
+
+// i 番目の引数を数値として読む。ないか数値でなければ `other`。
+let {pub} number_or : u32 -> u32 -> u32 / io, alloc, fail oom :=
+  | i other -> match host.argument i with
+    | none -> other
+    | some given -> match parse.natural 1000000000 (string.view given) with
+      | ok n when n <= 1000000000 -> u32 n
+      | ok _ -> other
+      | err _ -> other

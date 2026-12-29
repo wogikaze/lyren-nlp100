@@ -1,0 +1,143 @@
+// 99. DPO (Direct Preference Optimization) で、正解の感情ラベルを含む応答を、誤ったラベルの
+// 応答より好むように SmolLM2 の最後の層の MLP と最終層正規化を調整する。
+//
+// 望ましい応答 y_w と望ましくない応答 y_l は 1 トークン (" positive" と " negative")。
+// このとき log p(y_w) - log p(y_l) = z(y_w) - z(y_l) で、softmax の分母は打ち消し合う。
+// 参照モデル(事前学習済み)の同じ差を m_ref、調整中のモデルの差を m とすると
+//   loss = -log sigmoid(m - m_ref)      (差は正解の向きにとる。DPO の係数 beta は 1)
+//
+// 特徴は問題 96 と 98 が作ったものを使う(98 を先に実行する)。
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  text.(str),
+)
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.llm.llmfeat
+let env.deps.nlp.llm.llmft
+let env.deps.nlp.llm.llmsst
+let env.deps.nlp.llm.llmtune
+let env.deps.nlp.llm.llmw
+let env.deps.nlp.ml.optim
+let env.deps.nlp.ml.tape
+let env.std.(host.(success), io.(println), vec)
+
+let r := arena 4000000000
+
+let epochs := 3
+
+// direction = E(positive) - E(negative)。h との内積が z(positive) - z(negative) になる。
+let direction : u32 -> u32 -> u32 -> u32 -> ref (vec f32) -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i pos neg n emb out when i < n -> (
+    let v := emb[pos * n + i] - emb[neg * n + i];
+    let _ := vec.push v out;
+    direction (i + 1) pos neg n emb out
+  )
+  | _ _ _ _ _ _ -> ()
+
+// 正解が positive なら +1、negative なら -1。
+let sign_of : u32 -> f32 :=
+  | 1 -> f32 1.0
+  | _ -> f32 0.0 - f32 1.0
+
+// BCE の logit = sign * m - sign * m_ref。定数の列を 2 本と、すべて 1 の目標を作る。
+let constants : u32 -> ref llmtune.set -> mut (vec f32) -> mut (vec f32) -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i part signs shifts ones when i < vec.len part.gold -> (
+    let sign := sign_of part.gold[i];
+    let _ := vec.push sign signs;
+    let _ := vec.push (f32 0.0 - sign * part.margin[i]) shifts;
+    let _ := vec.push (f32 1.0) ones;
+    constants (i + 1) part signs shifts ones
+  )
+  | _ _ _ _ _ -> ()
+
+let dpo_loss : u32 -> u32 -> ref llmtune.set -> ref (vec f32) -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | h m part dir t -> (
+    let signs := mut (vec.empty_in r ());
+    let shifts := mut (vec.empty_in r ());
+    let ones := mut (vec.empty_in r ());
+    constants 0 part signs shifts ones;
+    let d := tape.input 576 1 dir 0 t;
+    let margin := tape.matmul h d t;
+    let signed := tape.mul margin (tape.input m 1 signs 0 t) t;
+    let logits := tape.add signed (tape.input m 1 shifts 0 t) t;
+    tape.bce logits (tape.input m 1 ones 0 t) t
+  )
+
+let train_step : ref llmft.block -> ref (vec f32) -> ref llmtune.set -> mut optim.adam -> mut tape.tape -> f32 / alloc, fail oom, fail bounds, state, diverge :=
+  | p dir part a t -> (
+    let m := vec.len part.gold;
+    tape.reset t;
+    let x := tape.input m 576 part.x 0 t;
+    let h := llmft.forward p x t;
+    let loss := dpo_loss h m part dir t;
+    let value := tape.item loss 0 t;
+    llmft.backward loss t;
+    optim.adamw (f32 0.00005) (f32 0.0) a t;
+    value * fmath.of_u32 m
+  )
+
+let batches : u32 -> f32 -> ref llmft.block -> ref (vec f32) -> ref (vec u32) -> ref llmtune.set -> mut optim.adam -> mut tape.tape -> f32 / alloc, fail oom, fail bounds, state, diverge :=
+  | at total p dir order train a t when at < train.n -> (
+    let part := mut (llmtune.empty 0);
+    llmtune.collect at llmtune.batch order train part;
+    let l := train_step p dir part a t;
+    batches (at + llmtune.batch) (total + l) p dir order train a t
+  )
+  | _ total _ _ _ _ _ _ -> total
+
+let run_epochs : u32 -> ref llmft.block -> (u32, u32) -> ref (vec f32) -> mut (vec u32) -> ref llmtune.set -> ref llmtune.set -> ref (vec f32) -> mut (vec f32) -> mut optim.adam -> mut tape.tape -> () / alloc, fail oom, fail bounds, log, state, diverge :=
+  | k p words dir order train dev emb work a t when k <= epochs -> (
+    llmtune.shuffle (vec.len order) order t;
+    let total := batches 0 (f32 0.0) p dir order train a t;
+    let loss := fmath.shown4 (total / fmath.of_u32 train.n);
+    println "epoch ${k}: DPO loss ${loss}";
+    llmtune.evaluate "  after" p words dev emb work t;
+    run_epochs (k + 1) p words dir order train dev emb work a t
+  )
+  | _ _ _ _ _ _ _ _ _ _ _ -> ()
+
+let tune : (u32, u32) -> ref llmtune.set -> ref llmtune.set -> () / alloc, fail oom, fail bounds, fs.read, log, state, diverge :=
+  | (pos, neg) train dev -> (
+    let g := mut (llmw.empty ());
+    llmw.load "smollm2" g;
+    let emb := mut (vec.empty_in r ());
+    llmft.matrix "emb" g emb;
+    let dir := mut (vec.empty_in r ());
+    direction 0 pos neg 576 emb dir;
+    let t := mut (tape.new ());
+    let p := llmft.load g t;
+    let work := mut (vec.empty_in r ());
+    println "train ${train.n} examples, dev ${dev.n} examples, ${vec.len t.params} trainable parameters";
+    llmtune.evaluate "before" (ref p) (pos, neg) dev emb work t;
+    let a := mut (optim.adam_new (vec.len t.params));
+    let order := mut (vec.empty_in r ());
+    llmtune.count_up 0 train.n order;
+    run_epochs 1 (ref p) (pos, neg) dir order train dev emb work a t
+  )
+
+let prepare : str -> mut llmtune.set -> () / alloc, fail oom, fail bounds, fs.read, log, state, diverge :=
+  | split s -> (
+    let rows := mut (vec.empty_in r ());
+    llmfeat.load "prompt" split s.n llmsst.prompt_width rows;
+    llmtune.fill 0 rows s
+  )
+
+let at_id : u32 -> ref (vec f32) -> u32 :=
+  | i v when i < vec.len v -> fmath.round_u32 v[i]
+  | _ _ -> 0
+
+let main :=
+  | () -> (
+    let ids := mut (vec.empty_in r ());
+    llmfeat.label_ids "prompt" "train" ids;
+    let train := mut (llmtune.empty 4000);
+    let dev := mut (llmtune.empty 872);
+    prepare "train" train;
+    prepare "dev" dev;
+    tune (at_id 0 ids, at_id 1 ids) train dev;
+    success
+  )

@@ -1,0 +1,18 @@
+$ lyr run --memory 1024 src/ch10/p90.lyr
+prompt tokens:
+  464	'The'
+  3807	' movie'
+  373	' was'
+  1336	' full'
+  286	' of'
+next token top 10:
+  1. ' jokes' (id 14532)	0.0219
+  2. ' great' (id 1049)	0.0186
+  3. ' laughs' (id 22051)	0.0115
+  4. ' bad' (id 2089)	0.0109
+  5. ' surprises' (id 24072)	0.0107
+  6. ' references' (id 10288)	0.0105
+  7. ' fun' (id 1257)	0.0100
+  8. ' humor' (id 14733)	0.0074
+  9. ' "' (id 366)	0.0074
+  10. ' the' (id 262)	0.0067

@@ -1,0 +1,59 @@
+let env.core.(
+  bool.(bool, decide_bool, false, true),
+  effect.(diverge, fail, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  num.(u32, u64),
+  option.(none, some),
+  text.(str, string),
+)
+let env.std.(hash, hash_map, hash_map.(hash_map), host.(success), io.(print), list, list.(cons, list, nil), text, text.utf8)
+
+let r := arena 100000
+
+// 先頭の 1 文字だけを取り出す単語の位置 (1 始まり)。
+let single : u32 -> bool :=
+  | 1 -> true
+  | 5 -> true
+  | 6 -> true
+  | 7 -> true
+  | 8 -> true
+  | 9 -> true
+  | 15 -> true
+  | 16 -> true
+  | 19 -> true
+  | _ -> false
+
+let width : u32 -> u32 :=
+  | n when single n -> 1
+  | _               -> 2
+
+let hash_of : ref string -> u64 :=
+  | word -> hash.text (string.view word) hash.start
+
+let same : ref string -> ref string -> bool :=
+  | x y -> decide_bool (string.view x = string.view y)
+
+// 単語の位置に応じた先頭の文字を、位置に対応づける。
+let add : mut (hash_map string u32) -> () -> (string, u32) -> () / alloc, fail oom, state, diverge :=
+  | m () (word, n) -> match utf8.cut (width n) (string.view word) with
+    | (key, _) -> (
+      let _ := hash_map.insert hash_of same "${key}" n m;
+      ()
+    )
+
+let told : string -> ref string -> ref u32 -> string :=
+  | line k v -> "${line}${k}: ${v}\n"
+
+let sentence : str :=
+  "Hi He Lied Because Boron Could Not Oxidize Fluorine. New Nations Might Also Sign Peace Security Clause. Arthur King Can."
+
+let main :=
+  | () -> (
+    let words := text.parts " " sentence;
+    let numbers := list.build (list.size (ref words)) (| (i : u32) -> i + 1);
+    let m : hash_map string u32 := mut (hash_map.empty_in r);
+    words |> list.zip numbers |> list.fold (add m) ();
+    print (hash_map.look told "" m);
+    success
+  )

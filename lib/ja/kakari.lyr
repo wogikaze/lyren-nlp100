@@ -1,0 +1,132 @@
+// env.deps.nlp.ja.kakari: 日本語の 1 行 -> 単語 (lib/ja/morph.lyr) -> 文節とその
+// 係り受け (lib/ja/dep.lyr と、src/ch04/train.lyr が書き出した重み)。
+let env.core.(
+  array.(vec),
+  bool.(bool, false, true),
+  effect.(diverge, fail, log, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  num.(u32),
+  option.(none, option, some),
+  text.(str, string),
+)
+let env.deps.nlp.ja.dep
+let env.deps.nlp.ja.morph
+let env.std.(fs, text, text.builder, text.builder.(builder), vec)
+
+let r := arena 4000000000
+
+// lib/ja/morph.lyr の形態素解析器は別に持つ。両方を 1 つのレコードにまとめると、
+// コンパイラのフレームに対して大きすぎる。
+let {pub} parser := (
+  chunker : dep.model,
+  linker  : dep.model,
+  words   : dep.doc,
+  units   : vec u32,
+  // 各文節の係り先。根は自分自身の番号を持つ
+  heads   : vec u32,
+  scratch : dep.scratch,
+  pos     : builder,
+)
+
+let {pub} load : () -> parser / alloc, fail oom, fs.read, log, state, diverge :=
+  | () -> (
+    let p := mut (blank ());
+    dep.load_into "data/ch04/chunk.bin" p.chunker;
+    dep.load_into "data/ch04/dep.bin" p.linker;
+    p
+  )
+
+let blank : () -> parser :=
+  | () -> parser (
+    chunker := dep.bare_model (), linker := dep.bare_model (),
+    words := dep.empty_doc (), units := vec.empty_in r (), heads := vec.empty_in r (),
+    scratch := dep.empty_scratch (), pos := builder.empty_in r
+  )
+
+// "名詞,普通名詞,一般,*,*,*" -> "名詞-普通名詞-一般"。UD_Japanese-GSD の XPOS 列と同じ書式で、
+// 品詞の 4 階層と活用型からなる (空のものは除く)。
+let xpos : u32 -> str -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | left rest out when 0 < left -> (
+    match text.cut "," rest with
+      | some (a, more) -> (
+        add_level a out;
+        xpos (left - 1) more out
+      )
+      | none -> add_level rest out
+  )
+  | _ _ _ -> ()
+
+let add_level : str -> mut builder -> () / alloc, fail oom, state :=
+  | a out -> (
+    match text.equal a "*" with
+      | true -> ()
+      | false -> (
+        match builder.len out with
+          | 0 -> ()
+          | _ -> builder.add "-" out;
+        builder.add a out
+      )
+  )
+
+let copy : u32 -> ref morph.tagger -> mut builder -> mut dep.doc -> () / alloc, fail oom, state, diverge :=
+  | i t b d when i < morph.count t -> (
+    builder.clear b;
+    xpos 5 (morph.pos t i) b;
+    dep.push_word (morph.surface t i) (builder.view b) d;
+    copy (i + 1) t b d
+  )
+  | _ _ _ _ -> ()
+
+let {pub} run : str -> mut morph.tagger -> mut parser -> () / alloc, fail oom, state, diverge :=
+  | line t p -> (
+    morph.analyze line t;
+    dep.clear p.words;
+    copy 0 t p.pos p.words;
+    let n := morph.count t;
+    match 0 < n with
+      | true -> dep.chunk p.chunker p.words 0 n p.scratch p.units
+      | false -> vec.truncate 0 p.units
+  )
+
+// `run` が見つけた文節の係り受けを求める。`run` と 1 つの関数にすると
+// コンパイラの限界を超えるため、独立した段階にしている。
+let {pub} link : mut parser -> () / alloc, fail oom, state, diverge :=
+  | p -> dep.parse_units p.linker p.words p.units p.scratch p.heads
+
+// ----- 結果 -----
+
+let {pub} count : ref parser -> u32 :=
+  | p -> vec.len p.units >> 2
+
+let {pub} head : ref parser -> u32 -> u32 :=
+  | p b when b < vec.len p.heads -> p.heads[b]
+  | _ b -> b
+
+let {pub} start : ref parser -> u32 -> u32 :=
+  | p b -> dep.unit_start p.units b
+
+let {pub} stop : ref parser -> u32 -> u32 :=
+  | p b -> dep.unit_stop p.units b
+
+// from..to の単語を続けて書いたもの。`all` でなければ記号 (補助記号) は除く。
+let {pub} words_text : u32 -> u32 -> bool -> ref parser -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | i to all p out when i < to -> (
+    let major := dep.major (dep.tag p.words i);
+    match all || differs (text.equal major "補助記号") with
+      | true -> builder.add (dep.form p.words i) out
+      | false -> ();
+    words_text (i + 1) to all p out
+  )
+  | _ _ _ _ _ -> ()
+
+let differs : bool -> bool :=
+  | true -> false
+  | false -> true
+
+// 文節 b を、句読点を除いたテキストにする。
+let {pub} phrase : u32 -> ref parser -> mut builder -> () / alloc, fail oom, state, diverge :=
+  | b p out -> (
+    builder.clear out;
+    words_text (start p b) (stop p b) false p out
+  )

@@ -1,0 +1,70 @@
+// 第 4 章 (問題 36-39) の平文コーパス: data/jawiki-country.jsonl (unpack.lyr が作成) の
+// 全記事からマークアップを除き (lib/wiki/wiki.lyr の article)、JSON Lines {"title":..,"text":..} として
+// data/jawiki-country-plain.jsonl に書き出す。
+let env.core.effect.(attempt, diverge, fail, log, state)
+let env.core.failure.(oom)
+let env.core.mem.(alloc, arena, mut, ref)
+let env.core.num.(u32)
+let env.core.option.(none, some)
+let env.core.result.(err, ok)
+let env.core.text.(str, string)
+let env.deps.nlp.wiki.wiki
+let env.std.(encoding.json, fs, host.(failure, success), io.(println), text, text.builder, text.builder.(builder))
+
+let r := arena 4000000000
+
+// 記事 1 件: そのコーパス行を `out` に追加し、これまでの記事数を返す。
+let one : mut {r} builder -> mut {r} builder -> u32 -> str -> u32 / alloc, fail oom, fail json.problem, state r, diverge :=
+  | page out n line when str.len line = 0 -> n
+  | page out n line -> (
+    let article := json.parse line;
+    match (json.member "title" article, json.member "text" article) with
+      | (some (json.text title), some (json.text body)) -> (
+        put page out (string.view title) (string.view body);
+        n + 1
+      )
+      | _ -> n
+  )
+
+let put : mut {r} builder -> mut {r} builder -> str -> str -> () / alloc, fail oom, state r, diverge :=
+  | page out title body -> (
+    let plain := wiki.article page body;
+    builder.add "{\"title\":" out;
+    json.quote title out;
+    builder.add ",\"text\":" out;
+    json.quote (string.view plain) out;
+    builder.add "}\n" out
+  )
+
+let every : mut {r} builder -> mut {r} builder -> u32 -> str -> u32 / alloc, fail oom, fail json.problem, state r, diverge :=
+  | page out n t -> match text.cut "\n" t with
+    | none -> one page out n t
+    | some (line, rest) -> (
+      let next := one page out n line;
+      every page out next rest
+    )
+
+let convert : ref string -> ref string -> u32 / alloc, fail oom, fail json.problem, fs.read, fs.write, state, diverge, log :=
+  | source target -> (
+    match fs.read_to_string source with
+      | ok all -> (
+        let page := mut (builder.empty_in r);
+        let out := mut (builder.empty_in r);
+        let n := every page out 0 (string.view all);
+        let made := "${builder.view out}";
+        let _ := fs.write_text target (ref made);
+        println "${n} articles, ${builder.len out} bytes";
+        n
+      )
+      | err _ -> 0
+  )
+
+let main :=
+  | () -> (
+    let source := "${"data/jawiki-country.jsonl"}";
+    let target := "${"data/jawiki-country-plain.jsonl"}";
+    let answer := with (attempt json.problem) (convert (ref source) (ref target));
+    match answer with
+      | ok n -> success
+      | err _ -> failure 1
+  )

@@ -1,0 +1,355 @@
+// env.deps.nlp.ml.emb: 第 8 章用。GoogleNews のうち SST-2 が使う行、トークン ID 化した
+// データセット、パディング付きのミニバッチ。
+let env.core.(
+  arith.(bits),
+  array.(slice, vec),
+  bool.(bool, false, true),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32, u8),
+  option.(none, some),
+  result.(err, ok, result),
+  text.(str, string),
+)
+let env.deps.nlp.util.keys
+let env.deps.nlp.ml.la
+let env.deps.nlp.util.tio
+let env.std.(cmp.(by, reversed, words), fs, hash_map, hash_map.(hash_map), host.(io_error), text, vec)
+
+let r := arena 4000000000
+
+// ID から単語は words[id]、単語から ID は index。ID 0 は <PAD>。
+let {pub} table := (
+  index : hash_map string u32,
+  words : vec string,
+)
+
+let {pub} new_table : () -> table / alloc, fail oom, state, diverge :=
+  | () -> (
+    let t := mut (table (index := hash_map.empty_in r, words := vec.empty_in r ()));
+    push_word "<PAD>" t;
+    t
+  )
+
+let keep_id : mut u32 -> () / state :=
+  | n -> ()
+
+let {pub} push_word : str -> mut table -> () / alloc, fail oom, state, diverge :=
+  | word t -> (
+    let id := vec.len t.words;
+    let _ := vec.push "${word}" t.words;
+    hash_map.update keys.hash_of keys.same keep_id id "${word}" t.index;
+    ()
+  )
+
+// 単語の ID。表になければ 0。
+let {pub} id_of : str -> ref table -> u32 / alloc, fail oom, diverge :=
+  | word t -> (
+    let key := "${word}";
+    match hash_map.get keys.hash_of keys.same key t.index with
+      | some n -> n + 0
+      | none -> 0
+  )
+
+// ---- word2vec のバイナリ形式を少しずつ読む ----
+
+// GoogleNews-vectors-negative300.bin を 1 回走査する。`want` にある単語のベクトル(300 個の
+// 数値)を rows に、単語を out に、ファイル内の順で追加する。
+let {pub} scan : ref string -> ref table -> mut table -> mut (vec f32) -> result u32 io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | path want out rows -> (
+    let buffer := mut (vec.empty_in r ());
+    match fs.open path (body want out rows buffer) with
+      | ok n -> ok n
+      | err e -> err e
+  )
+
+let body : ref table -> mut table -> mut (vec f32) -> mut (vec u8) -> ref fs.handle -> result u32 io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | want out rows buffer file -> chunks 0 0 want out rows buffer file
+
+// `seen` は通過したエントリ数。`header` は先頭行を読み飛ばすまで 0。
+let chunks : u32 -> u32 -> ref table -> mut table -> mut (vec f32) -> mut (vec u8) -> ref fs.handle -> result u32 io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | seen header want out rows buffer file -> match fs.read_from file 65536 buffer with
+    | err e -> err e
+    | ok 0 -> ok seen
+    | ok _ -> (
+      let start := match header with
+        | 0 -> past 10 0 buffer
+        | _ -> 0;
+      match entries start seen want out rows buffer with
+        | (used, total) -> (
+          vec.rotate used buffer;
+          vec.truncate (vec.len buffer - used) buffer;
+          chunks total 1 want out rows buffer file
+        )
+    )
+
+// i 以降で最初のバイト c の直後の位置。なければ長さ。
+let past : u8 -> u32 -> ref (vec u8) -> u32 / diverge :=
+  | c i raw when i < vec.len raw -> (
+    match raw[i] with
+      | x when x = c -> i + 1
+      | _ -> past c (i + 1) raw
+  )
+  | _ i _ -> i
+
+// `at` 以降の完全なエントリ(単語、空白、1200 バイト)をすべて処理する。消費したバイト数と
+// 通過したエントリ数を返す。
+let entries : u32 -> u32 -> ref table -> mut table -> mut (vec f32) -> ref (vec u8) -> (u32, u32) / alloc, fail oom, fail bounds, state, diverge :=
+  | at seen want out rows raw -> (
+    let from := skip_newlines at raw;
+    let stop := past 32 from raw;
+    let n := vec.len raw;
+    match from < stop && stop <= n && 1200 <= n - stop && is_space stop raw with
+      | true -> (
+        take from (stop - 1) stop want out rows raw;
+        entries (stop + 1200) (seen + 1) want out rows raw
+      )
+      | false -> (from, seen)
+  )
+
+let is_space : u32 -> ref (vec u8) -> bool / fail bounds :=
+  | stop raw when 0 < stop -> (
+    match raw[stop - 1] with
+      | 32 -> true
+      | _ -> false
+  )
+  | _ _ -> false
+
+let skip_newlines : u32 -> ref (vec u8) -> u32 / diverge :=
+  | i raw when i < vec.len raw -> (
+    match raw[i] with
+      | 10 -> skip_newlines (i + 1) raw
+      | _ -> i
+  )
+  | i _ -> i
+
+let take : u32 -> u32 -> u32 -> ref table -> mut table -> mut (vec f32) -> ref (vec u8) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | from to data want out rows raw -> (
+    let name := vec.view raw;
+    match str.from_utf8 name[from..to] with
+      | ok word -> (
+        match id_of word want with
+          | 0 -> ()
+          | _ -> (
+            push_word word out;
+            floats 0 data raw rows
+          )
+      )
+      | err _ -> ()
+  )
+
+let floats : u32 -> u32 -> ref (vec u8) -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i at raw rows when i < 300 -> (
+    let p := at + 4 * i;
+    let w := u32 raw[p] | (u32 raw[p + 1] << 8) | (u32 raw[p + 2] << 16) | (u32 raw[p + 3] << 24);
+    let _ := vec.push (bits.f32 w) rows;
+    floats (i + 1) at raw rows
+  )
+  | _ _ _ _ -> ()
+
+// ---- 問題 70 のファイル ----
+
+let {pub} width : () -> u32 := | () -> 300
+
+let line_word : mut table -> u32 -> str -> u32 / alloc, fail oom, state, diverge :=
+  | t n line when 0 < n -> (
+    match str.len line with
+      | 0 -> ()
+      | _ -> push_word line t;
+    n + 1
+  )
+  | _ n _ -> n + 1
+
+// data/ch08_words.txt と data/ch08_E.f32 (問題 70 が書く)を読む。単語ファイルの 1 行目は
+// <PAD> で、new_table がすでに持っている。
+let {pub} load : mut table -> mut (vec f32) -> result () io_error / alloc, fail oom, fs.read, state, diverge :=
+  | t e -> (
+    let words := "${"data/ch08_words.txt"}";
+    let numbers := "${"data/ch08_E.f32"}";
+    match fs.read_to_string (ref words) with
+      | ok content -> (
+        let _ := text.lines (line_word t) 0 (string.view content);
+        match tio.load (ref numbers) e with
+          | ok _ -> ok ()
+          | err x -> err x
+      )
+      | err x -> err x
+  )
+
+// ---- データセット ----
+
+// 事例 i: texts[i]、labels[i]、ID 列 ids[start[i]..start[i+1]]。
+let {pub} set := (
+  texts : vec string,
+  labels : vec u32,
+  start : vec u32,
+  ids : vec u32,
+)
+
+let {pub} new_set : () -> set / alloc, fail oom, state :=
+  | () -> (
+    let s := mut (set (texts := vec.empty_in r (), labels := vec.empty_in r (), start := vec.empty_in r (), ids := vec.empty_in r ()));
+    let _ := vec.push 0 s.start;
+    s
+  )
+
+let {pub} size : ref set -> u32 :=
+  | s -> vec.len s.labels
+
+let add_word : ref table -> mut set -> u32 -> str -> u32 / alloc, fail oom, state, diverge :=
+  | t s n word -> (
+    match id_of word t with
+      | 0 -> n
+      | id -> (
+        let _ := vec.push id s.ids;
+        n + 1
+      )
+  )
+
+// 事例を 1 件追加する。表にある単語が 1 つもなければ追加しない。
+let {pub} add : str -> u32 -> ref table -> mut set -> () / alloc, fail oom, state, diverge :=
+  | sentence label t s -> (
+    match text.words (add_word t s) 0 sentence with
+      | 0 -> ()
+      | _ -> (
+        let _ := vec.push "${sentence}" s.texts;
+        let _ := vec.push label s.labels;
+        let _ := vec.push (vec.len s.ids) s.start;
+        ()
+      )
+  )
+
+let label_of : str -> u32 :=
+  | "1" -> 1
+  | _ -> 0
+
+let line_in : ref table -> mut set -> u32 -> str -> u32 / alloc, fail oom, state, diverge :=
+  | t s n line when 0 < n -> (
+    match text.cut "\t" line with
+      | some (sentence, label) -> add (text.trim sentence) (label_of (text.trim label)) t s
+      | none -> ();
+    n + 1
+  )
+  | _ _ n _ -> n + 1
+
+let {pub} load_tsv : ref string -> ref table -> mut set -> result () io_error / alloc, fail oom, fs.read, state, diverge :=
+  | path t s -> match fs.read_to_string path with
+    | ok content -> (
+      let _ := text.lines (line_in t s) 0 (string.view content);
+      ok ()
+    )
+    | err e -> err e
+
+// 単語表、埋め込み行列、2 つのデータセット。71 以降のプログラムで使うもの一式。
+let {pub} load_all : mut table -> mut (vec f32) -> mut set -> mut set -> result () io_error / alloc, fail oom, fs.read, state, diverge :=
+  | t e train dev -> (
+    let a := "${"data/SST-2/train.tsv"}";
+    let b := "${"data/SST-2/dev.tsv"}";
+    match load t e with
+      | ok () -> (
+        match load_tsv (ref a) t train with
+          | ok () -> load_tsv (ref b) t dev
+          | err x -> err x
+      )
+      | err x -> err x
+  )
+
+// ---- ミニバッチ ----
+
+let {pub} length : u32 -> ref set -> u32 / fail bounds :=
+  | i s -> (
+    let from := s.start[i];
+    let to := s.start[i + 1];
+    to - from
+  )
+
+let {pub} entry := (len : u32, i : u32)
+
+// 事例 order[from..from+count] のバッチ。長さの降順に並べ、ids には長さ T の ID 列を
+// 0 でパディングして count 行、labels と lens には 1 件につき 1 個ずつ入れる。T を返す。
+let {pub} collate :
+  u32 -> u32 -> ref (vec u32) -> ref set -> mut (vec u32) -> mut (vec f32) -> mut (vec u32) -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | from count order s ids labels lens -> (
+    vec.truncate 0 ids;
+    vec.truncate 0 labels;
+    vec.truncate 0 lens;
+    let batch := mut (vec.empty_in r ());
+    gather_entries from (from + count) order s batch;
+    vec.sort longest batch;
+    let t := first_len batch;
+    rows 0 t batch s ids labels lens;
+    t
+  )
+
+let longest :=
+  words |> by (| (e : ref entry) -> e.len) |> reversed
+
+let gather_entries : u32 -> u32 -> ref (vec u32) -> ref set -> mut (vec entry) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i end order s out when i < end && i < vec.len order -> (
+    let k := order[i];
+    let _ := vec.push (entry (len := length k s, i := k)) out;
+    gather_entries (i + 1) end order s out
+  )
+  | _ _ _ _ _ -> ()
+
+let first_len : ref (vec entry) -> u32 / fail bounds :=
+  | b when 0 < vec.len b -> b[0].len
+  | _ -> 0
+
+let rows : u32 -> u32 -> ref (vec entry) -> ref set -> mut (vec u32) -> mut (vec f32) -> mut (vec u32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | j t batch s ids labels lens when j < vec.len batch -> (
+    let k := batch[j].i;
+    let n := batch[j].len;
+    let at := s.start[k];
+    copy_ids 0 t n at s ids;
+    let y := match s.labels[k] with
+      | 0 -> f32 0.0
+      | _ -> f32 1.0;
+    let _ := vec.push y labels;
+    let _ := vec.push n lens;
+    rows (j + 1) t batch s ids labels lens
+  )
+  | _ _ _ _ _ _ _ -> ()
+
+let copy_ids : u32 -> u32 -> u32 -> u32 -> ref set -> mut (vec u32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i t n at s ids when i < t -> (
+    let id := match i < n with
+      | true -> s.ids[at + i]
+      | false -> 0;
+    let _ := vec.push id ids;
+    copy_ids (i + 1) t n at s ids
+  )
+  | _ _ _ _ _ _ -> ()
+
+// ---- 平均ベクトル ----
+
+// 各事例について、その ID の E の行の平均(300 個の数値)を追加する。
+let {pub} means : u32 -> ref set -> ref (vec f32) -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i s e out when i < vec.len s.labels -> (
+    let at := vec.len out;
+    zeros 300 out;
+    let from := s.start[i];
+    let to := s.start[i + 1];
+    add_rows from to (f32 1.0 / count_f32 (to - from)) at s e out;
+    means (i + 1) s e out
+  )
+  | _ _ _ _ -> ()
+
+let count_f32 : u32 -> f32 :=
+  | n -> bits.f32 ((n & 8388607) + 1258291200) - f32 8388608.0
+
+let zeros : u32 -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | n out when 0 < n -> (
+    let _ := vec.push (f32 0.0) out;
+    zeros (n - 1) out
+  )
+  | _ _ -> ()
+
+let add_rows : u32 -> u32 -> f32 -> u32 -> ref set -> ref (vec f32) -> mut (vec f32) -> () / fail bounds, state, diverge :=
+  | j to f at s e out when j < to -> (
+    let id := s.ids[j];
+    la.axpy 300 f (id * 300) e at out;
+    add_rows (j + 1) to f at s e out
+  )
+  | _ _ _ _ _ _ _ -> ()

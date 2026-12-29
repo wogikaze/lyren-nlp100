@@ -1,0 +1,19 @@
+$ sort -t $'\t' -k3,3nr -s $F | head -n 10
+Linda	F	99689	1947
+Linda	F	96211	1948
+James	M	94757	1947
+Michael	M	92704	1957
+Robert	M	91640	1947
+Linda	F	91016	1949
+Michael	M	90656	1956
+Michael	M	90517	1958
+James	M	88584	1948
+Michael	M	88528	1954
+$ cmp <(.work/bin/ch02_p19) <(sort -t $'\t' -k3,3nr -s $F) && echo 'sort -s: same, byte for byte'
+sort -s: same, byte for byte
+$ diff <(.work/bin/ch02_p19) <(sort -t $'\t' -k3,3nr $F) | grep -c '^<'
+46
+$ cmp <(.work/bin/ch02_p19 | cut -f 3) <(sort -t $'\t' -k3,3nr $F | cut -f 3) && echo 'column 3 is in the same order'
+column 3 is in the same order
+$ cmp <(.work/bin/ch02_p19 | sort) <(sort $F) && echo 'the same set of lines'
+the same set of lines

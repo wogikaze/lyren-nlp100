@@ -1,0 +1,4 @@
+$ lyr run src/ch07/p64.lyr
+text: it 's a charming and often affecting journey .
+P(y=1 | x) = 0.996673
+P(y=0 | x) = 0.003327

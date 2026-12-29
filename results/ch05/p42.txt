@@ -1,0 +1,22 @@
+$ lyr run --memory 1024 src/ch05/p42.lyr
+prompt of the first question:
+<|im_start|>system
+You are Qwen, created by Alibaba Cloud. You are a helpful assistant.<|im_end|>
+<|im_start|>user
+次の日本史の4択問題に答えてください。正しい選択肢の記号を1文字だけ出力してください。
+
+問題: 「1252年，６代将軍に{ }が就任した」の空欄に当てはまるものは？
+A. 以仁王
+B. 宗尊親王
+C. 西園寺公経
+D. 九条頼嗣<|im_end|>
+<|im_start|>assistant
+答え：
+
+accuracy: 0.2133 (32/150)
+a symbol was also the most likely token over the whole vocabulary: 150/150
+
+A: answered 46, correct answer 37
+B: answered 53, correct answer 28
+C: answered 48, correct answer 34
+D: answered 3, correct answer 51

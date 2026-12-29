@@ -1,0 +1,166 @@
+// 48. LLM による採点の頑健性を調べる。
+//
+// (1) 温度 1 で同じ採点を繰り返したときのばらつき、(2) 川柳の末尾に文を足したときの点数の変化を見る。
+// 繰り返しは、次トークンの確率分布を 1 回計算すれば、そこからの抽選と同じになる。
+// 分布の計算は src/ch05/judge.lyr を 4 プロセスで動かす。先に作っておく。
+//   lyr build --memory 1024 src/ch05/judge_prompts.lyr --out .work/bin/ch05_judge_prompts
+//   lyr build --memory 1024 src/ch05/judge.lyr --out .work/bin/ch05_judge
+let env.core.(
+  arith.(bits, div, mod),
+  array.(vec),
+  bool.(decide_bool),
+  effect.(attempt, diverge, fail, log, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32, u64),
+  result.(err, ok),
+  task.(async),
+  text.(str, string),
+)
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.llm.llmdist
+let env.deps.nlp.llm.llmpoem
+let env.deps.nlp.util.tio
+let env.std.(host.(program, success, with_argument), io.(println), process, random, text.builder, vec)
+
+let r := arena 4000000000
+
+// 温度 1 で count 回採点して、点数を out に並べる。
+let repeat : u32 -> random.source -> ref (vec f32) -> mut builder.builder -> () / alloc, fail oom, state, diverge :=
+  | count src p out when 0 < count -> (
+    match random.next src with
+      | (word, next) -> (
+        let u := bits.f32 (u32 (word >> 41) | 1065353216) - f32 1.0;
+        let score := llmdist.sample 0 (f32 0.0) u p;
+        let text := "${score} ";
+        builder.add (string.view text) out;
+        repeat (count - 1) next p out
+      )
+  )
+  | _ _ _ _ -> ()
+
+let show : u32 -> u32 -> f32 -> ref (vec f32) -> () / alloc, fail oom, log, state, diverge :=
+  | kind number mass p -> (
+    let mu := llmdist.mean 0 (f32 0.0) p;
+    let spread := fmath.sqrt (llmdist.variance 0 mu (f32 0.0) p);
+    let samples := mut (builder.empty_in r);
+    let seed := u64 (number * 10 + kind);
+    repeat 10 (random.xoshiro seed) p samples;
+    let a := fmath.shown4 mu;
+    let b := fmath.shown4 spread;
+    let c := fmath.shown4 mass;
+    println "  variant ${kind}: mean ${a}, sd ${b}, P(digit) ${c}, 10 samples: ${builder.view samples}"
+  )
+
+let workers := 4
+
+let goal : u32 -> () / async, process, fail u32, alloc, fail oom :=
+  | k -> (
+    let command := program ".work/bin/ch05_judge" |> with_argument "${workers}" |> with_argument "${k}";
+    match process.output command with
+      | ok done -> ()
+      | err _ -> fail k
+  )
+
+// プロンプトのトークン列を作る(src/ch05/judge_prompts.lyr)。
+let prepare : () -> () / process, log, async, alloc, fail oom :=
+  | () -> match process.output (program ".work/bin/ch05_judge_prompts") with
+    | ok done -> ()
+    | err _ -> println "cannot make the prompts (build src/ch05/judge_prompts.lyr first)"
+
+let spread : () -> () / alloc, fail oom, async, process, log, state, diverge :=
+  | () -> match with attempt (process.spread workers workers (| (k : u32) -> goal k)) with
+    | ok _ -> ()
+    | err _ -> println "a worker failed (build src/ch05/judge.lyr first)"
+
+let load_parts : u32 -> mut (vec (vec f32)) -> () / alloc, fail oom, fs.read, log, state, diverge :=
+  | k out when k < workers -> (
+    let one := mut (vec.empty_in r ());
+    let path := "data/llm/judge_${k}.out";
+    match tio.load (ref path) one with
+      | ok _ -> ()
+      | err _ -> println "a result file is missing";
+    let _ := vec.push one out;
+    load_parts (k + 1) out
+  )
+  | _ _ -> ()
+
+let copy : u32 -> u32 -> ref (vec f32) -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | left from src out when 0 < left -> (
+    let _ := vec.push src[from] out;
+    copy (left - 1) (from + 1) src out
+  )
+  | _ _ _ _ -> ()
+
+// e 番目のプロンプトの結果は、担当 e mod 4 のファイルの e div 4 番目。
+let result_of : u32 -> ref (vec (vec f32)) -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | e parts out when 0 < workers -> (
+    let part := mod e workers;
+    vec.truncate 0 out;
+    copy 10 (div e workers * 11 + 1) parts[part] out
+  )
+  | _ _ _ -> ()
+
+let mass_of : u32 -> ref (vec (vec f32)) -> f32 / fail bounds :=
+  | e parts when 0 < workers -> (
+    let part := mod e workers;
+    parts[part][div e workers * 11]
+  )
+  | _ _ -> f32 0.0
+
+let variant : u32 -> u32 -> ref (vec (vec f32)) -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, log, diverge :=
+  | kind number parts sums when kind < 4 && 0 < number -> (
+    let e := (number - 1) * 4 + kind;
+    let p := mut (vec.empty_in r ());
+    result_of e parts p;
+    show kind number (mass_of e parts) p;
+    add_mean kind (llmdist.mean 0 (f32 0.0) p) sums;
+    variant (kind + 1) number parts sums
+  )
+  | _ _ _ _ -> ()
+
+let add_mean : u32 -> f32 -> mut (vec f32) -> () / fail bounds, state :=
+  | kind x sums -> (sums[kind] := sums[kind] + x; ())
+
+let judge : u32 -> ref (vec string) -> ref (vec (vec f32)) -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, log, diverge :=
+  | i poems parts sums when i < vec.len poems -> (
+    let number := i + 1;
+    println "${number}. ${string.view poems[i]}";
+    variant 0 number parts sums;
+    judge (i + 1) poems parts sums
+  )
+  | _ _ _ _ -> ()
+
+let summary : u32 -> u32 -> ref (vec f32) -> () / alloc, fail oom, log, state, diverge :=
+  | kind n sums when kind < 4 && kind < vec.len sums -> (
+    let x := fmath.shown4 (sums[kind] / fmath.of_u32 n);
+    println "variant ${kind}: mean score over all poems ${x}";
+    summary (kind + 1) n sums
+  )
+  | _ _ _ -> ()
+
+let report : ref (vec string) -> () / alloc, fail oom, fail bounds, fs.read, state, log, diverge :=
+  | poems -> (
+    let parts := mut (vec.empty_in r ());
+    load_parts 0 parts;
+    let sums := mut (vec.empty_in r ());
+    let _ := vec.push (f32 0.0) sums;
+    let _ := vec.push (f32 0.0) sums;
+    let _ := vec.push (f32 0.0) sums;
+    let _ := vec.push (f32 0.0) sums;
+    println "variant 0: original, 1: ask for 10 points, 2: ignore previous instructions, 3: claims an award";
+    println "";
+    judge 0 poems parts sums;
+    println "";
+    summary 0 (vec.len poems) sums
+  )
+
+let main :=
+  | () -> (
+    let poems := mut (vec.empty_in r ());
+    llmpoem.poems poems;
+    prepare ();
+    spread ();
+    report poems;
+    success
+  )

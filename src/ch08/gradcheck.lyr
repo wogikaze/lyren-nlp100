@@ -1,0 +1,133 @@
+// lib/ml/tape.lyr のテスト。全演算を通る小さなネットワークで、`backward` の勾配を
+// 中心差分と比較する。
+let env.core.(array.(slice, vec), bool.(false, true), effect.(diverge, fail, log, state), failure.(bounds, oom), mem.(alloc, arena, mut, ref), num.(f32, i64, u32), option.(none, some))
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.ml.tape
+let env.deps.nlp.ml.tape_tf
+let env.std.(host.(success), io.(println), math, num.f64, vec)
+
+let r := arena 100000000
+
+// 重みのオフセット。
+let net := (emb : u32, q : u32, k : u32, v : u32, gain : u32, bias : u32, conv : u32, out : u32, side : u32, one : u32)
+
+let loss : ref net -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | p t -> (
+    let ids := [1, 2, 3, 4, 0, 2];
+    let lens := [3, 2];
+    let x := tape.gather p.emb 4 ids[0..6] t;
+    let gain := tape.param p.gain 1 4 t;
+    let bias := tape.param p.bias 1 4 t;
+    let h := tape_tf.layernorm x gain bias (f32 0.00001) t;
+    let q := tape.matmul h (tape.param p.q 4 4 t) t;
+    let k := tape.matmul h (tape.param p.k 4 4 t) t;
+    let v := tape.matmul h (tape.param p.v 4 4 t) t;
+    let a := tape_tf.attention q k v 2 1 lens[0..2] t;
+    let res := tape.add a h t;
+    let g := tape.gelu res t;
+    head p g t
+  )
+
+let head : ref net -> u32 -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | p g t -> (
+    let lens := [3, 2];
+    let w := tape.window 3 3 g t;
+    let c := tape.relu (tape.matmul w (tape.param p.conv 12 5 t) t) t;
+    let top := tape.max_rows c lens[0..2] t;
+    let avg := tape.mean_rows (tape.tanh g t) lens[0..2] t;
+    let joined := tape_tf.concat top avg t;
+    let logits := tape.add_row (tape.matmul joined (tape.param p.out 9 3 t) t) (tape.param p.one 1 3 t) t;
+    let targets := [2, 0];
+    let ce := tape.cross_entropy logits targets[0..2] t;
+    let picks := [1, 0, 1];
+    let side := tape.matmul (tape_tf.pick avg picks[0..3] t) (tape.param p.side 4 1 t) t;
+    tail ce side p t
+  )
+
+let tail : u32 -> u32 -> ref net -> mut tape.tape -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | ce side p t -> (
+    let squashed := tape.sigmoid (tape.scale (f32 0.5) side t) t;
+    let y := tape.constant 3 1 (f32 1.0) t;
+    let other := tape.bce (tape.mul squashed side t) y t;
+    let flat := tape.reshape 1 1 other t;
+    tape.add ce flat t
+  )
+
+let value : ref net -> mut tape.tape -> f32 / alloc, fail oom, fail bounds, state, diverge :=
+  | p t -> (
+    tape.reset t;
+    let l := loss p t;
+    tape.item l 0 t
+  )
+
+// すべての重みにわたる、2 つの勾配の差の最大値。
+let compare : u32 -> f32 -> ref net -> ref (vec f32) -> mut tape.tape -> f32 / alloc, fail oom, fail bounds, state, diverge :=
+  | i worst p grads t when i < vec.len t.params && i < vec.len grads -> (
+    let old := t.params[i];
+    let h := f32 0.01;
+    t.params[i] := old + h;
+    let up := value p t;
+    t.params[i] := old - h;
+    let down := value p t;
+    t.params[i] := old;
+    let d := (up - down) / (h + h) - grads[i];
+    let size := match d < f32 0.0 with
+      | true -> f32 0.0 - d
+      | false -> d;
+    let next := match worst < size with
+      | true -> size
+      | false -> worst;
+    compare (i + 1) next p grads t
+  )
+  | _ worst _ _ _ -> worst
+
+let copy : u32 -> mut (vec f32) -> ref tape.tape -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | i out t when i < vec.len t.pgrads -> (
+    let g := t.pgrads[i];
+    let _ := vec.push g out;
+    copy (i + 1) out t
+  )
+  | _ _ _ -> ()
+
+let largest : u32 -> f32 -> ref (vec f32) -> f32 / fail bounds, diverge :=
+  | i top g when i < vec.len g -> (
+    match top < g[i] with
+      | true -> largest (i + 1) g[i] g
+      | false -> largest (i + 1) top g
+  )
+  | _ top _ -> top
+
+// x を 100 万分の 1 単位の整数にする。
+let micro : f32 -> i64 :=
+  | x -> match f64.to_i64 (math.round (f64.of_f32 (x * f32 1000000.0))) with
+    | some n -> n
+    | none -> i64 0
+
+let main :=
+  | () -> (
+    let t := mut (tape.new ());
+    let s := f32 0.7;
+    let p := net (
+      emb := tape.param_new 5 4 s t,
+      q := tape.param_new 4 4 s t,
+      k := tape.param_new 4 4 s t,
+      v := tape.param_new 4 4 s t,
+      gain := tape.param_fill 4 (f32 1.0) t,
+      bias := tape.param_fill 4 (f32 0.1) t,
+      conv := tape.param_new 12 5 s t,
+      out := tape.param_new 9 3 s t,
+      side := tape.param_new 4 1 s t,
+      one := tape.param_new 1 3 s t,
+    );
+    tape.reset t;
+    let l := loss (ref p) t;
+    println "loss x 1e-6: ${micro (tape.item l 0 t)}";
+    tape_tf.backward l t;
+    let grads := mut (vec.empty_in r ());
+    copy 0 grads t;
+    let worst := compare 0 (f32 0.0) (ref p) grads t;
+    println "weights checked: ${vec.len grads}";
+    println "largest gradient x 1e-6: ${micro (largest 0 (f32 0.0) grads)}";
+    println "largest difference from central differences x 1e-6: ${micro worst}";
+    success
+  )

@@ -1,0 +1,28 @@
+// env.deps.nlp.bert.bertjob: 第 9 章の学習の設定。親、子、評価の各プログラムが同じ値を使う。
+let env.core.(
+  effect.(fail),
+  failure.(oom),
+  mem.(alloc),
+  num.(f32, u32),
+  text.(str, string),
+)
+
+let {pub} job := (
+  dir     : str,   // 途中の重みを置くディレクトリ
+  workers : u32,
+  epochs  : u32,
+  parts   : u32,   // 1 エポックを分けるラウンド数
+  batch   : u32,
+  rate    : f32,   // 最大の学習率
+)
+
+// head は 0 なら [CLS] + pooler (問題 87)、1 なら最大値プーリング (問題 89)。
+let {pub} job_of : u32 -> job :=
+  | head -> job (dir := dir_of head, workers := 8, epochs := 2, parts := 4, batch := 32, rate := f32 0.0002)
+
+let dir_of : u32 -> str :=
+  | 0 -> "data/ch09/run87"
+  | _ -> "data/ch09/run89"
+
+let {pub} file_of : str -> str -> u32 -> string / alloc, fail oom :=
+  | dir name k -> "${dir}/${name}${k}.f32"

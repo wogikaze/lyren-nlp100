@@ -1,0 +1,40 @@
+// 80. BERT の WordPiece トークナイザ(lib/bert/wordpiece.lyr)で文をトークンに分ける。
+let env.core.(
+  array.(vec),
+  effect.(diverge, fail, log, state),
+  failure.(oom),
+  mem.(alloc, arena, mut, ref),
+  num.(u32),
+  result.(err, ok),
+  text.(string),
+)
+let env.deps.nlp.bert.wordpiece
+let env.std.(host.(success), io.(println), list, list.(cons, list, nil), text, vec)
+
+let r := arena 1000000
+
+// ID の並びをトークンの並びにする。後ろから積むので表示順になる。
+let tokens : u32 -> list string -> ref (vec u32) -> ref wordpiece.vocab -> list string / alloc, fail oom, diverge :=
+  | i made ids v when 0 < i && i <= vec.len ids -> (
+    let w := wordpiece.word ids[i - 1] v;
+    tokens (i - 1) (cons (w, made)) ids v
+  )
+  | _ made _ _ -> made
+
+let show : ref wordpiece.vocab -> () / alloc, fail oom, state, log, diverge :=
+  | v -> (
+    let ids := mut (vec.empty_in r ());
+    wordpiece.encode "The movie was full of incomprehensibilities." v ids;
+    let toks := tokens (vec.len ids) nil ids v;
+    println "[${text.join ", " toks}]"
+  )
+
+let main :=
+  | () -> (
+    let path := "${"data/ch09/bert-base-uncased/vocab.txt"}";
+    let v := mut (wordpiece.new ());
+    match wordpiece.load (ref path) v with
+      | ok _ -> show v
+      | err _ -> println "cannot read vocab.txt";
+    success
+  )

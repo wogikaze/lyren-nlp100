@@ -1,0 +1,73 @@
+// env.deps.nlp.llm.llmjms: 問題 42、43 の採点。行の形は env.deps.nlp.llm.llmjm の width を参照。
+let env.core.(
+  array.(vec),
+  bool.(false, true),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+)
+let env.deps.nlp.ml.fmath
+let env.std.vec
+
+let at : u32 -> ref (vec f32) -> f32 :=
+  | i v when i < vec.len v -> v[i]
+  | _ _ -> f32 0.0
+
+// 4 つのロジットのうち最大のものの位置。
+let {pub} choice : u32 -> ref (vec f32) -> u32 :=
+  | base v -> pick base 1 0 (at base v) v
+
+let pick : u32 -> u32 -> u32 -> f32 -> ref (vec f32) -> u32 :=
+  | base k best most v when k < 4 -> (
+    let x := at (base + k) v;
+    match most < x with
+      | true -> pick base (k + 1) k x v
+      | false -> pick base (k + 1) best most v
+  )
+  | _ _ best _ _ -> best
+
+let {pub} gold : u32 -> ref (vec f32) -> u32 :=
+  | base v -> fmath.round_u32 (at (base + 4) v)
+
+let same : u32 -> u32 -> u32 :=
+  | a b when a = b -> 1
+  | _ _ -> 0
+
+let {pub} correct : u32 -> u32 -> u32 -> ref (vec f32) -> u32 / diverge :=
+  | i n hit v when i < n -> (
+    let base := i * 6;
+    let add := same (choice base v) (gold base v);
+    correct (i + 1) n (hit + add) v
+  )
+  | _ _ hit _ -> hit
+
+// 解答がその位置だった問題の数。
+let {pub} answered : u32 -> u32 -> u32 -> u32 -> ref (vec f32) -> u32 / diverge :=
+  | i n k count v when i < n -> answered (i + 1) n k (count + same (choice (i * 6) v) k) v
+  | _ _ _ count _ -> count
+
+// 正解がその位置の問題の数。
+let {pub} golds : u32 -> u32 -> u32 -> u32 -> ref (vec f32) -> u32 / diverge :=
+  | i n k count v when i < n -> golds (i + 1) n k (count + same (gold (i * 6) v) k) v
+  | _ _ _ count _ -> count
+
+// 語彙全体でも記号が最大だった問題の数。
+let {pub} on_label : u32 -> u32 -> u32 -> ref (vec f32) -> u32 / diverge :=
+  | i n count v when i < n -> on_label (i + 1) n (count + fmath.round_u32 (at (i * 6 + 5) v)) v
+  | _ _ count _ -> count
+
+let mass : u32 -> u32 -> f32 -> f32 -> f32 -> ref (vec f32) -> f32 / diverge :=
+  | base k top temp sum v when k < 4 ->
+    mass base (k + 1) top temp (sum + fmath.exp ((at (base + k) v - top) / temp)) v
+  | _ _ _ _ sum _ -> sum
+
+// 温度 temp で 4 つの記号から抽選したときに正解する確率の、全問の平均。
+let {pub} expected : u32 -> u32 -> f32 -> f32 -> ref (vec f32) -> f32 / diverge :=
+  | i n temp total v when i < n -> (
+    let base := i * 6;
+    let top := at (base + choice base v) v;
+    let p := fmath.exp ((at (base + gold base v) v - top) / temp) / mass base 0 top temp (f32 0.0) v;
+    expected (i + 1) n temp (total + p) v
+  )
+  | _ n _ total _ -> total / fmath.of_u32 n

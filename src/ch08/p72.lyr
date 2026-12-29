@@ -1,0 +1,75 @@
+// 72. bag of words モデル: 埋め込みの平均に線形層とシグモイドを掛ける。
+let env.core.(
+  arith.(bits, div),
+  array.(slice, vec),
+  bool.(false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, f64, i64, u32, u64),
+  option.(none, some),
+  result.(err, ok, result),
+  text.(str, string),
+)
+let env.deps.nlp.ml.emb
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.ml.la
+let env.deps.nlp.ml.optim
+let env.deps.nlp.ml.tape
+let env.deps.nlp.util.tio
+let env.std.(fs, host, host.(success), io.(println), num.f64, text, vec)
+
+let r := arena 4000000000
+
+// 事例 i の平均ベクトル(means の 300 個)に対する sigmoid(w . mean + b)。
+let prob : u32 -> ref (vec f32) -> ref (vec f32) -> f32 / fail bounds, diverge :=
+  | i means w -> (
+    let dot := la.dot 300 (i * 300) means 0 w (f32 0.0);
+    fmath.sigmoid (dot + w[300])
+  )
+
+let correct : u32 -> u32 -> ref (vec f32) -> ref (vec f32) -> ref emb.set -> u32 / fail bounds, diverge :=
+  | i n means w s when i < vec.len s.labels -> (
+    let p := prob i means w;
+    let guess := match f32 0.5 < p with
+      | true -> 1
+      | false -> 0;
+    let gold := s.labels[i];
+    let hit := match guess with
+      | g when g = gold -> 1
+      | _ -> 0;
+    correct (i + 1) (n + hit) means w s
+  )
+  | _ n _ _ _ -> n
+
+let percent : u32 -> u32 -> string / alloc, fail oom, diverge :=
+  | a b -> fmath.shown4 (fmath.of_u32 a / fmath.of_u32 b)
+
+let run : mut emb.table -> mut (vec f32) -> mut emb.set -> mut emb.set -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, clock, io, log, state, diverge :=
+  | t e train dev -> (
+    println "model: p = sigmoid(w . mean(E[ids]) + b)";
+    println "parameters: w (300) + b (1) = 301; E (${vec.len t.words} x 300) is fixed";
+    let means := mut (vec.empty_in r ());
+    emb.means 0 dev e means;
+    let w := mut (vec.empty_in r ());
+    la.push_n 301 (f32 0.0) w;
+    println "forward pass with zero weights, first three dev examples: ${p3 0 means w} ${p3 1 means w} ${p3 2 means w}";
+    let s := mut (tape.new ());
+    let at := tape.param_new 301 1 (f32 0.01) s;
+    println "with random weights in [-0.01, 0.01]: ${p3 0 means s.params} ${p3 1 means s.params} ${p3 2 means s.params}"
+  )
+
+let p3 : u32 -> ref (vec f32) -> ref (vec f32) -> string / alloc, fail oom, fail bounds, diverge :=
+  | i means w -> fmath.shown4 (prob i means w)
+
+let main :=
+  | () -> (
+    let t := mut (emb.new_table ());
+    let e := mut (vec.empty_in r ());
+    let train := mut (emb.new_set ());
+    let dev := mut (emb.new_set ());
+    match emb.load_all t e train dev with
+      | ok () -> run t e train dev
+      | err _ -> println "run problems 60 and 70 first";
+    success
+  )

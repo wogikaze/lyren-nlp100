@@ -1,0 +1,36 @@
+// コーパス作成の第 1 段階: jawiki-country.json.gz -> data/jawiki-country.jsonl。
+// gzip、json、lib/wiki/wiki.lyr を合わせると 1 つのプログラムが持てるソース量を超えるため、
+// 独立したプログラムにしている。
+let env.core.effect.(attempt, diverge, fail, state)
+let env.core.failure.(oom)
+let env.core.mem.(alloc, arena, mut, ref)
+let env.core.num.(u32)
+let env.core.result.(err, ok)
+let env.core.text.(string)
+let env.deps.nlp.util.gzip
+let env.std.(compress.deflate.(flaw), fs, host.(failure, success), io.(println), vec)
+
+let r := arena 4000000000
+
+let unpack : ref string -> ref string -> u32 / alloc, fail oom, fail flaw, fs.read, fs.write, state, diverge :=
+  | source target -> (
+    let raw := mut (vec.empty_in r ());
+    let _ := fs.read_into source raw;
+    let unpacked := mut (vec.empty_in r ());
+    gzip.unpack 100000000 (vec.view raw) unpacked;
+    let _ := fs.write target (vec.view unpacked);
+    vec.len unpacked
+  )
+
+let main :=
+  | () -> (
+    let source := "${"data/jawiki-country.json.gz"}";
+    let target := "${"data/jawiki-country.jsonl"}";
+    let answer := with (attempt flaw) (unpack (ref source) (ref target));
+    match answer with
+      | ok n -> (
+        println "${n} bytes";
+        success
+      )
+      | err _ -> failure 1
+  )

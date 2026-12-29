@@ -1,0 +1,331 @@
+// env.deps.nlp.ml.sst: 第 7 章(と第 8 章)の SST-2 のファイル、その bag of words、
+// およびロジスティック回帰。
+let env.core.(
+  arith.(mod),
+  array.(slice, vec),
+  effect.(diverge, fail, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32, u8),
+  bool.(bool, false, true),
+  option.(none, some),
+  result.(err, ok, result),
+  text.(str, string),
+)
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.util.keys
+let env.deps.nlp.util.tio
+let env.std.(fs, hash_map, hash_map.(hash_map), host.(io_error), text, vec)
+
+let r := arena 4000000000
+
+// これまでに現れた単語。単語の ID は `words` 内の位置。
+let {pub} vocab := (
+  index : hash_map string u32,
+  words : vec string,
+)
+
+// 事例 i のテキストは texts[i]、ラベルは labels[i]、特徴は start[i] <= j < start[i+1] の
+// ids[j] と counts[j] (単語が最初に現れた順)。
+let {pub} data := (
+  texts : vec string,
+  labels : vec u32,
+  start : vec u32,
+  ids : vec u32,
+  counts : vec f32,
+)
+
+let {pub} new_vocab : () -> vocab / alloc, fail oom :=
+  | () -> vocab (index := hash_map.empty_in r, words := vec.empty_in r ())
+
+let {pub} new_data : () -> data / alloc, fail oom, state :=
+  | () -> (
+    let d := mut (data (texts := vec.empty_in r (), labels := vec.empty_in r (), start := vec.empty_in r (),
+        ids := vec.empty_in r (), counts := vec.empty_in r ()));
+    let _ := vec.push 0 d.start;
+    d
+  )
+
+let keep_id : mut u32 -> () / state :=
+  | n -> ()
+
+// 単語の ID。初めての単語には新しい ID を振る。
+let {pub} id_of : str -> mut vocab -> u32 / alloc, fail oom, state, diverge :=
+  | word v -> (
+    let next := vec.len v.words;
+    let found := find word v;
+    match found < next with
+      | true -> found
+      | false -> (
+        let _ := vec.push "${word}" v.words;
+        hash_map.update keys.hash_of keys.same keep_id next "${word}" v.index;
+        next
+      )
+  )
+
+// 単語の ID。登録されていなければ単語数を返す。
+let {pub} find : str -> ref vocab -> u32 / alloc, fail oom, diverge :=
+  | word v -> (
+    let key := "${word}";
+    match hash_map.get keys.hash_of keys.same key v.index with
+      | some n -> n + 0
+      | none -> vec.len v.words
+  )
+
+// `from` 以降の特徴の中で、単語 id の回数を 1 増やす。
+let count_id : u32 -> u32 -> u32 -> mut data -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | j from id d when from <= j && j < vec.len d.ids -> (
+    match d.ids[j] with
+      | x when x = id -> (d.counts[j] := d.counts[j] + f32 1.0; ())
+      | _ -> count_id (j + 1) from id d
+  )
+  | _ _ id d -> (
+    let _ := vec.push id d.ids;
+    let _ := vec.push (f32 1.0) d.counts;
+    ()
+  )
+
+let add_word : mut vocab -> mut data -> u32 -> str -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | v d from word -> (
+    let id := id_of word v;
+    count_id from from id d;
+    from
+  )
+
+// 事例を 1 件追加する。
+let {pub} add : str -> u32 -> mut vocab -> mut data -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | sentence label v d -> (
+    let from := vec.len d.ids;
+    let _ := text.words (add_word v d) from sentence;
+    let _ := vec.push "${text.trim sentence}" d.texts;
+    let _ := vec.push label d.labels;
+    let _ := vec.push (vec.len d.ids) d.start;
+    ()
+  )
+
+let label_of : str -> u32 :=
+  | "1" -> 1
+  | _ -> 0
+
+let line_in : mut vocab -> mut data -> u32 -> str -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | v d n line when 0 < n -> (
+    match text.cut "\t" line with
+      | some (sentence, label) -> add sentence (label_of (text.trim label)) v d
+      | none -> ();
+    n + 1
+  )
+  | _ _ n _ -> n + 1
+
+// tsv ファイルの事例を追加する(1 行目は見出し)。
+let {pub} load : ref string -> mut vocab -> mut data -> result () io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | path v d -> match fs.read_to_string path with
+    | ok content -> (
+      let _ := text.lines (line_in v d) 0 (string.view content);
+      ok ()
+    )
+    | err e -> err e
+
+let {pub} size : ref data -> u32 :=
+  | d -> vec.len d.labels
+
+// ---- ロジスティック回帰 ----
+
+// 重みは scale * w で表す。こうすると 1 ステップの L2 減衰が掛け算 1 回で済む。
+let {pub} model := (
+  w : vec f32,
+  scale : f32,
+  bias : f32,
+)
+
+let {pub} new_model : u32 -> model / alloc, fail oom, state, diverge :=
+  | n -> (
+    let m := mut (model (w := vec.empty_in r (), scale := f32 1.0, bias := f32 0.0));
+    zeros n m.w;
+    m
+  )
+
+let zeros : u32 -> mut (vec f32) -> () / alloc, fail oom, state, diverge :=
+  | n w when 0 < n -> (
+    let _ := vec.push (f32 0.0) w;
+    zeros (n - 1) w
+  )
+  | _ _ -> ()
+
+// モデルを作った後で語彙に増えた単語には、重み 0 を追加する。
+let {pub} grow : u32 -> mut model -> () / alloc, fail oom, state, diverge :=
+  | n m when vec.len m.w < n -> (
+    let _ := vec.push (f32 0.0) m.w;
+    grow n m
+  )
+  | _ _ -> ()
+
+let sum_features : u32 -> u32 -> f32 -> ref data -> ref model -> f32 / fail bounds, diverge :=
+  | j end acc d m when j < end -> (
+    let id := d.ids[j];
+    sum_features (j + 1) end (acc + m.w[id] * d.counts[j]) d m
+  )
+  | _ _ acc _ _ -> acc
+
+// 事例 i の w . x + b。
+let {pub} score : u32 -> ref data -> ref model -> f32 / fail bounds, diverge :=
+  | i d m -> (
+    let from := d.start[i];
+    let to := d.start[i + 1];
+    m.scale * sum_features from to (f32 0.0) d m + m.bias
+  )
+
+// 事例 i の P(label = 1)。
+let {pub} prob : u32 -> ref data -> ref model -> f32 / fail bounds, diverge :=
+  | i d m -> fmath.sigmoid (score i d m)
+
+let update : u32 -> u32 -> f32 -> ref data -> mut model -> () / fail bounds, state, diverge :=
+  | j end g d m when j < end -> (
+    let id := d.ids[j];
+    m.w[id] := m.w[id] - g * d.counts[j];
+    update (j + 1) end g d m
+  )
+  | _ _ _ _ _ -> ()
+
+let rescale : u32 -> mut model -> () / fail bounds, state, diverge :=
+  | i m when i < vec.len m.w -> (
+    m.w[i] := m.w[i] * m.scale;
+    rescale (i + 1) m
+  )
+  | _ _ -> ()
+
+// 事例 i に対する SGD の 1 ステップ。損失は交差エントロピー + lambda/2 |w|^2。
+let step : u32 -> f32 -> f32 -> ref data -> mut model -> () / fail bounds, state, diverge :=
+  | i rate lambda d m -> (
+    let g := prob i d m - fmath.of_u32 d.labels[i];
+    m.scale := m.scale * (f32 1.0 - rate * lambda);
+    let from := d.start[i];
+    let to := d.start[i + 1];
+    update from to (rate * g / m.scale) d m;
+    m.bias := m.bias - rate * g;
+    match m.scale < f32 0.001 with
+      | true -> (
+        rescale 0 m;
+        m.scale := f32 1.0;
+        ()
+      )
+      | false -> ()
+  )
+
+// 事例の順序を入れ替える(xorshift、Fisher-Yates)。
+let shuffle : u32 -> u32 -> mut (vec u32) -> u32 / state, diverge :=
+  | i state xs when 0 < i && i < vec.len xs -> (
+    let a := state ^ (state << 13);
+    let b := a ^ (a >> 17);
+    let c := b ^ (b << 5);
+    vec.swap i (pick c i) xs;
+    shuffle (i - 1) c xs
+  )
+  | _ state _ -> state
+
+let pick : u32 -> u32 -> u32 :=
+  | c i when 0 < i + 1 -> mod c (i + 1)
+  | _ _ -> 0
+
+let count_up : u32 -> u32 -> mut (vec u32) -> () / alloc, fail oom, state, diverge :=
+  | i n xs when i < n -> (
+    let _ := vec.push i xs;
+    count_up (i + 1) n xs
+  )
+  | _ _ _ -> ()
+
+let one_epoch : u32 -> u32 -> f32 -> f32 -> ref (vec u32) -> ref data -> mut model -> u32 / fail bounds, state, diverge :=
+  | j t rate0 lambda order d m when j < vec.len order -> (
+    let rate := rate0 / (f32 1.0 + rate0 * lambda * fmath.of_u32 t);
+    step order[j] rate lambda d m;
+    one_epoch (j + 1) (t + 1) rate0 lambda order d m
+  )
+  | _ t _ _ _ _ _ -> t
+
+let run_epochs : u32 -> u32 -> u32 -> u32 -> f32 -> mut (vec u32) -> ref data -> mut model -> () / fail bounds, state, diverge :=
+  | e epochs t seed lambda order d m when e < epochs -> (
+    let n := vec.len order;
+    let next := match 0 < n with
+      | true -> shuffle (n - 1) seed order
+      | false -> seed;
+    // 学習率はエポックごとに小さくする
+    let rate := f32 0.5 / fmath.of_u32 (e + 1);
+    let t2 := one_epoch 0 t rate lambda order d m;
+    run_epochs (e + 1) epochs t2 next lambda order d m
+  )
+  | _ _ _ _ _ _ _ _ -> ()
+
+// m を `epochs` 回の反復で学習する。C は scikit-learn と同じく L2 正則化の強さの逆数で、
+// lambda = 1 / (C * 事例数)。
+let {pub} train : u32 -> f32 -> ref data -> mut model -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | epochs c d m -> (
+    let n := size d;
+    let order := mut (vec.empty_in r ());
+    count_up 0 n order;
+    let lambda := f32 1.0 / (c * fmath.of_u32 n);
+    run_epochs 0 epochs 0 2463534242 lambda order d m;
+    rescale 0 m;
+    m.scale := f32 1.0;
+    ()
+  )
+
+// (真陰性, 偽陽性, 偽陰性, 真陽性) の件数を数える。
+let {pub} confusion : ref data -> ref model -> (u32, u32, u32, u32) / fail bounds, diverge :=
+  | d m -> confuse 0 0 0 0 0 d m
+
+let confuse : u32 -> u32 -> u32 -> u32 -> u32 -> ref data -> ref model -> (u32, u32, u32, u32) / fail bounds, diverge :=
+  | i tn fp fneg tp d m when i < vec.len d.labels -> (
+    let guess := f32 0.0 < score i d m;
+    let gold := d.labels[i];
+    match (gold, guess) with
+      | (0, false) -> confuse (i + 1) (tn + 1) fp fneg tp d m
+      | (0, true) -> confuse (i + 1) tn (fp + 1) fneg tp d m
+      | (_, false) -> confuse (i + 1) tn fp (fneg + 1) tp d m
+      | (_, true) -> confuse (i + 1) tn fp fneg (tp + 1) d m
+  )
+  | _ tn fp fneg tp _ _ -> (tn, fp, fneg, tp)
+
+// ---- 第 7 章のファイル ----
+
+// train.tsv、dev.tsv の順に同じ語彙で読み込む。これで ID はどのプログラムでも一致する。
+let {pub} load_both : mut vocab -> mut data -> mut data -> result () io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | v train dev -> (
+    let a := "${"data/SST-2/train.tsv"}";
+    let b := "${"data/SST-2/dev.tsv"}";
+    match load (ref a) v train with
+      | ok () -> load (ref b) v dev
+      | err e -> err e
+  )
+
+// 重み(単語ごとに f32 を 1 個、最後にバイアス)を書き出す。問題 62 が書き、63〜68 が読む。
+let {pub} save_model : ref string -> mut model -> result () io_error / alloc, fail oom, fail bounds, fail out_of_range, fs.write, state, diverge :=
+  | path m -> (
+    let _ := vec.push m.bias m.w;
+    let n := vec.len m.w;
+    let done := tio.save path 0 n m.w;
+    let _ := vec.pop m.w;
+    done
+  )
+
+// そのファイルから同じ大きさの新しいモデルに読み込む。大きさが合わなければ false。
+let {pub} load_model : ref string -> mut model -> result bool io_error / alloc, fail oom, fail bounds, fs.read, state, diverge :=
+  | path m -> (
+    let numbers := mut (vec.empty_in r ());
+    match tio.load path numbers with
+      | ok n -> ok (fill_model n numbers m)
+      | err e -> err e
+  )
+
+let fill_model : u32 -> ref (vec f32) -> mut model -> bool / fail bounds, state, diverge :=
+  | n from m when 0 < n && (n = vec.len m.w + 1) -> (
+    copy_from 0 from m;
+    m.bias := from[n - 1];
+    true
+  )
+  | _ _ _ -> false
+
+let copy_from : u32 -> ref (vec f32) -> mut model -> () / fail bounds, state, diverge :=
+  | i from m when i < vec.len m.w -> (
+    m.w[i] := from[i];
+    copy_from (i + 1) from m
+  )
+  | _ _ _ -> ()

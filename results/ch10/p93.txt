@@ -1,0 +1,6 @@
+$ lyr run --memory 1024 src/ch10/p93.lyr
+perplexity	with <|endoftext|>	sentence
+99.3438	87.2641	The movie was full of surprises
+126.4716	106.1253	The movies were full of surprises
+278.8577	190.7491	The movie were full of surprises
+274.6343	206.6626	The movies was full of surprises

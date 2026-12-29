@@ -1,0 +1,26 @@
+let env.core.(
+  failure.(oom),
+  mem.(alloc, ref),
+  result.(err, ok),
+  text.(str, string),
+  effect.(diverge, log),
+)
+let env.deps.nlp.util.filelines
+let env.std.(fs, host.(failure, success), io.(println), text)
+
+let print_column : () -> str -> () / log :=
+  | () line -> println "${filelines.column1 line}"
+
+let main :=
+  | () -> (
+    let path := filelines.argument_or 0 "data/popular-names.txt";
+    match fs.read_to_string (ref path) with
+      | ok content -> (
+        text.lines print_column () (filelines.first 10 (string.view content));
+        success
+      )
+      | err _ -> (
+        println "cannot read ${path}";
+        failure 1
+      )
+  )

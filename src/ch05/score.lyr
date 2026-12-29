@@ -1,0 +1,130 @@
+// 問題 42、43 の作業用プログラム。Qwen2.5-0.5B に問題を読ませ、記号 4 つのロジットを書き出す。
+//
+//   score SETTING WORKERS "N K"   n 問のうち K 番目(WORKERS 個中)の担当分
+//
+// 先に lyr build --memory 1024 src/ch05/score.lyr --out .work/bin/ch05_score で作る。
+// 共通の接頭辞は KV キャッシュに残して使い回す。
+let env.core.(
+  arith.(mod),
+  array.(vec),
+  bool.(bool, false, true),
+  effect.(diverge, fail, log, state),
+  failure.(bounds, oom, out_of_range),
+  mem.(alloc, arena, mut, ref),
+  num.(f32, u32),
+  option.(none, some),
+  result.(err, ok),
+  text.(str, string),
+)
+let env.deps.nlp.ml.fmath
+let env.deps.nlp.llm.llm
+let env.deps.nlp.util.tio
+let env.std.(host, host.(success), io.(println), parse, text, vec)
+
+let r := arena 4000000000
+
+let get : u32 -> ref (vec f32) -> f32 :=
+  | i data when i < vec.len data -> data[i]
+  | _ _ -> f32 0.0
+
+let int : u32 -> ref (vec f32) -> u32 :=
+  | i data -> fmath.round_u32 (get i data)
+
+let feed : u32 -> u32 -> ref (vec f32) -> mut llm.model -> () / fail bounds, state, diverge :=
+  | at count data m when 0 < count -> (
+    llm.step (int at data) m;
+    feed (at + 1) (count - 1) data m
+  )
+  | _ _ _ _ -> ()
+
+let argmax : u32 -> u32 -> f32 -> ref llm.model -> u32 / fail bounds, diverge :=
+  | i best most m when i < llm.vocab_size m -> (
+    let x := llm.logit i m;
+    match most < x with
+      | true -> argmax (i + 1) i x m
+      | false -> argmax (i + 1) best most m
+  )
+  | _ best _ _ -> best
+
+let symbols : u32 -> u32 -> u32 -> ref (vec f32) -> ref llm.model -> mut (vec f32) -> u32 / alloc, fail oom, fail bounds, state, diverge :=
+  | k best found data m out when k < 4 -> (
+    let id := int k data;
+    let z := llm.logit id m;
+    let _ := vec.push z out;
+    let hit := same id best;
+    symbols (k + 1) best (found + hit) data m out
+  )
+  | _ _ found _ _ _ -> found
+
+let same : u32 -> u32 -> u32 :=
+  | a b when a = b -> 1
+  | _ _ -> 0
+
+let answer : u32 -> u32 -> f32 -> u32 -> ref (vec f32) -> mut llm.model -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | at count gold shared data m out -> (
+    llm.rewind shared m;
+    feed at count data m;
+    let best := argmax 0 0 (f32 0.0 - f32 1000000.0) m;
+    let found := symbols 0 best 0 data m out;
+    let _ := vec.push gold out;
+    let _ := vec.push (fmath.of_u32 found) out;
+    ()
+  )
+
+let examples : u32 -> u32 -> u32 -> u32 -> u32 -> u32 -> ref (vec f32) -> mut llm.model -> mut (vec f32) -> () / alloc, fail oom, fail bounds, state, diverge :=
+  | at i n of k shared data m out when (i < n) && (at + 1 < vec.len data) -> (
+    let count := int (at + 1) data;
+    let mine := own i of k;
+    match mine with
+      | true -> answer (at + 2) count (get at data) shared data m out
+      | false -> ();
+    examples (at + 2 + count) (i + 1) n of k shared data m out
+  )
+  | _ _ _ _ _ _ _ _ _ -> ()
+
+let own : u32 -> u32 -> u32 -> bool :=
+  | i of k when (0 < of) && (mod i of = k) -> true
+  | _ _ _ -> false
+
+let work : str -> u32 -> u32 -> u32 -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, log, state, diverge :=
+  | setting of n k -> (
+    let data := mut (vec.empty_in r ());
+    let input := "data/llm/j_${setting}.f32";
+    match tio.load (ref input) data with
+      | ok _ -> ()
+      | err _ -> println "the token file is missing";
+    let m := mut (llm.new ());
+    llm.load "qwen" 512 m;
+    let shared := int 4 data;
+    feed 5 shared data m;
+    let out := mut (vec.empty_in r ());
+    examples (5 + shared) 0 n of k shared data m out;
+    let path := "data/llm/j_${setting}_${k}.out";
+    match tio.save (ref path) 0 (vec.len out) out with
+      | ok () -> ()
+      | err _ -> println "cannot write the result"
+  )
+
+let arg : u32 -> string / alloc, fail oom, io :=
+  | i -> match host.argument i with
+    | some a -> a
+    | none -> "${""}"
+
+let number : str -> u32 :=
+  | t -> match parse.natural 1000000 t with
+    | ok n when n <= 1000000 -> u32 n
+    | _ -> 0
+
+let start : str -> u32 -> str -> () / alloc, fail oom, fail bounds, fail out_of_range, fs.read, fs.write, log, state, diverge :=
+  | setting of pair -> match text.cut " " pair with
+    | some (n, k) -> work setting of (number n) (number k)
+    | none -> println "usage: score SETTING WORKERS \"N K\""
+
+let main :=
+  | () -> (
+    let setting := arg 0;
+    let of := arg 1;
+    let pair := arg 2;
+    start (string.view setting) (number (string.view of)) (string.view pair);
+    success
+  )

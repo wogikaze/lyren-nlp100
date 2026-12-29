@@ -1,0 +1,43 @@
+// 31. 動詞の原型: 各動詞と、その辞書形 (書字形基本形) および語彙素。
+let env.core.(
+  bool.(false, true),
+  effect.(diverge, fail, log, state),
+  failure.(oom),
+  mem.(alloc, mut, ref),
+  num.(u32),
+  text.(string),
+)
+let env.deps.nlp.ja.melos
+let env.deps.nlp.ja.morph
+let env.std.(host.(success), io.(println))
+
+let row : u32 -> ref morph.tagger -> () / alloc, fail oom, log, diverge :=
+  | i t -> (
+    let line := "${morph.surface t i}\t${morph.base t i}\t${morph.lemma t i}";
+    println line
+  )
+
+let shown : u32 -> ref morph.tagger -> () / alloc, fail oom, log, diverge :=
+  | i t when i < morph.count t -> (
+    match morph.is "動詞" t i with
+      | true -> row i t
+      | false -> ();
+    shown (i + 1) t
+  )
+  | _ _ -> ()
+
+let each : u32 -> mut morph.tagger -> () / alloc, fail oom, state, log, diverge :=
+  | i t when i < melos.lines -> (
+    morph.analyze (melos.line i) t;
+    shown 0 t;
+    each (i + 1) t
+  )
+  | _ _ -> ()
+
+let main :=
+  | () -> (
+    let t := mut (morph.load ());
+    println "表層形\t原形\t語彙素";
+    each 0 t;
+    success
+  )
